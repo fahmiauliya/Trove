@@ -620,8 +620,17 @@ body.has-filter {
   width: calc(75% + 24px); /* 75% of the tile, which is 32px wider than the content box */
   margin-left: auto;
   margin-right: auto;
+}
+
+.card:not(.card--static) .card__shot {
   border-radius: 8.284px;
   box-shadow: 0 3.314px 13.254px rgba(0, 0, 0, 0.08);
+}
+
+/* A grid that holds folders: every image area takes the folder's height and
+   the 16:10 screenshots sit centred in it, so the rows and text line up. */
+.card-grid.has-folders .card__frame {
+  aspect-ratio: 253.5 / 201.64;
 }
 
 /* Reserved rows: tags 24px, name one line, description two lines. */
@@ -722,20 +731,30 @@ button.card__tag:focus-visible {
 }
 
 /* The screenshot fills the card's inner width at 16:10. */
-/* The image box never changes size: a fixed 16:10 box, the image clipped
-   inside it; the hover shadow is a pre-rendered layer that only fades. */
+/* The image area never changes size: a fixed box (16:10, or the folder's
+   proportions in a grid with folders) holding the 16:10 screenshot centred;
+   the hover shadow is a pre-rendered layer that only fades. */
 .card__frame {
   position: relative;
   display: block;
   flex: none;
   width: 100%;
   aspect-ratio: 16 / 10;
+}
+
+.card__shot {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  aspect-ratio: 16 / 10;
+  translate: 0 -50%;
   border-radius: 10px;
   background: #fff;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
 }
 
-.card__frame::after {
+.card__shot::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -810,7 +829,7 @@ a.card__name::after {
     background: var(--surface-hover);
   }
 
-  .card:hover .card__frame::after {
+  .card:hover .card__shot::after {
     opacity: 1;
   }
 
@@ -944,21 +963,19 @@ a.card__name:focus-visible {
   gap: 4px;
 }
 
-.card:not(.card--static) .card__frame--folder {
-  background: none;
-  box-shadow: none;
+/* The folder's image area has the drawing's own proportions, at the same
+   width as a link card's screenshot. */
+.card__frame--folder,
+.card-grid.has-folders .card__frame--folder {
+  aspect-ratio: 253.5 / 201.64;
 }
 
 .folder__body .folder__back {
   filter: drop-shadow(0 4cqw 6cqw rgba(0, 0, 0, 0.18));
 }
 
-.card__frame--folder::after {
-  display: none;
-}
-
-/* The folder artwork fills the card's 16:10 image box (same width as the
-   screenshots); every part is in % or cqw, so the design scales without blur. */
+/* The folder artwork fills its box (the drawing's proportions, 253.5 × 201.64
+   design units); every part is in % or cqw, so it scales without blur. */
 .folder__body {
   position: absolute;
   inset: 0;
@@ -976,10 +993,10 @@ a.card__name:focus-visible {
   filter: drop-shadow(0 5.3cqw 7.5cqw rgba(0, 0, 0, 0.18));
 }
 
-/* White sheet (inset 12.9% 5.5% 14% 5.5%, radius 9). */
+/* White sheet (design: y 30.09 to 200.57 of the drawing, x inset 5.5%, radius 9). */
 .folder__paper {
   position: absolute;
-  inset: 12.9% 5.5% 14% 5.5%;
+  inset: 10.25% 5.5% 5.2% 5.5%;
   border-radius: 3.55cqw;
   background: #fff;
   box-shadow: 0 0.3cqw 0.6cqw rgba(0, 0, 0, 0.06);
@@ -989,7 +1006,7 @@ a.card__name:focus-visible {
    front shape (mask set inline in FolderCard.jsx). */
 .folder__front {
   position: absolute;
-  inset: 15.8% 0 9.5% 0;
+  inset: 13.6% 0 0 0;
   border-radius: 4.14cqw;
   background: linear-gradient(180deg, rgba(199, 199, 199, 0.78), rgba(140, 140, 140, 0.78));
   -webkit-backdrop-filter: blur(2.07cqw);
@@ -1648,6 +1665,15 @@ a.card__name:focus-visible {
   background: none;
 }
 
+.spv__shot--folder .folder__body {
+  inset: 0 auto;
+  left: 50%;
+  width: auto;
+  height: 100%;
+  aspect-ratio: 253.5 / 201.64;
+  translate: -50% 0;
+}
+
 .spv__shot--swatch {
   border: 1px solid rgba(0, 0, 0, 0.08);
   box-shadow: none;
@@ -2238,7 +2264,7 @@ body.is-canvas {
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
 }
 
-.citem--link .card:hover .card__frame {
+.citem--link .card:hover .card__shot {
   transform: none;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
 }

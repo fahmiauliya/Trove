@@ -95,7 +95,7 @@ export default function BookmarksView({ tab, folderIds, tag, tagLabel, onOpenFol
           <p className="content__empty">No bookmarks tagged “{tagLabel}”.</p>
         )
       ) : folders.length + bookmarks.length ? (
-        <div className="card-grid" ref={gridRef}>
+        <div className={`card-grid${folders.length ? ' has-folders' : ''}`} ref={gridRef}>
           {folders.map((f) => (
             <FolderCard key={f.id} folder={f} onOpen={() => onOpenFolder([...folderIds, f.id])} />
           ))}
