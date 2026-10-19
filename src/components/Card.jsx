@@ -8,18 +8,23 @@ import { addRecent } from '../lib/search.js';
 export const TagFilterContext = createContext({ tag: null, setTag: () => {} });
 
 // One reference as a gray tile: tag chips on top, the screenshot floating in
-// the middle, and the name and description at the bottom.
+// the middle, and the name (plus a description, when the item has one) at the bottom.
+// Every part keeps a fixed height so all cards in a grid are the same size:
+// a 24px tag row (kept even without tags), a 16:10 image box, a one-line name
+// and, where `reserveDescription` is on, two lines for the description.
 // Stretched-link pattern: the name is the link and covers the whole card;
 // the tag buttons sit above it. On the canvas (`interactive={false}`) the
 // tags are plain text and the card has no link overlay.
-export default function Card({ item, interactive = true, showImage = true }) {
+export default function Card({ item, interactive = true, showImage = true, priority = false, reserveDescription = true }) {
   const tags = (item.tags || []).slice(0, 3);
   const filter = useContext(TagFilterContext);
   const fresh = isNew(item.added);
+  const showTags = interactive || tags.length > 0 || fresh;
+  const showDesc = Boolean(item.description) || (interactive && reserveDescription);
 
   return (
     <article className={`card${interactive ? '' : ' card--static'}`} data-key={interactive ? item.key : undefined}>
-      {(tags.length > 0 || fresh) && (
+      {showTags && (
         <div className="card__tags">
           {tags.map((tag) => {
             const slug = tagSlug(tag);
@@ -44,7 +49,9 @@ export default function Card({ item, interactive = true, showImage = true }) {
           {fresh && <span className="card__new">New</span>}
         </div>
       )}
-      <span className="card__frame">{showImage && <PreviewImage item={item} className="card__img" iconSize={24} />}</span>
+      <span className="card__frame">
+        <span className="card__clip">{showImage && <PreviewImage item={item} className="card__img" priority={priority} lazy={!priority} iconSize={24} />}</span>
+      </span>
       <div className="card__text">
         {interactive ? (
           <a className="card__name" href={item.url} target="_blank" rel="noopener noreferrer" onClick={() => addRecent(`item:${item.key}`)}>
@@ -53,7 +60,7 @@ export default function Card({ item, interactive = true, showImage = true }) {
         ) : (
           <span className="card__name">{item.name}</span>
         )}
-        {item.description && <span className="card__desc">{item.description}</span>}
+        {showDesc && <span className="card__desc">{item.description || ''}</span>}
       </div>
     </article>
   );

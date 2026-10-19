@@ -1,5 +1,6 @@
-import PreviewImage from './PreviewImage.jsx';
-import { folderCountLabel, folderPreviews, itemForNode } from '../lib/references.js';
+import { useRef } from 'react';
+import PreviewImage, { preloadItems } from './PreviewImage.jsx';
+import { folderCountLabel, folderPreviews, itemForNode, walkBookmarks } from '../lib/references.js';
 
 // A folder tile for the Bookmarks tab, rebuilt from the Figma layers
 // (Portfolio 2026, node 559:21238). Inside a gray tile sits a Finder-style
@@ -15,10 +16,19 @@ export default function FolderCard({ folder, onOpen }) {
   const preview = folderPreviews(folder, 1).map(itemForNode).filter(Boolean)[0];
   const count = folderCountLabel(folder);
   const initial = (folder.name || '?').trim().charAt(0).toUpperCase();
+  // Hovering 120ms (or focusing) warms the folder's screenshots so opening it never pops.
+  const timer = useRef(null);
+  const warm = () => preloadItems([...walkBookmarks(folder.children)].map(({ node }) => itemForNode(node)).filter(Boolean));
+  const onEnter = () => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(warm, 120);
+  };
+  const onLeave = () => clearTimeout(timer.current);
 
   return (
-    <button type="button" className="folder" onClick={onOpen} aria-label={`${folder.name} folder, ${count}`}>
+    <button type="button" className="folder" onClick={onOpen} onPointerEnter={onEnter} onPointerLeave={onLeave} onFocus={warm} aria-label={`${folder.name} folder, ${count}`}>
       <span className="folder__body">
+        <span className="folder__shadow" aria-hidden="true" />
         {/* Back panel + tab as one shape (253.5 × 233.22 design units). */}
         <svg className="folder__back" viewBox="0 0 253.5 233.22" preserveAspectRatio="none" aria-hidden="true">
           <defs>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getSlug, githubPreview } from '../lib/references.js';
 import SiteIcon from './SiteIcon.jsx';
 
@@ -13,6 +13,27 @@ import SiteIcon from './SiteIcon.jsx';
 // so failed URLs are never requested twice.
 // ------------------------------------------------------------
 const stepCache = new Map(); // item.key -> index of the working source, or -1
+// Images that have loaded (or failed) once in this session, by URL. A URL
+// seen before renders at full opacity at once: no shimmer, no fade.
+const loadedMap = new Map(); // src -> 'loaded' | 'error'
+
+// Warm the cache for a list of items (a folder's bookmarks): fetch and decode
+// each one's first source off screen.
+export function preloadItems(items) {
+  if (typeof Image === 'undefined') return;
+  loadManifest();
+  const m = manifest || {};
+  for (const item of items || []) {
+    const c = candidatesFor(item, m)[0];
+    if (!c || loadedMap.has(c.src)) continue;
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = c.src;
+    const done = () => loadedMap.set(c.src, 'loaded');
+    if (img.decode) img.decode().then(done, () => {});
+    else img.onload = done;
+  }
+}
 
 // public/previews/manifest.json: which GitHub images came from a README
 // (shown with cover) and which are social cards (shown with contain).
@@ -65,20 +86,28 @@ export function PreviewPlaceholder({ item, iconSize = 32 }) {
   );
 }
 
-export default function PreviewImage({ item, className = '', lazy = true, iconSize = 32 }) {
+// `priority`: the first cards of a grid load eagerly with a high fetch priority;
+// the rest are lazy. The box keeps its size whatever happens inside it.
+export default function PreviewImage({ item, className = '', lazy = true, priority = false, iconSize = 32 }) {
   const manifest = useManifest();
   const candidates = candidatesFor(item, manifest);
   const [step, setStep] = useState(() => stepCache.get(item.key) ?? 0);
-  const [loaded, setLoaded] = useState(false);
+  const current = step >= 0 && step < candidates.length ? candidates[step] : null;
+  const seen = Boolean(current) && loadedMap.get(current.src) === 'loaded';
+  const [loaded, setLoaded] = useState(seen);
+  const instant = useRef(seen); // seen before: no fade on this mount
+  useEffect(() => {
+    const ok = Boolean(current) && loadedMap.get(current.src) === 'loaded';
+    setLoaded(ok);
+  }, [current?.src]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (step < 0 || step >= candidates.length) {
-    return <PreviewPlaceholder item={item} iconSize={iconSize} />;
-  }
-  const { src, fit } = candidates[step];
+  if (!current) return <PreviewPlaceholder item={item} iconSize={iconSize} />;
+  const { src, fit } = current;
 
-  // The box shimmers until the image has loaded, then the image fades in.
+  // First load: shimmer in the fixed box, then the image fades in once it is
+  // decoded, so it never paints half-way.
   return (
-    <span className={`shot shot--${fit}${loaded ? ' is-loaded' : ''}`}>
+    <span className={`shot shot--${fit}${loaded ? ' is-loaded' : ''}${instant.current ? ' is-instant' : ''}`}>
       <img
         key={src}
         className={className}
@@ -86,13 +115,21 @@ export default function PreviewImage({ item, className = '', lazy = true, iconSi
         alt=""
         width={640}
         height={400}
-        loading={lazy ? 'lazy' : 'eager'}
+        loading={priority || !lazy ? 'eager' : 'lazy'}
+        fetchPriority={priority ? 'high' : undefined}
         decoding="async"
-        onLoad={() => {
-          stepCache.set(item.key, step);
-          setLoaded(true);
+        onLoad={(e) => {
+          const img = e.currentTarget;
+          const done = () => {
+            loadedMap.set(src, 'loaded');
+            stepCache.set(item.key, step);
+            setLoaded(true);
+          };
+          if (img.decode) img.decode().then(done, done);
+          else done();
         }}
         onError={() => {
+          loadedMap.set(src, 'error');
           const next = step + 1 < candidates.length ? step + 1 : -1;
           stepCache.set(item.key, next);
           setStep(next);

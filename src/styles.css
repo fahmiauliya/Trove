@@ -18,7 +18,7 @@
   --canvas-select: #111111; /* selection, handles and hover: the neutral text color */
   --canvas-guide: #ff3b30;
   --dark-hover: #333333;
-  --font: 'Geist', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font: 'Geist', 'Geist Fallback', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
   --space-1: 4px;
   --space-2: 8px;
@@ -56,6 +56,18 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  scrollbar-gutter: stable;
+}
+
+/* While Geist downloads (font-display: swap), text renders in a local face
+   adjusted to Geist's metrics so the swap doesn't reflow the page. */
+@font-face {
+  font-family: 'Geist Fallback';
+  src: local('Arial'), local('Helvetica');
+  size-adjust: 97%;
+  ascent-override: 96%;
+  descent-override: 24%;
+  line-gap-override: 0%;
 }
 
 body {
@@ -543,7 +555,18 @@ body.has-filter {
 .card-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+  grid-auto-rows: 1fr;
   gap: var(--space-6) var(--space-4);
+}
+
+.bgrid__cell {
+  display: block;
+  min-width: 0;
+}
+
+.bgrid__cell > .card,
+.bgrid__cell > .folder {
+  height: 100%;
 }
 
 /* One card: a gray tile with tag chips on top, the screenshot floating in
@@ -556,9 +579,10 @@ body.has-filter {
   gap: var(--space-4);
   min-width: 0;
   padding: var(--space-4);
+  border: 1px solid transparent; /* always present, so a hover color never adds a pixel */
   border-radius: var(--radius-md);
   background: var(--surface);
-  transition: background-color 300ms ease-out;
+  transition: background-color 200ms ease-out;
 }
 
 /* List-page tile (Figma 559:27619): 338 × 311 proportions, tags at the top,
@@ -577,9 +601,32 @@ body.has-filter {
   box-shadow: 0 3.314px 13.254px rgba(0, 0, 0, 0.08);
 }
 
-.card:not(.card--static) .card__text {
-  min-height: 22px;
-  justify-content: center;
+/* Reserved rows: tags 24px, name one line, description two lines. */
+.card:not(.card--static) .card__tags {
+  flex: none;
+  flex-wrap: nowrap;
+  height: 24px;
+  overflow: hidden;
+}
+
+.card:not(.card--static) .card__name {
+  display: block;
+  height: 21px;
+  line-height: 21px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card:not(.card--static) .card__desc {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  min-height: 39px; /* 2 × 19.5px */
+  line-height: 19.5px;
+  white-space: normal;
+  overflow: hidden;
 }
 
 .card__tags {
@@ -650,15 +697,36 @@ button.card__tag:focus-visible {
 }
 
 /* The screenshot fills the card's inner width at 16:10. */
+/* The image box never changes size: a fixed 16:10 box, the image clipped
+   inside it; the hover shadow is a pre-rendered layer that only fades. */
 .card__frame {
+  position: relative;
   display: block;
+  flex: none;
   width: 100%;
   aspect-ratio: 16 / 10;
   border-radius: 10px;
-  overflow: hidden;
   background: #fff;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
-  transition: transform 200ms ease, box-shadow 200ms ease;
+}
+
+.card__frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms ease;
+}
+
+.card__clip {
+  position: absolute;
+  inset: 0;
+  display: block;
+  border-radius: inherit;
+  overflow: hidden;
 }
 
 .card__img {
@@ -667,6 +735,8 @@ button.card__tag:focus-visible {
   height: 100%;
   object-fit: cover;
   object-position: top;
+  will-change: transform;
+  transition: transform 200ms ease;
 }
 
 .card__text {
@@ -714,9 +784,12 @@ a.card__name::after {
     background: var(--surface-hover);
   }
 
-  .card:hover .card__frame {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  .card:hover .card__frame::after {
+    opacity: 1;
+  }
+
+  .card:hover .card__img {
+    transform: scale(1.03);
   }
 
   .card:hover .card__name {
@@ -725,12 +798,8 @@ a.card__name::after {
 }
 
 @media (hover: none) {
-  .card {
-    transition: transform 100ms ease, background-color 100ms ease;
-  }
-
   .card:active {
-    transform: scale(0.98);
+    background: var(--surface-hover);
   }
 }
 
@@ -744,18 +813,93 @@ a.card__name:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .card:hover .card__frame {
+  .card:hover .card__img {
     transform: none;
+  }
+}
+
+/* ---- Bookmarks: folder swap (height lock + fades) ---- */
+.bgrid-wrap {
+  will-change: height;
+}
+
+.bgrid {
+  transition: opacity 120ms ease-out;
+}
+
+.bgrid.is-leaving {
+  opacity: 0;
+}
+
+.bgrid > * {
+  animation: card-in 180ms ease-out both;
+  animation-delay: calc(min(var(--i, 0), 8) * 20ms);
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* With the View Transitions API only the grid cross-fades. */
+.bgrid {
+  view-transition-name: bookmarks-grid;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+
+::view-transition-old(bookmarks-grid) {
+  animation: vt-out 120ms ease-out both;
+}
+
+::view-transition-new(bookmarks-grid) {
+  animation: vt-in 180ms ease-out 120ms both;
+}
+
+@keyframes vt-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes vt-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bgrid,
+  .bgrid > * {
+    animation: none;
+    transition: none;
   }
 }
 
 /* ---- Bookmarks: breadcrumb above the grid ---- */
 .crumbs {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-5);
+  height: 24px;
   margin-bottom: var(--space-3);
+}
+
+.crumbs__path {
+  flex-wrap: nowrap;
+  overflow: hidden;
 }
 
 .crumbs__path {
@@ -810,10 +954,9 @@ a.card__name:focus-visible {
   position: relative;
   display: block;
   width: 100%;
-  aspect-ratio: 338 / 298.22; /* a folder-only row; next to cards it stretches to their height */
-  align-self: stretch;
+  aspect-ratio: 338 / 310.96; /* the same box as a card */
   padding: 0;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: var(--radius-md);
   background: var(--surface);
   font: inherit;
@@ -838,7 +981,17 @@ a.card__name:focus-visible {
   aspect-ratio: 253.5 / 233.22;
   translate: -50% -50%;
   container-type: inline-size;
-  transition: scale 100ms ease;
+  transition: scale 100ms ease, transform 200ms ease;
+}
+
+/* Hover shadow: a pre-rendered layer under the artwork that only fades in. */
+.folder__shadow {
+  position: absolute;
+  inset: 8% 0 0;
+  border-radius: 4.14cqw;
+  box-shadow: 0 7cqw 9cqw rgba(0, 0, 0, 0.16);
+  opacity: 0;
+  transition: opacity 200ms ease;
 }
 
 /* Back panel with its tab: shadow 0 13.5 22.5 -4.5 rgba(0,0,0,.2) in the design. */
@@ -849,7 +1002,6 @@ a.card__name:focus-visible {
   height: 100%;
   overflow: visible;
   filter: drop-shadow(0 5.3cqw 7.5cqw rgba(0, 0, 0, 0.18));
-  transition: filter 200ms ease-out;
 }
 
 /* White sheet (inset 12.9% 5.5% 14% 5.5%, radius 9) with a ghosted thumbnail. */
@@ -976,12 +1128,16 @@ a.card__name:focus-visible {
     background: var(--surface-hover);
   }
 
-  .folder:hover .folder__paper {
-    transform: translateY(-2.4cqw);
+  .folder:hover .folder__body {
+    transform: translateY(-2px);
   }
 
-  .folder:hover .folder__back {
-    filter: drop-shadow(0 7cqw 9cqw rgba(0, 0, 0, 0.22));
+  .folder:hover .folder__paper {
+    transform: translateY(-4px);
+  }
+
+  .folder:hover .folder__shadow {
+    opacity: 1;
   }
 }
 
@@ -995,8 +1151,8 @@ a.card__name:focus-visible {
   transition-duration: 100ms;
 }
 
-.folder:active .folder__back {
-  filter: drop-shadow(0 3cqw 5cqw rgba(0, 0, 0, 0.14));
+.folder:active .folder__shadow {
+  opacity: 0;
   transition-duration: 100ms;
 }
 
@@ -1005,6 +1161,7 @@ a.card__name:focus-visible {
     scale: 1;
   }
 
+  .folder:hover .folder__body,
   .folder:hover .folder__paper,
   .folder:active .folder__paper {
     transform: none;
@@ -1039,6 +1196,12 @@ a.card__name:focus-visible {
 
 .shot.is-loaded img {
   opacity: 1;
+}
+
+.shot.is-instant,
+.shot.is-instant img {
+  animation: none;
+  transition: none;
 }
 
 /* Social cards (2:1 with text) are shown whole on white. */

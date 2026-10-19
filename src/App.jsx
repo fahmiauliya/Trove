@@ -76,10 +76,12 @@ export default function App() {
     (folderIds) => {
       const next = hashFor(tab.id, folderIds);
       if (window.location.hash !== next) window.location.hash = next;
-      const anchor = contentRef.current;
-      if (anchor) {
-        const top = anchor.getBoundingClientRect().top + window.scrollY - 160;
-        if (window.scrollY > top) window.scrollTo({ top });
+      // Keep the breadcrumb row where it is; only when it sits above the view
+      // (under or past the pills) scroll it smoothly back into place.
+      const crumbs = document.querySelector('.crumbs');
+      if (crumbs) {
+        const top = crumbs.getBoundingClientRect().top;
+        if (top < 112) window.scrollTo({ top: window.scrollY + top - 160, behavior: 'smooth' });
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
