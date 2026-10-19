@@ -2,28 +2,31 @@ import { createContext, useContext } from 'react';
 import PreviewImage from './PreviewImage.jsx';
 import { isNew, tagSlug } from '../lib/references.js';
 import { addRecent } from '../lib/search.js';
+import { useLongPress } from './CardMenu.jsx';
 
 // The active tag filter, shared with every card on the list pages.
 // { tag: 'gallery' | null, setTag(slug | null) }
 export const TagFilterContext = createContext({ tag: null, setTag: () => {} });
 
-// One reference as a gray tile: tag chips on top, the screenshot floating in
-// the middle, and the name (plus a description, when the item has one) at the bottom.
-// Every part keeps a fixed height so all cards in a grid are the same size:
-// a 24px tag row (kept even without tags), a 16:10 image box, a one-line name
-// and, where `reserveDescription` is on, two lines for the description.
+// One reference as a gray tile: tag chips on top, the screenshot in the
+// middle, and the name plus one line (the description, or `meta` such as
+// "in Galleries") at the bottom. Every part keeps a fixed height, so all
+// cards in a grid are the same size: a 24px tag row (kept even without tags),
+// a 16:10 image box, a one-line name and one reserved line under it.
 // Stretched-link pattern: the name is the link and covers the whole card;
 // the tag buttons sit above it. On the canvas (`interactive={false}`) the
-// tags are plain text and the card has no link overlay.
-export default function Card({ item, interactive = true, showImage = true, priority = false, reserveDescription = true }) {
+// tags are plain text and the card has no link overlay. `onMenu(e)` opens a
+// menu on right-click or a long press.
+export default function Card({ item, interactive = true, showImage = true, priority = false, meta = null, onMenu = null }) {
   const tags = (item.tags || []).slice(0, 3);
   const filter = useContext(TagFilterContext);
   const fresh = isNew(item.added);
   const showTags = interactive || tags.length > 0 || fresh;
-  const showDesc = Boolean(item.description) || (interactive && reserveDescription);
+  const line = meta ?? item.description ?? '';
+  const press = useLongPress((e) => onMenu && onMenu(e));
 
   return (
-    <article className={`card${interactive ? '' : ' card--static'}`} data-key={interactive ? item.key : undefined}>
+    <article className={`card${interactive ? '' : ' card--static'}`} data-key={interactive ? item.key : undefined} {...(onMenu ? press : {})} onContextMenu={onMenu ? (e) => onMenu(e) : undefined}>
       {showTags && (
         <div className="card__tags">
           {tags.map((tag) => {
@@ -60,7 +63,7 @@ export default function Card({ item, interactive = true, showImage = true, prior
         ) : (
           <span className="card__name">{item.name}</span>
         )}
-        {showDesc && <span className="card__desc">{item.description || ''}</span>}
+        {(interactive || line) && <span className={`card__desc${meta ? ' card__desc--meta' : ''}`}>{line}</span>}
       </div>
     </article>
   );

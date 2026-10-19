@@ -8,8 +8,9 @@ import Intro from './components/Intro.jsx';
 import Tabs from './components/Tabs.jsx';
 import ReferenceSection from './components/ReferenceSection.jsx';
 import BookmarksView from './components/BookmarksView.jsx';
+import ComponentsMasonry from './components/ComponentsMasonry.jsx';
 import Footer from './components/Footer.jsx';
-import { SearchProvider, SearchPanel } from './components/Search.jsx';
+import { SearchProvider } from './components/Search.jsx';
 import { requestCanvasFocus } from './lib/canvasFocus.js';
 import LogoPreview from './components/LogoPreview.jsx';
 import RandomDialog from './components/RandomDialog.jsx';
@@ -197,6 +198,16 @@ export default function App() {
     },
     [focusCanvas, revealPending, setTag]
   );
+  const revealItem = useCallback(
+    (item) => {
+      setTag(null);
+      pendingShow.current = item.key;
+      const next = item.tabId === 'bookmarks' ? hashFor('bookmarks', item.folderIds || []) : hashFor(item.tabId);
+      if (window.location.hash !== next) window.location.hash = next;
+      else revealPending();
+    },
+    [revealPending, setTag]
+  );
   const searchActions = useMemo(() => ({ selectTab, goToFolder, focusCanvas, showItem, openRequest: () => setDialog('request') }), [selectTab, goToFolder, focusCanvas, showItem]);
 
   // Fade behind the floating pills once the list page has scrolled a little.
@@ -215,7 +226,7 @@ export default function App() {
 
   // Push the page down while the filter chip is shown.
   useEffect(() => {
-    document.body.classList.toggle('has-filter', Boolean(tag) && !isCanvas);
+    document.body.classList.toggle('has-filter', Boolean(tag) && !isCanvas && !isTree(tab) && tab.id !== 'components');
     return () => document.body.classList.remove('has-filter');
   }, [tag, isCanvas]);
 
@@ -234,7 +245,7 @@ export default function App() {
         <div ref={contentRef} className="content-anchor" />
         <Tabs activeTab={tab.id} onSelectTab={selectTab} />
 
-        {tag && !isCanvas && (
+        {tag && !isCanvas && !isTree(tab) && tab.id !== 'components' && (
           <div className="tag-chip floating" role="status">
             <span>
               Tag: <strong className="tag-chip__name">{tagLabel(tag)}</strong>
@@ -250,7 +261,9 @@ export default function App() {
         ) : (
           <div className="content container--wide">
             {isTree(tab) ? (
-              <BookmarksView tab={tab} folderIds={route.folderIds} tag={tag} tagLabel={tag ? tagLabel(tag) : ''} onOpenFolder={openFolder} />
+              <BookmarksView tab={tab} folderIds={route.folderIds} tag={tag} tagLabel={tag ? tagLabel(tag) : ''} onOpenFolder={openFolder} onClearTag={() => setTag(null)} onReveal={revealItem} />
+            ) : tab.id === 'components' ? (
+              <ComponentsMasonry items={(tab.sections || []).flatMap((section) => itemsBySection.get(section.id) || [])} />
             ) : (
               <>
                 {sections.map(({ section, items }) => (
@@ -265,7 +278,6 @@ export default function App() {
 
       {!isCanvas && <Footer />}
 
-      <SearchPanel />
       <RandomDialog open={dialog === 'random'} onClose={closeDialog} />
       <RequestDialog open={dialog === 'request'} onClose={closeDialog} />
       </SearchProvider>

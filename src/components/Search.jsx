@@ -419,8 +419,9 @@ export function SearchPanel() {
 
   const panel = (
     <>
-      {!s.phone && <div className={`search-backdrop${openCls}`} onPointerDown={s.closeSearch} aria-hidden="true" />}
-      <div className={`search-panel${s.phone ? ' search-panel--sheet' : ''}${openCls}`} role="region" aria-label="Search results">
+      {createPortal(<div className={`search-backdrop${openCls}`} onPointerDown={s.closeSearch} aria-hidden="true" />, document.body)}
+      <div className={`sext${openCls}`} role="region" aria-label="Search results">
+        <div className="sext__divider" aria-hidden="true" />
         <div className="sscopes" role="tablist" aria-label="Search scope">
           {SCOPES.map((sc) => (
             <button key={sc.id} type="button" role="tab" aria-selected={s.scope === sc.id} className={`sscope${s.scope === sc.id ? ' is-active' : ''}`} onMouseDown={(e) => e.preventDefault()} onClick={() => s.setScope(sc.id)}>
@@ -500,7 +501,7 @@ export function SearchPanel() {
           <span><kbd>Esc</kbd> Close</span>
         </div>
       </div>
-      {menu && (
+      {menu && createPortal(
         <SheetMenu
           label={menu.e.name}
           onClose={() => setMenu(null)}
@@ -508,9 +509,10 @@ export function SearchPanel() {
             { label: 'Show in Trove', onSelect: () => { setMenu(null); s.activate({ kind: 'entry', e: menu.e }, { show: true }); } },
             { label: 'Copy link', onSelect: () => { navigator.clipboard?.writeText(menu.e.url).catch(() => {}); setMenu(null); } },
           ]}
-        />
+        />,
+        document.body
       )}
     </>
   );
-  return createPortal(panel, document.body);
+  return panel;
 }

@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { SearchIcon } from './Icons.jsx';
 import { modLabel } from '../lib/platform.js';
-import { SearchField, useSearch } from './Search.jsx';
+import { SearchField, SearchPanel, useSearch } from './Search.jsx';
 import TroveOrb from './TroveOrb.jsx';
 
 // Fixed dark pill (Figma 559:21425): the orb logo on the left and the search
 // button with its ⌘K hint on the right. The pill never changes size or
 // position: while search is open only its content cross-fades, "Trove" and
-// the search icon out, the field and its ✕ in, at the same places.
+// the search icon out, the field and its ✕ in, at the same places, and the
+// results extend the pill downward as one surface (SearchPanel inside it).
 export default function Header({ onLogo }) {
   const search = useSearch();
   const open = Boolean(search?.open);
@@ -18,7 +19,7 @@ export default function Header({ onLogo }) {
     <header className={`header chrome-pill${open ? ' is-search' : ''}`}>
       <div className="header__inner">
         <button type="button" className="logo" onClick={onLogo} onPointerEnter={() => setHover(true)} onPointerLeave={() => setHover(false)} aria-label="Trove, go to the first tab">
-          <TroveOrb size={28} state={orbState} className="logo__orb" />
+          <TroveOrb size={22} state={orbState} className="logo__orb" />
           <span className={`logo__text${open ? ' is-faded' : ''}`}>Trove</span>
         </button>
         <button type="button" className={`search-button${open ? ' is-faded' : ''}`} onClick={search?.openSearch} aria-label={`Search (${modLabel('K')})`} tabIndex={open ? -1 : 0} aria-hidden={open || undefined}>
@@ -27,6 +28,7 @@ export default function Header({ onLogo }) {
         </button>
         {mounted && <SearchField />}
       </div>
+      {mounted && <SearchPanel />}
     </header>
   );
 }

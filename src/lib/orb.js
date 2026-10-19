@@ -33,9 +33,12 @@ export function layout(size, dpr = 1) {
   let gap;
   let n;
   if (isSmall(size)) {
-    tile = Math.max(2, Math.round(2 * dpr));
+    // 1×: 2px tiles with a 1px gap (22px → 7 × 7, 28px → 9 × 9);
+    // 2× and up: the cell that fits 11 tiles (44px → 3 + 1 → 11 × 11, 56px → 4 + 1 → 11 × 11).
     gap = 1;
-    n = Math.floor((devicePx + gap) / (tile + gap));
+    const cell = dpr >= 2 ? Math.max(3, Math.floor((devicePx + gap) / 11)) : 3;
+    tile = cell - gap;
+    n = Math.floor((devicePx + gap) / cell);
     if (n % 2 === 0) n -= 1;
   } else {
     n = size >= 160 ? 33 : size >= 96 ? 21 : 13;
