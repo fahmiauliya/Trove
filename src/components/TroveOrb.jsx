@@ -1,40 +1,37 @@
 import { useEffect, useRef, useState } from 'react';
-import { BALL, SPARKLE, brightness, colorFor, gridFor, isLit, layout, level, orbRects, sparkles, statesFor } from '../lib/orb.js';
+import { STATES, alphaFor, brightness, layout, orbRects, sparkles } from '../lib/orb.js';
 
-// The Trove logo: an LED tile orb on a canvas. Bright patches flow across a
-// slowly spinning dome of square gray tiles clipped to a circle over a dark
-// backing ball; unlit tiles stay faintly visible; at 48px and up a few lit
-// tiles sparkle. Everything is drawn in whole device pixels with smoothing
-// off, so small sizes stay crisp. Three states (idle, hover, thinking) blend
-// over 400ms. One requestAnimationFrame loop, capped at 20fps up to 32px,
-// 30fps up to 48px and 60fps above, paused while the tab is hidden or the
-// orb is off screen. With reduced motion a single still frame is drawn.
-// Without a canvas, the static SVG version renders instead.
-const EASE_S = 0.13; // exponential lerp: ~95% of the way in 400ms
+// The Trove logo: an LED tile orb on a canvas, straight on the pill (no
+// backing circle). Each tile is white with an alpha that follows its
+// brightness; every tile eases toward its target brightness each frame, so
+// patches fade in and out without flicker. Grids come from real device
+// pixels (9 × 9 at 1×, 11 × 11 at 2× for 28px), drawn in whole pixels with
+// smoothing off, and are rebuilt when the pixel ratio changes. One 60fps
+// requestAnimationFrame loop with real elapsed time, paused while the tab is
+// hidden or the orb is off screen. Three states (idle, hover, thinking) ease
+// over 600ms. With reduced motion a single still frame is drawn. Without a
+// canvas, the static SVG version renders instead.
+const PARAM_EASE_S = 0.2; // exponential lerp: ~95% of the way in 600ms
+const TILE_EASE_S = 0.12;
 const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-function drawFrame(ctx, lay, t, params, { sparkle = true, size = 28 } = {}) {
-  const { px, tiles, tile, radius, bevel, small, span, pad } = lay;
+function drawFrame(ctx, lay, shown, t, params, { sparkle = true, size = 28 } = {}) {
+  const { px, tiles, tile, radius, small } = lay;
   ctx.clearRect(0, 0, px, px);
-  // The backing ball: 1 device px larger than the tile circle.
-  ctx.fillStyle = BALL;
-  ctx.beginPath();
-  ctx.arc(px / 2, px / 2, span / 2 + pad, 0, Math.PI * 2);
-  ctx.fill();
   const glow = sparkle && size >= 64;
-  for (const tl of tiles) {
-    const lv = level(brightness(tl, t, params, small), small);
-    let fill = colorFor(lv, small);
+  for (let k = 0; k < tiles.length; k += 1) {
+    const tl = tiles[k];
+    let a = alphaFor(shown[k]);
     let shine = false;
-    if (sparkle && !small && isLit(lv) && sparkles(tl, t)) {
-      fill = SPARKLE;
+    if (sparkle && !small && shown[k] > 0.6 && sparkles(tl, t)) {
+      a = 1;
       shine = true;
     }
     if (shine && glow) {
       ctx.shadowColor = 'rgba(255, 255, 255, 0.55)';
       ctx.shadowBlur = tile * 1.5;
     }
-    ctx.fillStyle = fill;
+    ctx.fillStyle = `rgba(255,255,255,${a.toFixed(3)})`;
     if (radius && ctx.roundRect) {
       ctx.beginPath();
       ctx.roundRect(tl.x, tl.y, tile, tile, radius);
@@ -44,24 +41,15 @@ function drawFrame(ctx, lay, t, params, { sparkle = true, size = 28 } = {}) {
       ctx.shadowBlur = 0;
       ctx.shadowColor = 'transparent';
     }
-    if (bevel) {
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
-      ctx.fillRect(tl.x, tl.y, tile, 1);
-      ctx.fillRect(tl.x, tl.y, 1, tile);
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
-      ctx.fillRect(tl.x, tl.y + tile - 1, tile, 1);
-      ctx.fillRect(tl.x + tile - 1, tl.y, 1, tile);
-    }
   }
 }
 
 export function OrbSvg({ size = 28, className = '' }) {
-  const { ball, rects, px } = orbRects(size);
+  const { px, rects } = orbRects(size);
   return (
     <svg className={className} width={size} height={size} viewBox={`0 0 ${px} ${px}`} role="img" aria-label="Trove">
-      <circle cx={ball.cx} cy={ball.cy} r={ball.r} fill={ball.fill} />
       {rects.map((r, i) => (
-        <rect key={i} x={r.x} y={r.y} width={r.w} height={r.w} rx={r.r} fill={r.fill} />
+        <rect key={i} x={r.x} y={r.y} width={r.w} height={r.w} rx={r.r} fill="#fff" fillOpacity={r.a} />
       ))}
     </svg>
   );
@@ -72,6 +60,15 @@ export default function TroveOrb({ size = 28, state = 'idle', className = '' }) 
   const stateRef = useRef(state);
   stateRef.current = state;
   const [noCanvas, setNoCanvas] = useState(false);
+  const [dpr, setDpr] = useState(() => (typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1));
+
+  // Rebuild when the window moves to a screen with another pixel ratio.
+  useEffect(() => {
+    const mq = window.matchMedia(`(resolution: ${dpr}dppx)`);
+    const onChange = () => setDpr(window.devicePixelRatio || 1);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, [dpr]);
 
   useEffect(() => {
     const canvas = ref.current;
@@ -81,43 +78,43 @@ export default function TroveOrb({ size = 28, state = 'idle', className = '' }) 
       setNoCanvas(true);
       return undefined;
     }
-    const dpr = Math.min(3, window.devicePixelRatio || 1);
-    const lay = layout(size, dpr, gridFor(size));
+    const lay = layout(size, dpr);
     canvas.width = lay.px;
     canvas.height = lay.px;
-    // The trimmed grid is centred in the `size` box; CSS size = device px / dpr.
-    const css = lay.px / dpr;
-    canvas.style.width = `${css}px`;
-    canvas.style.height = `${css}px`;
-    canvas.style.margin = `${(size - css) / 2}px`;
+    canvas.style.width = `${size}px`;
+    canvas.style.height = `${size}px`;
     ctx.imageSmoothingEnabled = false;
-    const states = statesFor(size);
-    const params = { ...(states[state] || states.idle) };
+    const params = { ...(STATES[state] || STATES.idle) };
+    const shown = new Float32Array(lay.tiles.length);
+    const settle = (t, p) => lay.tiles.forEach((tl, k) => { shown[k] = brightness(tl, t, p, lay.small); });
 
     if (reduced()) {
-      drawFrame(ctx, lay, 2.0, states[state] || states.idle, { sparkle: false, size });
+      settle(2.0, params);
+      drawFrame(ctx, lay, shown, 2.0, params, { sparkle: false, size });
       return undefined;
     }
 
-    const frameMs = size <= 32 ? 1000 / 20 : size <= 48 ? 1000 / 30 : 1000 / 60;
     let raf = 0;
     let last = performance.now();
-    let lastDraw = 0;
     let visible = !document.hidden;
     let onScreen = true;
     let t = 0;
+    settle(0, params);
 
     const loop = (now) => {
       raf = requestAnimationFrame(loop);
-      if (now - lastDraw < frameMs - 1) return;
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
-      lastDraw = now;
       t += dt;
-      const target = states[stateRef.current] || states.idle;
-      const k = 1 - Math.exp(-dt / EASE_S);
-      for (const key of Object.keys(target)) params[key] += (target[key] - params[key]) * k;
-      drawFrame(ctx, lay, t, params, { size });
+      const target = STATES[stateRef.current] || STATES.idle;
+      const kp = 1 - Math.exp(-dt / PARAM_EASE_S);
+      for (const key of Object.keys(target)) params[key] += (target[key] - params[key]) * kp;
+      const kt = 1 - Math.exp(-dt / TILE_EASE_S);
+      for (let k = 0; k < lay.tiles.length; k += 1) {
+        const goal = brightness(lay.tiles[k], t, params, lay.small);
+        shown[k] += (goal - shown[k]) * kt;
+      }
+      drawFrame(ctx, lay, shown, t, params, { size });
     };
     const start = () => {
       if (!raf && visible && onScreen) {
@@ -150,9 +147,9 @@ export default function TroveOrb({ size = 28, state = 'idle', className = '' }) 
       document.removeEventListener('visibilitychange', onVisibility);
       io?.disconnect();
     };
-    // The state is read from a ref each frame; size changes rebuild the layout.
+    // The state is read from a ref each frame; size and dpr changes rebuild the layout.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [size]);
+  }, [size, dpr]);
 
   if (noCanvas) return <OrbSvg size={size} className={className} />;
   return <span className={`orb ${className}`.trim()} style={{ width: size, height: size }}><canvas ref={ref} role="img" aria-label="Trove" data-state={state} /></span>;

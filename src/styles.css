@@ -337,22 +337,32 @@ body.has-filter {
   transform: translateX(-50%);
   width: min(600px, calc(100% - 32px));
   height: var(--header-h); /* same 36px pill as the tabs, same .chrome-pill shadows */
-  transition: width 200ms ease-out;
 }
 
-/* Search open: the pill widens and sits above the backdrop. */
+/* Search open: the pill keeps its box and sits above the backdrop. */
 .header.is-search {
   z-index: 70;
-  width: min(880px, calc(100% - 32px));
 }
 
 .header__inner {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
   height: 100%;
   padding: 0 2px 0 8px;
+}
+
+.logo__text,
+.search-button {
+  transition: opacity 120ms ease;
+}
+
+.logo__text.is-faded,
+.search-button.is-faded {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .logo {
@@ -454,7 +464,7 @@ body.has-filter {
   align-items: center;
   height: var(--header-h);
   padding: 2px;
-  transition: opacity 200ms ease-out, transform 200ms ease-out;
+  transition: opacity 120ms ease;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -498,10 +508,9 @@ body.has-filter {
   opacity: 0.5;
 }
 
-/* While search is open the tabs fade out. */
+/* While search is open the tabs fade out in place. */
 .segments.is-dimmed {
   opacity: 0;
-  transform: translateY(-4px);
   pointer-events: none;
 }
 
@@ -767,6 +776,7 @@ button.card__tag:focus-visible {
   font-weight: 500;
   color: var(--text);
   text-decoration: underline;
+  text-decoration-thickness: 1px;
   text-decoration-color: transparent;
   text-underline-offset: 3px;
   transition: text-decoration-color var(--ease-hover);
@@ -841,27 +851,21 @@ a.card__name:focus-visible {
 }
 
 .bgrid {
-  transition: opacity 120ms ease-out;
+  animation: grid-in 120ms ease-out both;
+  transition: opacity 80ms ease-out;
 }
 
 .bgrid.is-leaving {
   opacity: 0;
 }
 
-.bgrid > * {
-  animation: card-in 180ms ease-out both;
-  animation-delay: calc(min(var(--i, 0), 8) * 20ms);
-}
-
-@keyframes card-in {
+@keyframes grid-in {
   from {
     opacity: 0;
-    transform: translateY(4px);
   }
 
   to {
     opacity: 1;
-    transform: none;
   }
 }
 
@@ -876,11 +880,11 @@ a.card__name:focus-visible {
 }
 
 ::view-transition-old(bookmarks-grid) {
-  animation: vt-out 120ms ease-out both;
+  animation: vt-out 80ms ease-out both;
 }
 
 ::view-transition-new(bookmarks-grid) {
-  animation: vt-in 180ms ease-out 120ms both;
+  animation: vt-in 120ms ease-out 80ms both;
 }
 
 @keyframes vt-out {
@@ -892,13 +896,11 @@ a.card__name:focus-visible {
 @keyframes vt-in {
   from {
     opacity: 0;
-    transform: translateY(4px);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bgrid,
-  .bgrid > * {
+  .bgrid {
     animation: none;
     transition: none;
   }
@@ -995,109 +997,51 @@ a.card__name:focus-visible {
   min-height: 39px;
 }
 
-/* The illustration fills the 16:10 box. */
-.fold {
+/* The folder artwork, centred in the 16:10 area, 92% of its height
+   (253.5 × 233.22 proportions). cqw units are relative to its width. */
+.folder__body {
   position: absolute;
-  inset: 0;
-  display: block;
+  top: 50%;
+  left: 50%;
+  height: 92%;
+  aspect-ratio: 253.5 / 233.22;
+  translate: -50% -50%;
+  container-type: inline-size;
 }
 
-.fold__back {
+/* Back panel with its tab: shadow 0 13.5 22.5 -4.5 rgba(0,0,0,.2) in the design. */
+.folder__back {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   display: block;
+  overflow: visible;
+  filter: drop-shadow(0 5.3cqw 7.5cqw rgba(0, 0, 0, 0.18));
 }
 
-.fold__papers {
+/* White sheet (inset 12.9% 5.5% 14% 5.5%, radius 9). */
+.folder__paper {
   position: absolute;
-  inset: 0;
-}
-
-/* Sheets: 62% wide, 16:10, fanned, peeking ~30% above the flap (flap top = 40%). */
-.fold__paper {
-  --tilt: 0deg;
-  position: absolute;
-  top: 21.5%;
-  left: 19%;
-  width: 62%;
-  aspect-ratio: 16 / 10;
-  border: 1px solid rgba(0, 0, 0, 0.06);
-  border-radius: 6px;
+  inset: 12.9% 5.5% 14% 5.5%;
+  border-radius: 3.55cqw;
   background: #fff;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-  overflow: hidden;
-  transform: rotate(var(--tilt));
-  transform-origin: 50% 100%;
-  transition: transform 250ms ease;
-  will-change: transform;
+  box-shadow: 0 0.3cqw 0.6cqw rgba(0, 0, 0, 0.06);
 }
 
-.fold__paper--0 {
-  --tilt: -4deg;
-  z-index: 3;
-  left: 16%;
-}
-
-.fold__paper--1 {
-  --tilt: 0deg;
-  z-index: 2;
-}
-
-.fold__paper--2 {
-  --tilt: 4deg;
-  z-index: 1;
-  left: 22%;
-}
-
-.fold__paper .shot {
-  width: 100%;
-  height: 100%;
-}
-
-.fold__paper .shot img {
-  object-fit: cover;
-  object-position: top;
-}
-
-.fold__paper .preview-placeholder {
-  height: 100%;
-}
-
-/* Frosted front flap over the lower 60%. */
-.fold__flap {
+/* Front panel: translucent gradient over a 5.25px blur, cut to the folder's
+   front shape (mask set inline in FolderCard.jsx). */
+.folder__front {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 4;
-  height: 60%;
-  border-radius: 10px;
-  background: rgba(245, 245, 245, 0.82);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
-}
-
-@media (hover: hover) {
-  .card--folder:hover .fold__paper--0 {
-    transform: translateY(-6px) rotate(-7deg);
-  }
-
-  .card--folder:hover .fold__paper--1 {
-    transform: translateY(-6px);
-  }
-
-  .card--folder:hover .fold__paper--2 {
-    transform: translateY(-6px) rotate(7deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .card--folder:hover .fold__paper {
-    transform: rotate(var(--tilt));
-  }
+  inset: 15.8% 0 9.5% 0;
+  border-radius: 4.14cqw;
+  background: linear-gradient(180deg, rgba(199, 199, 199, 0.78), rgba(140, 140, 140, 0.78));
+  -webkit-backdrop-filter: blur(2.07cqw);
+  backdrop-filter: blur(2.07cqw);
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
 }
 
 /* Image box: shimmer while loading, then a 200ms fade-in. */
@@ -1371,12 +1315,22 @@ a.card__name:focus-visible {
 /* ---------- Search ---------- */
 /* The field inside the widened header pill. */
 .sfield {
+  position: absolute;
+  top: 50%;
+  left: 44px; /* 8px padding + 28px orb + 8px gap: where "Trove" starts */
+  right: 2px;
   display: flex;
-  flex: 1;
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
   height: 32px;
+  translate: 0 -50%;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.sfield.is-open {
+  opacity: 1;
 }
 
 .sfield__chip {
@@ -1442,10 +1396,16 @@ a.card__name:focus-visible {
   inset: 0;
   z-index: 55;
   background: rgba(17, 17, 17, 0.32);
-  animation: fade-in 200ms ease-out;
+  opacity: 0;
+  transition: opacity 150ms ease;
 }
 
-/* The panel: 8px under the pill, the same width and edges. */
+.search-backdrop.is-open {
+  opacity: 1;
+}
+
+/* The panel: 8px under the pill, exactly the pill's width and edges, a fixed
+   height, and it only fades. */
 .search-panel {
   position: fixed;
   top: calc(var(--header-top) + var(--header-h) + 8px);
@@ -1453,15 +1413,20 @@ a.card__name:focus-visible {
   z-index: 65;
   display: flex;
   flex-direction: column;
-  width: min(880px, calc(100% - 32px));
-  max-height: min(600px, calc(100dvh - 120px));
+  width: min(600px, calc(100% - 32px));
+  height: min(520px, calc(100dvh - 120px));
   transform: translateX(-50%);
   border: 1px solid rgba(0, 0, 0, 0.06);
   border-radius: 20px;
   background: #fff;
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.16);
   overflow: hidden;
-  animation: pop-in 200ms ease-out;
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+.search-panel.is-open {
+  opacity: 1;
 }
 
 .sscopes {
@@ -1513,7 +1478,7 @@ a.card__name:focus-visible {
 .search-panel__body {
   display: grid;
   flex: 1;
-  grid-template-columns: 56fr 44fr;
+  grid-template-columns: minmax(0, 1fr) 220px;
   min-height: 0;
 }
 
@@ -1595,7 +1560,7 @@ a.card__name:focus-visible {
 }
 
 .srow__name {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
   font-size: var(--text-md);
   color: var(--text);
@@ -1614,7 +1579,8 @@ a.card__name:focus-visible {
 }
 
 .srow__path {
-  flex: 0 1 auto;
+  flex: none;
+  max-width: 40%;
   min-width: 0;
   font-size: var(--text-xs);
   color: var(--faint);
@@ -1677,7 +1643,7 @@ a.card__name:focus-visible {
 /* Preview column */
 .spreview {
   min-height: 0;
-  padding: 20px;
+  padding: 12px;
   border-left: 1px solid var(--line);
   overflow-y: auto;
 }
@@ -1694,6 +1660,30 @@ a.card__name:focus-visible {
   position: relative;
   box-shadow: none;
   background: none;
+}
+
+.spv__shot--swatch {
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: none;
+}
+
+.spv__shot--text,
+.spv__shot--tag {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  line-height: 1.3;
+  text-align: center;
+  overflow: hidden;
+  box-shadow: none;
+}
+
+.spv__shot--tag {
+  background: var(--surface);
+  font-size: 24px;
+  font-weight: 500;
+  color: var(--muted);
 }
 
 .spv__hint {
@@ -1749,9 +1739,16 @@ a.card__name:focus-visible {
 }
 
 .spv__desc {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  min-height: 39px;
   margin-top: calc(-1 * var(--space-2));
   font-size: var(--text-sm);
+  line-height: 19.5px;
   color: var(--muted);
+  overflow: hidden;
 }
 
 .spv__tags {
@@ -1830,7 +1827,7 @@ a.card__name:focus-visible {
   }
 }
 
-@media (max-width: 819px) {
+@media (max-width: 640px) {
   .search-panel__body {
     grid-template-columns: 1fr;
   }
@@ -3329,10 +3326,6 @@ body.is-canvas {
 
   .tabs-bar {
     top: calc(var(--tabs-top) + env(safe-area-inset-top));
-    width: calc(100% - 24px);
-  }
-
-  .header.is-search {
     width: calc(100% - 24px);
   }
 

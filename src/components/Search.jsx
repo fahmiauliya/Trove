@@ -27,6 +27,7 @@ function openSite(url) {
 
 export function SearchProvider({ tabId, actions, children }) {
   const [open, setOpen] = useState(false);
+  const [phase, setPhase] = useState('closed'); // closed | open | closing (fade-out)
   const [query, setQueryState] = useState('');
   const [debounced, setDebounced] = useState('');
   const [chips, setChips] = useState([]);
@@ -62,9 +63,11 @@ export function SearchProvider({ tabId, actions, children }) {
     setScope(SCOPED_TABS.includes(tabId) ? tabId : 'all');
     setActive(0);
     setOpen(true);
+    setPhase('open');
   }, [tabId]);
   const closeSearch = useCallback(() => {
     setOpen(false);
+    setPhase('closing');
     const el = returnFocus.current;
     requestAnimationFrame(() => {
       const target = el && typeof el.focus === 'function' && document.contains(el) ? el : document.querySelector('.search-button');
@@ -72,6 +75,11 @@ export function SearchProvider({ tabId, actions, children }) {
     });
   }, []);
   const toggleSearch = useCallback(() => (open ? closeSearch() : openSearch()), [open, openSearch, closeSearch]);
+  useEffect(() => {
+    if (phase !== 'closing') return undefined;
+    const t = setTimeout(() => setPhase('closed'), 160);
+    return () => clearTimeout(t);
+  }, [phase]);
 
   // Input: 60ms debounce; "#tag " turns into a chip when the tag exists.
   const setQuery = useCallback(
@@ -132,12 +140,13 @@ export function SearchProvider({ tabId, actions, children }) {
   useEffect(() => {
     document.body.classList.toggle('is-search', open);
     if (!open) return undefined;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const html = document.documentElement;
+    const prev = html.style.overflow;
+    html.style.overflow = 'hidden';
     const t = setTimeout(() => inputRef.current?.focus(), 30);
     return () => {
       clearTimeout(t);
-      document.body.style.overflow = prev;
+      html.style.overflow = prev;
       document.body.classList.remove('is-search');
     };
   }, [open]);
@@ -225,8 +234,8 @@ export function SearchProvider({ tabId, actions, children }) {
   }, []);
 
   const value = useMemo(
-    () => ({ open, openSearch, closeSearch, query, setQuery, chips, addChip, removeChip, scope, setScope, cycleScope, active, setActive, rows, groups, results, index, emptyState, tags, activeRow, activate, inputRef, actions, phone, touch, clearRecentAll }),
-    [open, openSearch, closeSearch, query, setQuery, chips, addChip, removeChip, scope, cycleScope, active, rows, groups, results, index, emptyState, tags, activeRow, activate, actions, phone, touch, clearRecentAll]
+    () => ({ open, phase, openSearch, closeSearch, query, setQuery, chips, addChip, removeChip, scope, setScope, cycleScope, active, setActive, rows, groups, results, index, emptyState, tags, activeRow, activate, inputRef, actions, phone, touch, clearRecentAll }),
+    [open, phase, openSearch, closeSearch, query, setQuery, chips, addChip, removeChip, scope, cycleScope, active, rows, groups, results, index, emptyState, tags, activeRow, activate, actions, phone, touch, clearRecentAll]
   );
   return <SearchCtx.Provider value={value}>{children}</SearchCtx.Provider>;
 }
@@ -259,7 +268,7 @@ export function SearchField() {
   }
 
   return (
-    <div className="sfield">
+    <div className={`sfield${s.phase === 'open' ? ' is-open' : ''}`}>
       {s.chips.map((slug) => (
         <button key={slug} type="button" className="sfield__chip" onClick={() => s.removeChip(slug)} aria-label={`Remove tag ${labelOf(slug)}`}>
           #{labelOf(slug)}
@@ -323,7 +332,40 @@ function RowIcon({ e }) {
 
 const isLink = (e) => e && ['bookmark', 'component', 'open-source', 'visual'].includes(e.kind);
 
-// ---- the preview column ----
+// ---- the compact preview (220px column) ----
+function Preview({ e, s, onOpen }) {
+  if (!e) return s && !s.emptyState && s.rows.length === 0 ? <NoResults s={s} /> : <p className="spv__hint">Type to search, or use #tag</p>;
+  let art = null;
+  let line = '';
+  if (isLink(e)) {
+    art = <span className="spv__shot"><PreviewImage item={e.item} className="card__img" lazy={false} /></span>;
+    line = e.item.description || e.path;
+  } else if (e.kind === 'folder') {
+    art = <span className="spv__shot spv__shot--folder"><FolderArt folder={e.folder} /></span>;
+    line = `${e.stats.bookmarks} bookmark${e.stats.bookmarks === 1 ? '' : 's'}${e.stats.folders ? ` · ${e.stats.folders} folder${e.stats.folders === 1 ? '' : 's'}` : ''}`;
+  } else if (e.kind === 'section') {
+    art = <span className="spv__shot spv__shot--swatch" style={{ background: e.color }} />;
+    line = `Visuals section · ${e.count} item${e.count === 1 ? '' : 's'}`;
+  } else if (e.kind === 'text') {
+    const colors = textColors(e.text);
+    art = <span className="spv__shot spv__shot--text" style={{ background: e.text.fill === 'filled' ? colors.bg : 'transparent', color: colors.text, fontSize: Math.min(20, textFontSize(e.text) || 16), fontWeight: e.text.weight || 500 }}>{e.name}</span>;
+    line = 'Canvas text';
+  } else if (e.kind === 'tag') {
+    art = <span className="spv__shot spv__shot--tag">#</span>;
+    line = `${e.count} item${e.count === 1 ? '' : 's'} with this tag`;
+  }
+  return (
+    <div className="spv" key={e.id}>
+      {art}
+      <p className="spv__name">{e.kind === 'tag' ? `#${e.name}` : e.name}</p>
+      <p className="spv__desc">{line}</p>
+      <div className="spv__actions">
+        <button type="button" className="button button--dark button--small" onMouseDown={(ev) => ev.preventDefault()} onClick={onOpen}>Open</button>
+      </div>
+    </div>
+  );
+}
+
 function NoResults({ s }) {
   const suggestion = suggest(s.index, s.query);
   return (
@@ -337,7 +379,7 @@ function NoResults({ s }) {
       )}
       {s.tags.length > 0 && (
         <div className="stags stags--empty">
-          {s.tags.map((t) => (
+          {s.tags.slice(0, 8).map((t) => (
             <button key={t.slug} type="button" className="card__tag" onMouseDown={(e) => e.preventDefault()} onClick={() => s.addChip(t.slug)}>#{t.name}</button>
           ))}
         </div>
@@ -349,78 +391,6 @@ function NoResults({ s }) {
       )}
     </div>
   );
-}
-
-function Preview({ e, onTag, onShow, onOpen, s }) {
-  if (!e) return s && !s.emptyState && s.rows.length === 0 ? <NoResults s={s} /> : <p className="spv__hint">Type to search, or use #tag</p>;
-  if (isLink(e)) {
-    const item = e.item;
-    return (
-      <div className="spv" key={e.id}>
-        <span className="spv__shot"><PreviewImage item={item} className="card__img" lazy={false} /></span>
-        <p className="spv__name">{e.name}</p>
-        {item.description && <p className="spv__desc">{item.description}</p>}
-        {item.tags?.length > 0 && (
-          <div className="spv__tags">
-            {item.tags.map((t) => (
-              <button key={t} type="button" className="card__tag" onClick={() => onTag(t)}>{t}</button>
-            ))}
-          </div>
-        )}
-        <p className="spv__domain">{e.domain}</p>
-        <div className="spv__actions">
-          <a className="button button--dark" href={e.url} target="_blank" rel="noopener noreferrer" onClick={onOpen}>Open site ↗</a>
-          <button type="button" className="button button--light" onClick={onShow}>Show in Trove</button>
-        </div>
-      </div>
-    );
-  }
-  if (e.kind === 'folder') {
-    const st = e.stats;
-    return (
-      <div className="spv" key={e.id}>
-        <span className="spv__shot spv__shot--folder"><FolderArt folder={e.folder} /></span>
-        <p className="spv__name">{e.name}</p>
-        <p className="spv__desc">{st.bookmarks} bookmark{st.bookmarks === 1 ? '' : 's'}{st.folders ? ` · ${st.folders} folder${st.folders === 1 ? '' : 's'}` : ''}</p>
-        <div className="spv__actions"><button type="button" className="button button--dark" onClick={onShow}>Open folder</button></div>
-      </div>
-    );
-  }
-  if (e.kind === 'section') {
-    return (
-      <div className="spv" key={e.id}>
-        <span className="spv__swatch" style={{ background: e.color }} />
-        <p className="spv__name">{e.name}</p>
-        <p className="spv__desc">{e.count} item{e.count === 1 ? '' : 's'}</p>
-        <div className="spv__actions"><button type="button" className="button button--dark" onClick={onShow}>Jump to section</button></div>
-      </div>
-    );
-  }
-  if (e.kind === 'text') {
-    const colors = textColors(e.text);
-    return (
-      <div className="spv" key={e.id}>
-        <p className="spv__text" style={{ background: e.text.fill === 'filled' ? colors.bg : 'transparent', color: colors.text, fontSize: Math.min(28, textFontSize(e.text) || 20), fontWeight: e.text.weight || 500, textAlign: e.text.align || 'left' }}>{e.name}</p>
-        <div className="spv__actions"><button type="button" className="button button--dark" onClick={onShow}>Jump to text</button></div>
-      </div>
-    );
-  }
-  if (e.kind === 'tag') {
-    return (
-      <div className="spv" key={e.id}>
-        <div className="spv__grid">
-          {e.items.slice(0, 4).map((x) => (
-            <span key={x.id} className="spv__cell"><PreviewImage item={x.item} className="card__img" /></span>
-          ))}
-        </div>
-        <p className="spv__name">#{e.name}</p>
-        <p className="spv__desc">{e.count} item{e.count === 1 ? '' : 's'} with this tag</p>
-        <div className="spv__actions"><button type="button" className="button button--dark" onClick={onShow}>Filter by #{e.name}</button></div>
-      </div>
-    );
-  }
-  if (e.kind === 'tab') return <div className="spv" key={e.id}><p className="spv__name">{e.name}</p><div className="spv__actions"><button type="button" className="button button--dark" onClick={onShow}>Open tab</button></div></div>;
-  return null;
 }
 
 // ---- the panel under the pill ----
@@ -436,10 +406,10 @@ export function SearchPanel() {
     listRef.current?.querySelector('.srow.is-active')?.scrollIntoView?.({ block: 'nearest' });
   }, [s.active, s.open]);
 
-  if (!s.open || !s.results) return null;
+  if (s.phase === 'closed' || !s.results) return null;
+  const openCls = s.phase === 'open' ? ' is-open' : '';
   const qwords = s.results.qwords;
-  const onTag = (label) => s.addChip(s.index.tagEntries.find((t) => t.name === label)?.slug || label.toLowerCase());
-  const showActive = () => (s.activeRow ? s.activate(s.activeRow, { show: true }) : null);
+
   const startPress = (row) => {
     if (!s.touch || !isLink(row.e)) return;
     clearTimeout(press.current);
@@ -449,8 +419,8 @@ export function SearchPanel() {
 
   const panel = (
     <>
-      {!s.phone && <div className="search-backdrop" onPointerDown={s.closeSearch} aria-hidden="true" />}
-      <div className={`search-panel${s.phone ? ' search-panel--sheet' : ''}`} role="region" aria-label="Search results">
+      {!s.phone && <div className={`search-backdrop${openCls}`} onPointerDown={s.closeSearch} aria-hidden="true" />}
+      <div className={`search-panel${s.phone ? ' search-panel--sheet' : ''}${openCls}`} role="region" aria-label="Search results">
         <div className="sscopes" role="tablist" aria-label="Search scope">
           {SCOPES.map((sc) => (
             <button key={sc.id} type="button" role="tab" aria-selected={s.scope === sc.id} className={`sscope${s.scope === sc.id ? ' is-active' : ''}`} onMouseDown={(e) => e.preventDefault()} onClick={() => s.setScope(sc.id)}>
@@ -517,7 +487,7 @@ export function SearchPanel() {
           </div>
           {!s.phone && (
             <div className="spreview">
-              <Preview e={s.activeRow?.kind === 'entry' ? s.activeRow.e : null} s={s} onTag={onTag} onShow={showActive} onOpen={() => { if (s.activeRow?.e) addRecent(s.activeRow.e.id); s.closeSearch(); }} />
+              <Preview e={s.activeRow?.kind === 'entry' ? s.activeRow.e : null} s={s} onOpen={() => s.activate(s.activeRow)} />
             </div>
           )}
         </div>

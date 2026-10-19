@@ -1,45 +1,43 @@
 import { useRef } from 'react';
-import PreviewImage, { preloadItems } from './PreviewImage.jsx';
+import { preloadItems } from './PreviewImage.jsx';
 import { FolderIcon } from './Icons.jsx';
-import { folderCountLabel, folderPreviews, itemForNode, walkBookmarks } from '../lib/references.js';
+import { folderCountLabel, itemForNode, walkBookmarks } from '../lib/references.js';
 
-// The folder illustration that fills a 16:10 box: a gradient back panel with a
-// tab on its top left, up to three white sheets showing the first screenshots
-// inside the folder (fanned, peeking out above the flap), and a frosted front
-// flap over the lower part. An empty folder shows one blank sheet. No text.
+// The folder artwork, restored from the Figma-based version (Portfolio 2026,
+// node 559:21238): a gradient back panel with a slanted tab and two slots, a
+// white sheet peeking out, and a translucent front panel cut to the folder's
+// front shape, with a soft shadow. Every inner length is in container units
+// of the artwork's width (1 design unit = 0.3945cqw). It sits centred in a
+// card's 16:10 image area and never moves.
+const FRONT_MASK = "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 253.5 174.217' preserveAspectRatio='none'><path d='M0 0H73.26L74.16 .045 75.05 .18 75.92 .405 76.77 .713 77.58 1.11 78.35 1.583 104.167 19.324 104.94 19.797 105.75 20.194 106.6 20.502 107.47 20.727 108.36 20.862 109.26 20.907H243L245.715 21.267 248.25 22.317 250.425 23.982 252.09 26.157 253.14 28.692 253.5 31.407V174.217H0Z' fill='black'/></svg>\")";
+
 export function FolderArt({ folder, className = '' }) {
-  const previews = folderPreviews(folder, 3).map(itemForNode).filter(Boolean);
   return (
-    <span className={`fold ${className}`.trim()} aria-hidden="true">
-      <svg className="fold__back" viewBox="0 0 160 100" preserveAspectRatio="none">
+    <span className={`folder__body ${className}`.trim()} aria-hidden="true">
+      {/* Back panel + tab as one shape (253.5 × 233.22 design units). */}
+      <svg className="folder__back" viewBox="0 0 253.5 233.22" preserveAspectRatio="none">
         <defs>
-          <linearGradient id={`fold-${folder.id}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#E6E6E6" />
-            <stop offset="1" stopColor="#DCDCDC" />
+          <linearGradient id={`folder-back-${folder.id}`} gradientUnits="userSpaceOnUse" x1="0" y1="23.32" x2="0" y2="211.07">
+            <stop offset="0" stopColor="#c6c6c6" />
+            <stop offset="0.05" stopColor="#c6c6c6" />
+            <stop offset="0.14" stopColor="#a0a0a0" />
+            <stop offset="1" stopColor="#979797" />
           </linearGradient>
         </defs>
-        <path d="M6 0H48Q54 0 58 3L66 8Q70 10 76 10H154A6 6 0 0 1 160 16V90A10 10 0 0 1 150 100H10A10 10 0 0 1 0 90V6A6 6 0 0 1 6 0Z" fill={`url(#fold-${folder.id})`} />
+        <path d="M0 33.82A10.5 10.5 0 0 1 10.5 23.32H149L163 11.7Q165.8 9.43 169 9.43H243A10.5 10.5 0 0 1 253.5 19.93V200.57A10.5 10.5 0 0 1 243 211.07H10.5A10.5 10.5 0 0 1 0 200.57Z" fill={`url(#folder-back-${folder.id})`} />
+        <rect x="199.74" y="14.97" width="27.74" height="3.69" rx="1.5" fill="#a3a3a3" />
+        <rect x="234.17" y="14.97" width="13.39" height="3.69" rx="1.5" fill="#a3a3a3" />
       </svg>
-      <span className="fold__papers">
-        {previews.length ? (
-          previews.map((item, i) => (
-            <span key={item.key} className={`fold__paper fold__paper--${i}`}>
-              <PreviewImage item={item} className="fold__shot" iconSize={14} />
-            </span>
-          ))
-        ) : (
-          <span className="fold__paper fold__paper--1 fold__paper--blank" />
-        )}
-      </span>
-      <span className="fold__flap" />
+      <span className="folder__paper" />
+      <span className="folder__front" style={{ WebkitMaskImage: FRONT_MASK, maskImage: FRONT_MASK }} />
     </span>
   );
 }
 
 // A folder as a tile with the same parts as a link card: a chip row ("Folder"
-// and the count), the 16:10 area with the illustration, then the name and
-// "Folder · 6 bookmarks" in the same reserved text rows. Hover only moves the
-// sheets inside the illustration; the box never changes.
+// and the count), the 16:10 area with the artwork, then the name and
+// "Folder · 6 bookmarks" in the same reserved text rows. Hover only tints the
+// card, like a link card.
 export default function FolderCard({ folder, onOpen }) {
   const count = folderCountLabel(folder);
   // Hovering 120ms (or focusing) warms the folder's screenshots so opening it never pops.

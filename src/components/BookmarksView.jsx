@@ -12,11 +12,11 @@ import { useRowHeightCheck } from '../lib/layoutChecks.js';
 // current folder that carries the tag is listed instead.
 //
 // Moving between folders never remounts the page: the grid's wrapper locks its
-// height both ways, the old cards fade out (120ms), the new ones fade in staggered
-// (180ms), and the wrapper eases to the new height (250ms) so the footer
-// glides. With the View Transitions API the browser cross-fades the grid; with
+// height both ways, the old grid fades out (80ms), the new one fades in
+// (120ms, opacity only, nothing moves), and the wrapper eases to the new
+// height (250ms) so the footer glides. With the View Transitions API the browser cross-fades the grid; with
 // reduced motion the swap is instant and only the height is eased.
-const OUT_MS = 120;
+const OUT_MS = 80;
 const sameIds = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 const reducedMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -110,8 +110,6 @@ export default function BookmarksView({ tab, folderIds, tag, tagLabel, onOpenFol
     if (gridRef.current) gridRef.current.style.setProperty('--cards', String(gridRef.current.children.length));
   }, [shown.gen]);
 
-  let i = 0;
-  const idx = () => ({ '--i': i++ });
 
   return (
     <div className="bookmarks">
@@ -141,7 +139,7 @@ export default function BookmarksView({ tab, folderIds, tag, tagLabel, onOpenFol
           tagged.length ? (
             <div key={shown.gen} className={`card-grid bgrid${leaving ? ' is-leaving' : ''}`} ref={gridRef}>
               {tagged.map((it, k) => (
-                <Card key={it.key} item={it} priority={k < 8} style={idx()} />
+                <Card key={it.key} item={it} priority={k < 8} />
               ))}
             </div>
           ) : (
@@ -152,12 +150,12 @@ export default function BookmarksView({ tab, folderIds, tag, tagLabel, onOpenFol
         ) : folders.length + bookmarks.length ? (
           <div key={shown.gen} className={`card-grid bgrid${leaving ? ' is-leaving' : ''}`} ref={gridRef}>
             {folders.map((f) => (
-              <span key={f.id} className="bgrid__cell" style={idx()}>
+              <span key={f.id} className="bgrid__cell">
                 <FolderCard folder={f} onOpen={() => onOpenFolder([...shown.folderIds, f.id])} />
               </span>
             ))}
             {bookmarks.map((it, k) => (
-              <span key={it.key} className="bgrid__cell" style={idx()}>
+              <span key={it.key} className="bgrid__cell">
                 <Card item={it} priority={k < 8} />
               </span>
             ))}
