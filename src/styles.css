@@ -377,9 +377,17 @@ body.has-filter {
   line-height: 1;
 }
 
-.logo__orb {
+.orb {
   display: block;
   flex: none;
+}
+
+.orb canvas {
+  display: block;
+  image-rendering: pixelated;
+}
+
+.logo__orb {
   width: 28px;
   height: 28px;
 }
@@ -566,14 +574,16 @@ body.has-filter {
   gap: var(--space-6) var(--space-4);
 }
 
+/* Each cell owns the tile's proportions; the card inside just fills it. */
 .bgrid__cell {
   display: block;
   min-width: 0;
+  aspect-ratio: 338 / 310.96;
 }
 
-.bgrid__cell > .card,
-.bgrid__cell > .folder {
+.bgrid__cell > .card {
   height: 100%;
+  aspect-ratio: auto;
 }
 
 /* One card: a gray tile with tag chips on top, the screenshot floating in
@@ -953,225 +963,140 @@ a.card__name:focus-visible {
   white-space: nowrap;
 }
 
-/* ---- Bookmarks: folder tile (Figma: Portfolio 2026, 559:21238) ----
-   A gray tile like a card. The folder inside is 75% of the tile's width and
-   keeps the design's 253.5 × 233.22 proportions; every inner length is in
-   cqw (1cqw = 1% of the folder's width), so 1 design unit = 0.3945cqw. */
-.folder {
-  position: relative;
-  display: block;
-  width: 100%;
-  aspect-ratio: 338 / 310.96; /* the same box as a card */
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--radius-md);
-  background: var(--surface);
+/* ---- Bookmarks: folder card ----
+   A link card's structure (chip row, 16:10 area, name + count) with a folder
+   illustration in the image area. The box is identical to a link card. */
+.card--folder {
   font: inherit;
   color: inherit;
   text-align: left;
   cursor: pointer;
-  outline: none;
-  -webkit-tap-highlight-color: transparent;
-  transition: background-color 300ms ease-out;
 }
 
-.folder:focus-visible {
+.card--folder:focus-visible {
   outline: 2px solid var(--text);
   outline-offset: 2px;
 }
 
-.folder__body {
-  position: absolute;
-  top: calc(50% + 2.5%);
-  left: 50%;
-  width: 75%;
-  aspect-ratio: 253.5 / 233.22;
-  translate: -50% -50%;
-  container-type: inline-size;
-  transition: scale 100ms ease, transform 200ms ease;
+.card__tag--folder {
+  gap: 4px;
 }
 
-/* Hover shadow: a pre-rendered layer under the artwork that only fades in. */
-.folder__shadow {
-  position: absolute;
-  inset: 8% 0 0;
-  border-radius: 4.14cqw;
-  box-shadow: 0 7cqw 9cqw rgba(0, 0, 0, 0.16);
-  opacity: 0;
-  transition: opacity 200ms ease;
+.card:not(.card--static) .card__frame--folder {
+  background: none;
+  box-shadow: none;
 }
 
-/* Back panel with its tab: shadow 0 13.5 22.5 -4.5 rgba(0,0,0,.2) in the design. */
-.folder__back {
+.card__frame--folder::after {
+  display: none;
+}
+
+.card--folder .card__desc {
+  min-height: 39px;
+}
+
+/* The illustration fills the 16:10 box. */
+.fold {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  filter: drop-shadow(0 5.3cqw 7.5cqw rgba(0, 0, 0, 0.18));
-}
-
-/* White sheet (inset 12.9% 5.5% 14% 5.5%, radius 9) with a ghosted thumbnail. */
-.folder__paper {
-  position: absolute;
-  inset: 12.9% 5.5% 14% 5.5%;
-  border-radius: 3.55cqw;
-  background: #fff;
-  box-shadow: 0 0.3cqw 0.6cqw rgba(0, 0, 0, 0.06);
-  overflow: hidden;
-  transition: transform 200ms ease-out;
-}
-
-/* The ghost sits on a gray base with the screenshot multiplied over it, so a
-   light screenshot still reads as the soft block the design shows. */
-.folder__ghost {
-  position: absolute;
-  top: 40%;
-  left: 24%;
-  width: 38%;
-  height: 40%;
-  border-radius: 1.2cqw;
-  overflow: hidden;
-  background: #8c8c8c;
-  opacity: 0.55;
-}
-
-.folder__ghost .shot {
-  width: 100%;
-  height: 100%;
-  background: transparent;
-  mix-blend-mode: multiply;
-  opacity: 0.75;
-}
-
-.folder__ghost .shot img {
-  filter: grayscale(1) contrast(0.85);
-}
-
-.folder__ghost .preview-placeholder {
-  height: 100%;
-}
-
-/* Front panel: translucent gradient over a 5.25px blur, cut to the folder's
-   front shape (mask set inline in FolderCard.jsx). */
-.folder__front {
-  position: absolute;
-  inset: 15.8% 0 9.5% 0;
-  border-radius: 4.14cqw;
-  background: linear-gradient(180deg, rgba(199, 199, 199, 0.78), rgba(140, 140, 140, 0.78));
-  -webkit-backdrop-filter: blur(2.07cqw);
-  backdrop-filter: blur(2.07cqw);
-  -webkit-mask-size: 100% 100%;
-  mask-size: 100% 100%;
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-  transition: transform 200ms ease-out;
-}
-
-.folder__meta {
-  position: absolute;
-  left: 4.64cqw;
-  bottom: 4.34cqw;
-  display: flex;
-  align-items: center;
-  gap: 3.16cqw;
-}
-
-/* Hexagon badge (24.975 × 27.05) with the folder's initial. */
-.folder__badge {
-  position: relative;
-  flex: none;
-  width: max(25px, 9.85cqw);
-  height: max(27px, 10.67cqw);
-}
-
-.folder__badge svg {
-  position: absolute;
-  inset: 7.69% 10.3%;
-  width: 79.4%;
-  height: 84.62%;
   display: block;
 }
 
-.folder__initial {
+.fold__back {
   position: absolute;
   inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding-top: 1px;
-  font-size: max(9.75px, 3.85cqw);
-  font-weight: 500;
-  line-height: 1;
-  color: #9e9e9e;
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
-.folder__text {
-  display: flex;
-  flex-direction: column;
-  gap: 0.59cqw;
-  min-width: 0;
+.fold__papers {
+  position: absolute;
+  inset: 0;
 }
 
-.folder__name {
-  font-size: max(11px, 4.34cqw);
-  font-weight: 500;
-  line-height: 1.24;
-  color: #fff;
-  white-space: nowrap;
+/* Sheets: 62% wide, 16:10, fanned, peeking ~30% above the flap (flap top = 40%). */
+.fold__paper {
+  --tilt: 0deg;
+  position: absolute;
+  top: 21.5%;
+  left: 19%;
+  width: 62%;
+  aspect-ratio: 16 / 10;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   overflow: hidden;
-  text-overflow: ellipsis;
+  transform: rotate(var(--tilt));
+  transform-origin: 50% 100%;
+  transition: transform 250ms ease;
+  will-change: transform;
 }
 
-.folder__count {
-  font-size: max(11px, 4.34cqw);
-  line-height: 1.064;
-  color: rgba(255, 255, 255, 0.78);
-  white-space: nowrap;
+.fold__paper--0 {
+  --tilt: -4deg;
+  z-index: 3;
+  left: 16%;
+}
+
+.fold__paper--1 {
+  --tilt: 0deg;
+  z-index: 2;
+}
+
+.fold__paper--2 {
+  --tilt: 4deg;
+  z-index: 1;
+  left: 22%;
+}
+
+.fold__paper .shot {
+  width: 100%;
+  height: 100%;
+}
+
+.fold__paper .shot img {
+  object-fit: cover;
+  object-position: top;
+}
+
+.fold__paper .preview-placeholder {
+  height: 100%;
+}
+
+/* Frosted front flap over the lower 60%. */
+.fold__flap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 4;
+  height: 60%;
+  border-radius: 10px;
+  background: rgba(245, 245, 245, 0.82);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
 @media (hover: hover) {
-  .folder:hover {
-    background: var(--surface-hover);
+  .card--folder:hover .fold__paper--0 {
+    transform: translateY(-6px) rotate(-7deg);
   }
 
-  .folder:hover .folder__body {
-    transform: translateY(-2px);
+  .card--folder:hover .fold__paper--1 {
+    transform: translateY(-6px);
   }
 
-  .folder:hover .folder__paper {
-    transform: translateY(-4px);
+  .card--folder:hover .fold__paper--2 {
+    transform: translateY(-6px) rotate(7deg);
   }
-
-  .folder:hover .folder__shadow {
-    opacity: 1;
-  }
-}
-
-/* Pressed: the whole folder scales down, the sheet settles back (100ms). */
-.folder:active .folder__body {
-  scale: 0.97;
-}
-
-.folder:active .folder__paper {
-  transform: translateY(-0.8cqw);
-  transition-duration: 100ms;
-}
-
-.folder:active .folder__shadow {
-  opacity: 0;
-  transition-duration: 100ms;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .folder:active .folder__body {
-    scale: 1;
-  }
-
-  .folder:hover .folder__body,
-  .folder:hover .folder__paper,
-  .folder:active .folder__paper {
-    transform: none;
+  .card--folder:hover .fold__paper {
+    transform: rotate(var(--tilt));
   }
 }
 
@@ -1496,11 +1421,6 @@ a.card__name:focus-visible {
   display: none;
 }
 
-.sfield__esc {
-  font-size: var(--text-xs);
-  color: rgba(255, 255, 255, 0.5);
-}
-
 .sfield__close {
   display: inline-flex;
   flex: none;
@@ -1521,9 +1441,7 @@ a.card__name:focus-visible {
   position: fixed;
   inset: 0;
   z-index: 55;
-  background: rgba(17, 17, 17, 0.24);
-  -webkit-backdrop-filter: blur(2px);
-  backdrop-filter: blur(2px);
+  background: rgba(17, 17, 17, 0.32);
   animation: fade-in 200ms ease-out;
 }
 
@@ -1536,9 +1454,12 @@ a.card__name:focus-visible {
   display: flex;
   flex-direction: column;
   width: min(880px, calc(100% - 32px));
-  max-height: min(600px, calc(100dvh - 140px));
+  max-height: min(600px, calc(100dvh - 120px));
   transform: translateX(-50%);
+  border: 1px solid rgba(0, 0, 0, 0.06);
   border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.16);
   overflow: hidden;
   animation: pop-in 200ms ease-out;
 }
@@ -1546,8 +1467,10 @@ a.card__name:focus-visible {
 .sscopes {
   display: flex;
   flex: none;
+  align-items: center;
   gap: var(--space-1);
-  padding: 10px 12px;
+  height: 48px;
+  padding: 0 12px;
   border-bottom: 1px solid var(--line);
   overflow-x: auto;
   scrollbar-width: none;
@@ -1605,10 +1528,14 @@ a.card__name:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 10px 4px;
+  padding: 12px 12px 4px;
   font-size: var(--text-xs);
   font-weight: 500;
   color: var(--faint);
+}
+
+.sgroup:first-child .sgroup__label {
+  padding-top: 8px;
 }
 
 .sgroup__clear {
@@ -1628,15 +1555,15 @@ a.card__name:focus-visible {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 44px;
-  padding: 0 10px;
+  height: 40px;
+  padding: 0 12px;
   border-radius: 10px;
   cursor: pointer;
   user-select: none;
 }
 
 .srow.is-active {
-  background: var(--surface);
+  background: #f4f4f4;
 }
 
 .srow__icon {
@@ -1646,7 +1573,7 @@ a.card__name:focus-visible {
   justify-content: center;
   width: 28px;
   height: 28px;
-  border-radius: 7px;
+  border-radius: 8px;
   background: var(--surface);
   color: var(--muted);
 }
@@ -1664,7 +1591,7 @@ a.card__name:focus-visible {
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  border: 1px solid rgba(0, 0, 0, 0.08);
+  border: 1px solid rgba(0, 0, 0, 0.15);
 }
 
 .srow__name {
@@ -1704,7 +1631,11 @@ a.card__name:focus-visible {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
-  padding: 2px 10px 8px;
+  padding: 2px 12px 8px;
+}
+
+.stags--empty {
+  padding: 0;
 }
 
 .stags .card__tag {
@@ -1724,10 +1655,19 @@ a.card__name:focus-visible {
 .sempty {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-4) 10px;
+  gap: var(--space-3);
   font-size: var(--text-sm);
   color: var(--muted);
+}
+
+.sempty__title {
+  color: var(--text);
+}
+
+/* In the list only while the preview column is hidden. */
+.sempty-list {
+  display: none;
+  padding: var(--space-4) 12px;
 }
 
 .sempty__mean {
@@ -1737,7 +1677,7 @@ a.card__name:focus-visible {
 /* Preview column */
 .spreview {
   min-height: 0;
-  padding: var(--space-4);
+  padding: 20px;
   border-left: 1px solid var(--line);
   overflow-y: auto;
 }
@@ -1746,7 +1686,14 @@ a.card__name:focus-visible {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  min-height: 100%;
   animation: fade-in 120ms ease;
+}
+
+.spv__shot--folder {
+  position: relative;
+  box-shadow: none;
+  background: none;
 }
 
 .spv__hint {
@@ -1831,9 +1778,14 @@ a.card__name:focus-visible {
 }
 
 .spv__actions {
+  position: sticky;
+  bottom: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  gap: var(--space-3);
+  margin-top: auto;
+  padding-top: var(--space-3);
+  background: #fff;
 }
 
 .spv__actions .button {
@@ -1861,8 +1813,7 @@ a.card__name:focus-visible {
 }
 
 /* "Show in Trove": a 2px blue ring that fades over 1.2s. */
-.card.is-pulse,
-.folder.is-pulse {
+.card.is-pulse {
   animation: pulse-ring 1.2s ease-out;
 }
 
@@ -1886,6 +1837,10 @@ a.card__name:focus-visible {
 
   .spreview {
     display: none;
+  }
+
+  .sempty-list {
+    display: block;
   }
 }
 
@@ -3518,4 +3473,15 @@ body.is-canvas {
 
 .logo-preview__label {
   font-size: var(--text-xs);
+}
+
+.logo-preview__row--pill {
+  border-radius: 100px;
+  padding: var(--space-4) var(--space-6);
+}
+
+.logo-preview__dpr {
+  margin-left: auto;
+  font-size: var(--text-xs);
+  color: rgba(255, 255, 255, 0.6);
 }

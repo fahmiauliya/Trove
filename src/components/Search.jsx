@@ -6,7 +6,8 @@ import { textColors, textFontSize } from './canvas/text.js';
 import PreviewImage from './PreviewImage.jsx';
 import SiteIcon from './SiteIcon.jsx';
 import SheetMenu from './canvas/SheetMenu.jsx';
-import { CloseIcon, FolderIcon, GridIcon, SearchIcon, TextIcon } from './Icons.jsx';
+import { CloseIcon, FolderIcon, SearchIcon, TextIcon } from './Icons.jsx';
+import { FolderArt } from './FolderCard.jsx';
 
 // ------------------------------------------------------------
 // Search. The header pill widens and becomes the input (SearchField), the
@@ -59,7 +60,7 @@ export function SearchProvider({ tabId, actions, children }) {
     setDebounced('');
     setChips([]);
     setScope(SCOPED_TABS.includes(tabId) ? tabId : 'all');
-    setActive(-1);
+    setActive(0);
     setOpen(true);
   }, [tabId]);
   const closeSearch = useCallback(() => {
@@ -92,8 +93,7 @@ export function SearchProvider({ tabId, actions, children }) {
     const t = setTimeout(() => setDebounced(query), 60);
     return () => clearTimeout(t);
   }, [query]);
-  const hasQuery = Boolean(debounced.trim()) || chips.length > 0;
-  useEffect(() => setActive(hasQuery ? 0 : -1), [debounced, chips, scope, hasQuery]);
+  useEffect(() => setActive(0), [debounced, chips, scope]);
 
   const addChip = useCallback((slug) => {
     setChips((c) => (c.includes(slug) ? c : [...c, slug]));
@@ -161,9 +161,10 @@ export function SearchProvider({ tabId, actions, children }) {
     };
     if (!results) return { rows, groups };
     if (emptyState) {
-      if (recent.length) push('Recent', recent.map((e) => ({ kind: 'entry', e })), { clearable: true });
-      const jump = [...index.folders, ...index.tabEntries, ...index.sections];
-      push('Jump to', jump.map((e) => ({ kind: 'entry', e })));
+      if (recent.length) push('Recent', recent.slice(0, 5).map((e) => ({ kind: 'entry', e })), { clearable: true });
+      const top = index.folders.filter((f) => f.folderIds.length === 1);
+      if (top.length) push('Folders', top.map((e) => ({ kind: 'entry', e, meta: String(e.stats.bookmarks) })));
+      if (index.sections.length) push('Visuals sections', index.sections.map((e) => ({ kind: 'entry', e, meta: String(e.count) })));
       return { rows, groups };
     }
     for (const g of results.groups) {
@@ -240,7 +241,7 @@ export function SearchField() {
       e.preventDefault();
       if (!s.rows.length) return;
       const d = e.key === 'ArrowDown' ? 1 : -1;
-      s.setActive((i) => (i < 0 ? (d > 0 ? 0 : s.rows.length - 1) : (i + d + s.rows.length) % s.rows.length));
+      s.setActive((i) => (i + d + s.rows.length) % s.rows.length);
     } else if (e.key === 'Enter') {
       e.preventDefault();
       s.activate(s.activeRow, { show: e.metaKey || e.ctrlKey });
@@ -275,7 +276,7 @@ export function SearchField() {
         aria-autocomplete="list"
         aria-activedescendant={s.activeRow ? `sopt-${s.activeRow.i}` : undefined}
         aria-label="Search"
-        placeholder="Search bookmarks, folders, tags, visuals…"
+        placeholder="Search Trove…"
         value={s.query}
         onChange={(e) => s.setQuery(e.target.value)}
         onKeyDown={onKeyDown}
@@ -283,8 +284,7 @@ export function SearchField() {
         spellCheck="false"
         enterKeyHint="search"
       />
-      <span className="sfield__esc hide-on-touch" aria-hidden="true">Esc</span>
-      <button type="button" className="sfield__close" onClick={s.closeSearch} aria-label="Close search">
+      <button type="button" className="sfield__close" onClick={s.closeSearch} aria-label="Close search" title="Close · Esc">
         <CloseIcon />
       </button>
     </div>
@@ -316,8 +316,6 @@ function RowIcon({ e }) {
       return <span className="srow__icon"><TextIcon /></span>;
     case 'tag':
       return <span className="srow__icon srow__icon--hash">#</span>;
-    case 'tab':
-      return <span className="srow__icon"><GridIcon /></span>;
     default:
       return <span className="srow__icon"><SiteIcon name={e.name} domain={e.domain} size={16} /></span>;
   }
@@ -326,8 +324,35 @@ function RowIcon({ e }) {
 const isLink = (e) => e && ['bookmark', 'component', 'open-source', 'visual'].includes(e.kind);
 
 // ---- the preview column ----
-function Preview({ e, onTag, onShow, onOpen }) {
-  if (!e) return <p className="spv__hint">Type to search, or use #tag</p>;
+function NoResults({ s }) {
+  const suggestion = suggest(s.index, s.query);
+  return (
+    <div className="sempty">
+      <p className="sempty__title">No results for “{s.query.trim()}”.</p>
+      {suggestion && (
+        <p>
+          Did you mean{' '}
+          <button type="button" className="link-button sempty__mean" onMouseDown={(e) => e.preventDefault()} onClick={() => s.setQuery(suggestion.name)}>{suggestion.name}</button>?
+        </p>
+      )}
+      {s.tags.length > 0 && (
+        <div className="stags stags--empty">
+          {s.tags.map((t) => (
+            <button key={t.slug} type="button" className="card__tag" onMouseDown={(e) => e.preventDefault()} onClick={() => s.addChip(t.slug)}>#{t.name}</button>
+          ))}
+        </div>
+      )}
+      {s.actions.openRequest && (
+        <p>
+          <button type="button" className="link-button" onClick={() => { s.closeSearch(); s.actions.openRequest(); }}>Request it</button>
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Preview({ e, onTag, onShow, onOpen, s }) {
+  if (!e) return s && !s.emptyState && s.rows.length === 0 ? <NoResults s={s} /> : <p className="spv__hint">Type to search, or use #tag</p>;
   if (isLink(e)) {
     const item = e.item;
     return (
@@ -354,12 +379,7 @@ function Preview({ e, onTag, onShow, onOpen }) {
     const st = e.stats;
     return (
       <div className="spv" key={e.id}>
-        <div className="spv__grid">
-          {e.previews.map((it) => (
-            <span key={it.key} className="spv__cell"><PreviewImage item={it} className="card__img" /></span>
-          ))}
-          {e.previews.length === 0 && <span className="spv__cell spv__cell--blank" />}
-        </div>
+        <span className="spv__shot spv__shot--folder"><FolderArt folder={e.folder} /></span>
         <p className="spv__name">{e.name}</p>
         <p className="spv__desc">{st.bookmarks} bookmark{st.bookmarks === 1 ? '' : 's'}{st.folders ? ` · ${st.folders} folder${st.folders === 1 ? '' : 's'}` : ''}</p>
         <div className="spv__actions"><button type="button" className="button button--dark" onClick={onShow}>Open folder</button></div>
@@ -426,12 +446,11 @@ export function SearchPanel() {
     press.current = setTimeout(() => setMenu({ e: row.e }), 500);
   };
   const endPress = () => clearTimeout(press.current);
-  const suggestion = !s.emptyState && s.rows.length === 0 ? suggest(s.index, s.query) : null;
 
   const panel = (
     <>
       {!s.phone && <div className="search-backdrop" onPointerDown={s.closeSearch} aria-hidden="true" />}
-      <div className={`search-panel floating${s.phone ? ' search-panel--sheet' : ''}`} role="region" aria-label="Search results">
+      <div className={`search-panel${s.phone ? ' search-panel--sheet' : ''}`} role="region" aria-label="Search results">
         <div className="sscopes" role="tablist" aria-label="Search scope">
           {SCOPES.map((sc) => (
             <button key={sc.id} type="button" role="tab" aria-selected={s.scope === sc.id} className={`sscope${s.scope === sc.id ? ' is-active' : ''}`} onMouseDown={(e) => e.preventDefault()} onClick={() => s.setScope(sc.id)}>
@@ -474,7 +493,7 @@ export function SearchPanel() {
                     >
                       <RowIcon e={row.e} />
                       <Name text={row.e.kind === 'tag' ? `#${row.e.name}` : row.e.name} qwords={g.name === 'Recent' || g.name === 'Jump to' ? [] : qwords} />
-                      <span className="srow__path">{row.e.path}</span>
+                      <span className="srow__path">{row.meta ?? row.e.path}</span>
                     </div>
                   )
                 )}
@@ -491,25 +510,14 @@ export function SearchPanel() {
               </div>
             )}
             {!s.emptyState && s.rows.length === 0 && (
-              <div className="sempty">
-                <p>No results for “{s.query.trim()}”.</p>
-                {suggestion && (
-                  <p>
-                    Did you mean{' '}
-                    <button type="button" className="link-button sempty__mean" onClick={() => s.setQuery(suggestion.name)}>{suggestion.name}</button>?
-                  </p>
-                )}
-                {s.actions.openRequest && (
-                  <p>
-                    <button type="button" className="link-button" onClick={() => { s.closeSearch(); s.actions.openRequest(); }}>Request it</button>
-                  </p>
-                )}
+              <div className="sempty-list">
+                <NoResults s={s} />
               </div>
             )}
           </div>
           {!s.phone && (
             <div className="spreview">
-              <Preview e={s.activeRow?.kind === 'entry' ? s.activeRow.e : null} onTag={onTag} onShow={showActive} onOpen={() => { if (s.activeRow?.e) addRecent(s.activeRow.e.id); s.closeSearch(); }} />
+              <Preview e={s.activeRow?.kind === 'entry' ? s.activeRow.e : null} s={s} onTag={onTag} onShow={showActive} onOpen={() => { if (s.activeRow?.e) addRecent(s.activeRow.e.id); s.closeSearch(); }} />
             </div>
           )}
         </div>

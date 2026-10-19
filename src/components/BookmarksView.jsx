@@ -141,7 +141,7 @@ export default function BookmarksView({ tab, folderIds, tag, tagLabel, onOpenFol
           tagged.length ? (
             <div key={shown.gen} className={`card-grid bgrid${leaving ? ' is-leaving' : ''}`} ref={gridRef}>
               {tagged.map((it, k) => (
-                <Card key={it.key} item={it} priority={k < 8} reserveDescription={false} style={idx()} />
+                <Card key={it.key} item={it} priority={k < 8} style={idx()} />
               ))}
             </div>
           ) : (
@@ -158,7 +158,7 @@ export default function BookmarksView({ tab, folderIds, tag, tagLabel, onOpenFol
             ))}
             {bookmarks.map((it, k) => (
               <span key={it.key} className="bgrid__cell" style={idx()}>
-                <Card item={it} priority={k < 8} reserveDescription={false} />
+                <Card item={it} priority={k < 8} />
               </span>
             ))}
           </div>
