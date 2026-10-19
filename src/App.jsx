@@ -9,7 +9,8 @@ import Tabs from './components/Tabs.jsx';
 import ReferenceSection from './components/ReferenceSection.jsx';
 import BookmarksView from './components/BookmarksView.jsx';
 import Footer from './components/Footer.jsx';
-import SearchDialog from './components/SearchDialog.jsx';
+import { SearchProvider, SearchPanel } from './components/Search.jsx';
+import { requestCanvasFocus } from './lib/canvasFocus.js';
 import RandomDialog from './components/RandomDialog.jsx';
 import RequestDialog from './components/RequestDialog.jsx';
 import VisualsCanvas from './components/canvas/VisualsCanvas.jsx';
@@ -21,7 +22,7 @@ export default function App() {
   // (#bookmarks, #bookmarks/galleries/awards, #components, ...).
   const [route, setRoute] = useState(() => parseHash(window.location.hash));
   const tabId = route.tabId;
-  const [dialog, setDialog] = useState(null); // null | 'search' | 'random' | 'request'
+  const [dialog, setDialog] = useState(null); // null | 'random' | 'request'
   // Tag filter for the current tab, mirrored in the URL as ?tag=slug.
   const [tag, setTagState] = useState(() => new URLSearchParams(window.location.search).get('tag') || null);
   const setTag = useCallback((slug) => {
@@ -114,11 +115,6 @@ export default function App() {
       const mod = e.metaKey || e.ctrlKey;
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName) || e.target?.isContentEditable;
 
-      if (mod && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setDialog((d) => (d === 'search' ? null : 'search'));
-        return;
-      }
       if (mod && e.key.toLowerCase() === 'e') {
         e.preventDefault();
         setDialog('random');
@@ -132,7 +128,8 @@ export default function App() {
       // 1–4 switch tabs, except while typing or while the Visuals canvas has focus.
       // Canvas menus and popovers render in portals, so check for them too.
       const inCanvas = Boolean(e.target?.closest?.('[data-canvas], .cmenu, .sheet-backdrop, .color-pop, .info-pop'));
-      if (!mod && !e.altKey && /^[1-4]$/.test(e.key) && !typing && !dialog && !inCanvas) {
+      const searching = document.body.classList.contains('is-search');
+      if (!mod && !e.altKey && /^[1-4]$/.test(e.key) && !typing && !dialog && !inCanvas && !searching) {
         const next = tabs[Number(e.key) - 1];
         if (next) selectTab(next.id);
       }
@@ -147,6 +144,50 @@ export default function App() {
   }
 
   const closeDialog = () => setDialog(null);
+
+  // ---- search actions ----
+  // "Show in Trove": go to the item's tab (and folder), scroll its card into
+  // view and pulse a ring around it. Visuals items jump on the canvas instead.
+  const pendingShow = useRef(null);
+  const revealPending = useCallback(() => {
+    const key = pendingShow.current;
+    if (!key) return;
+    requestAnimationFrame(() => {
+      const el = document.querySelector(`[data-key="${CSS.escape(key)}"]`);
+      if (!el) return;
+      pendingShow.current = null;
+      el.scrollIntoView({ block: 'center' });
+      el.classList.add('is-pulse');
+      setTimeout(() => el.classList.remove('is-pulse'), 1200);
+    });
+  }, []);
+  useEffect(() => {
+    revealPending();
+  }, [route, revealPending]);
+  const goToFolder = useCallback((ids) => {
+    const next = hashFor('bookmarks', ids);
+    if (window.location.hash !== next) window.location.hash = next;
+    window.scrollTo({ top: 0 });
+  }, []);
+  const focusCanvas = useCallback((canvasId) => {
+    requestCanvasFocus(canvasId, isCanvas);
+    if (!isCanvas) window.location.hash = hashFor('visuals');
+  }, [isCanvas]);
+  const showItem = useCallback(
+    (entry) => {
+      if (entry.kind === 'visual') {
+        focusCanvas(entry.canvasId);
+        return;
+      }
+      setTag(null);
+      pendingShow.current = entry.item.key;
+      const next = entry.kind === 'bookmark' ? hashFor('bookmarks', entry.folderIds) : hashFor(entry.tabId);
+      if (window.location.hash !== next) window.location.hash = next;
+      else revealPending();
+    },
+    [focusCanvas, revealPending, setTag]
+  );
+  const searchActions = useMemo(() => ({ selectTab, goToFolder, focusCanvas, showItem, openRequest: () => setDialog('request') }), [selectTab, goToFolder, focusCanvas, showItem]);
 
   // Fade behind the floating pills once the list page has scrolled a little.
   const [scrolled, setScrolled] = useState(false);
@@ -170,7 +211,8 @@ export default function App() {
 
   return (
     <TagFilterContext.Provider value={{ tag, setTag }}>
-      <Header onLogo={goHome} onOpenSearch={() => setDialog('search')} />
+      <SearchProvider tabId={tab.id} actions={searchActions}>
+      <Header onLogo={goHome} />
 
       {!isCanvas && <div className={`scroll-fade${scrolled ? ' is-visible' : ''}`} aria-hidden="true" />}
 
@@ -178,7 +220,7 @@ export default function App() {
         {!isCanvas && <Intro />}
 
         <div ref={contentRef} className="content-anchor" />
-        <Tabs activeTab={tab.id} onSelectTab={selectTab} dimmed={dialog === 'search'} />
+        <Tabs activeTab={tab.id} onSelectTab={selectTab} />
 
         {tag && !isCanvas && (
           <div className="tag-chip floating" role="status">
@@ -211,9 +253,10 @@ export default function App() {
 
       {!isCanvas && <Footer />}
 
-      <SearchDialog open={dialog === 'search'} onClose={closeDialog} onOpenRequest={() => setDialog('request')} />
+      <SearchPanel />
       <RandomDialog open={dialog === 'random'} onClose={closeDialog} />
       <RequestDialog open={dialog === 'request'} onClose={closeDialog} />
+      </SearchProvider>
     </TagFilterContext.Provider>
   );
 }

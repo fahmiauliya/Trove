@@ -31,7 +31,7 @@ Tab counts, section counts, search and the random pick all read from this file. 
 
 - **Folders:** the top level shows folders first, then loose bookmarks. Clicking a folder opens it in place (subfolders first, then its bookmarks) and a breadcrumb above the grid (Bookmarks / Galleries / Awards, every part clickable) shows where you are. The URL hash carries the path (`#bookmarks/galleries/awards`), so the browser back button and a refresh land in the same folder. The old `#websites` hash redirects to `#bookmarks`. The tab count is every bookmark in every folder.
 - **Folder card:** built from the Figma design (Portfolio 2026, node 559:21238): a gray tile like a card, and inside it, at 75% of the tile's width, a Finder-style folder: a gradient back panel (#c6c6c6 to #979797) with a slanted tab and two slots on the top right, a white sheet carrying a ghosted thumbnail of the first bookmark inside (subfolders are searched when the folder holds only folders), and a translucent blurred front panel cut to the folder's front shape with a white hexagon badge showing the folder's initial, the name (11px, medium, white) and "3 folders · 12 bookmarks" below it. Every length is relative to the folder's width, so it keeps its proportions in any column. Hover tints the tile, lifts the sheet and deepens the shadow; pressing scales the folder to 0.97; keyboard focus shows the neutral ring; with reduced motion only colors and shadows change.
-- **Search:** ⌘K finds bookmarks inside any folder and shows the folder path in the row.
+- **Search:** see the Search section below.
 - **Tag pills:** every state (default, hover, selected, selected + hover, keyboard focus) uses the same 22px box with a 1px border; only the colors change, over 150ms, so toggling never shifts the layout.
 
 ## Preview images
@@ -72,6 +72,20 @@ The Visuals tab is a full-screen board instead of a grid, under the floating hea
 - **Saving:** every change is saved in the visitor's own browser 300ms after the last edit (layout in localStorage under `rooted:visuals-canvas:v5`, uploaded images as bytes in IndexedDB so they come back after a refresh or a tab switch). A small "Saved" note right of the tool bar reads "Saving…" while a save is pending. Older layouts (v1 to v4) are converted on first load.
 - **Backup:** the "i" popover has "Export board" (downloads `trove-board-YYYY-MM-DD.json` with the layout and the uploaded images as data URLs) and "Import board" (replaces the current board with a backup after a confirmation). Other people don't see those changes. "Reset canvas" in the right-click menu on empty space restores the default. If the data file gains or loses a Visuals link, the board picks that up on the next load without touching labels or uploaded images.
 
+## Search
+
+Open it with the search icon in the header pill, ⌘/Ctrl + K, or `/` (when not typing in a field). The dark pill widens to 880px and becomes the input (Esc hint and ✕ on the right), the tabs fade out, the page dims behind, and the results panel hangs 8px under the pill with the same edges. Esc clears the query first, then closes; the ✕ button or a click on the dimmed page also closes. Focus goes back to where it was.
+
+- **Scopes:** All · Bookmarks · Components · Open Source · Visuals, each with its number of matches. Tab / Shift + Tab cycles them. The default is All, or the current tab when you open search on Components, Open Source or Visuals.
+- **Empty state:** Recent (the last 8 things opened from search or clicked on cards, kept in `localStorage` under `trove:recent`, with a Clear link), Jump to (the bookmark folders, the tabs and the Visuals sections) and the 12 most-used tags.
+- **Results** are grouped Folders · Bookmarks · Components · Open Source · Visuals · Tags, with an icon per type (favicon, folder, section color dot, "T" for canvas text, "#" for tags), the matching characters in medium weight with a soft underline, and the location (the folder or section) on the right in 12px. In the All scope each group shows 5 rows and a "Show all N in …" row that switches to that scope.
+- **Matching:** lowercase, accents stripped, "-", "." and "/" ignored. Name ×5, tags ×3, folder or section ×2, description and domain ×1. Exact, then name prefix, word prefix, substring, then typo-tolerant (Damerau–Levenshtein: 1 edit for words of 4+ letters, 2 for 8+), so "awwards" finds Awwwards. Every word must match (AND). `#gallery` or a picked tag becomes a chip in the input that limits results to that tag (several combine with AND); Backspace on an empty input removes the last chip. The Visuals canvas's sections, link cards and text items are read from the saved board every time search opens.
+- **Preview (≥ 820px):** the highlighted row's screenshot, name, description, tag chips and domain with "Open site ↗" and "Show in Trove"; a folder shows its first 4 screenshots and "Open folder"; a Visuals section its color and "Jump to section"; canvas text as it looks and "Jump to text"; a tag its count and first 4 thumbnails and "Filter by #tag".
+- **Actions:** ↵ or a click opens a link in a new tab (and adds it to Recent), opens a folder, or switches to Visuals and pans to the section or text. ⌘/Ctrl + ↵ ("Show in Trove") goes to the item's tab and folder, scrolls the card into view and pulses a 2px blue ring for 1.2s. A tag row adds the tag chip and keeps search open; everything else closes it. No results shows "Did you mean …?" when a close name exists, and a "Request it" link.
+- **Phones:** the pill becomes the input at the top (16px text) and the results open as a full-screen sheet with 52px rows, scope chips scrolling sideways and no preview; a long press on a link offers "Show in Trove" and "Copy link"; the keyboard's Search key opens the first row.
+
+Every external link on the site (cards, search rows, the preview, Random, the footer and canvas socials, the canvas "Open link") opens in a new tab with `rel="noopener noreferrer"`.
+
 ## Change the intro text
 
 The three intro lines under the header live in `src/components/Intro.jsx`. The footer text lives in `src/components/Footer.jsx`.
@@ -84,7 +98,8 @@ The "Send a request" form does **not** send anything yet. It only shows a thank-
 
 | Keys | Action |
 |---|---|
-| ⌘K / Ctrl K | Open or close search |
+| ⌘K / Ctrl K, `/` | Open or close search |
+| ↑ ↓, ↵, ⌘↵, Tab, Esc | In search: move, open, show in Trove, cycle scope, clear or close |
 | 1–4 | Switch tabs |
 | ⌘E / Ctrl E | Random reference |
 | Esc | Close a dialog |

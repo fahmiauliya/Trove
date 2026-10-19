@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react';
 import PreviewImage from './PreviewImage.jsx';
 import { isNew, tagSlug } from '../lib/references.js';
+import { addRecent } from '../lib/search.js';
 
 // The active tag filter, shared with every card on the list pages.
 // { tag: 'gallery' | null, setTag(slug | null) }
@@ -17,7 +18,7 @@ export default function Card({ item, interactive = true, showImage = true }) {
   const fresh = isNew(item.added);
 
   return (
-    <article className={`card${interactive ? '' : ' card--static'}`}>
+    <article className={`card${interactive ? '' : ' card--static'}`} data-key={interactive ? item.key : undefined}>
       {(tags.length > 0 || fresh) && (
         <div className="card__tags">
           {tags.map((tag) => {
@@ -46,7 +47,7 @@ export default function Card({ item, interactive = true, showImage = true }) {
       <span className="card__frame">{showImage && <PreviewImage item={item} className="card__img" iconSize={24} />}</span>
       <div className="card__text">
         {interactive ? (
-          <a className="card__name" href={item.url} target="_blank" rel="noopener noreferrer">
+          <a className="card__name" href={item.url} target="_blank" rel="noopener noreferrer" onClick={() => addRecent(`item:${item.key}`)}>
             {item.name}
           </a>
         ) : (

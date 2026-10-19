@@ -1,10 +1,12 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { tabs } from '../data/references.js';
 import { countItems } from '../lib/references.js';
+import { useSearch } from './Search.jsx';
 
 // Dark segmented pill under the header (Figma 559:21448). It sits in the same
 // spot on every tab; only the lighter "thumb" behind the active tab slides (200ms).
-export default function Tabs({ activeTab, onSelectTab, dimmed = false }) {
+export default function Tabs({ activeTab, onSelectTab }) {
+  const dimmed = Boolean(useSearch()?.open);
   const trackRef = useRef(null);
   const [thumb, setThumb] = useState(null); // { x, w }
 

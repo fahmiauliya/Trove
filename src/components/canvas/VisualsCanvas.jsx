@@ -54,6 +54,7 @@ import { bounds, snapMove, snapResize, snapValue } from './snapping.js';
 import { DEFAULT_LABEL_COLOR, LABEL_PRESETS_COLORS, LABEL_SIZES, clampFontSize, fontSizeForHeight, labelHeight, labelMinWidth, labelNaturalWidth, labelMetrics } from './labelColors.js';
 import SheetMenu from './SheetMenu.jsx';
 import { DEFAULT_RIBBON, RIBBON_LIMITS, RIBBON_STATUSES, cleanLines } from './ribbon.js';
+import { CANVAS_FOCUS_EVENT, takePendingFocus } from '../../lib/canvasFocus.js';
 import { TEXT_COLOR_PRESETS, TEXT_MIN_W, TEXT_SIZE_IDS, estimateTextSize, textColors, textSize } from './text.js';
 import { snapEdgeX } from './snapping.js';
 
@@ -1010,6 +1011,31 @@ export default function VisualsCanvas() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [animateView, setSelection]
   );
+  // Search: pan and zoom to any item (300ms) and select it.
+  const jumpToItem = useCallback(
+    (id) => {
+      const it = itemsRef.current.find((x) => x.id === id);
+      if (!it) return;
+      const r = it.type === 'section' ? frameOf(it) : rectOf(it);
+      animateView(viewForRect(r, 1));
+      setSelection([id]);
+      canvasRef.current?.focus({ preventScroll: true });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [animateView, setSelection]
+  );
+  useEffect(() => {
+    if (!ready) return undefined;
+    const id = takePendingFocus();
+    if (!id) return undefined;
+    const t = setTimeout(() => jumpToItem(id), 80);
+    return () => clearTimeout(t);
+  }, [ready, jumpToItem]);
+  useEffect(() => {
+    const on = (e) => jumpToItem(e.detail.id);
+    window.addEventListener(CANVAS_FOCUS_EVENT, on);
+    return () => window.removeEventListener(CANVAS_FOCUS_EVENT, on);
+  }, [jumpToItem]);
   const openSectionList = useCallback((anchor) => {
     const r = anchor || canvasRef.current?.getBoundingClientRect();
     setSectionList({ x: r.left, y: r.top - 4 });
