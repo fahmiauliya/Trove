@@ -87,6 +87,13 @@ Open it with the search icon in the header pill, ⌘/Ctrl + K, or `/` (when not 
 
 Every external link on the site (cards, search rows, the preview, Random, the footer and canvas socials, the canvas "Open link") opens in a new tab with `rel="noopener noreferrer"`.
 
+## The logo: an LED tile orb
+
+The mark in the header pill is `<TroveOrb size={28} state="idle" | "hover" | "thinking" />` (`src/components/TroveOrb.jsx`): a square grid of tiles clipped to a circle, drawn on a canvas sharp for the screen's pixel ratio. Each tile is mapped to a sphere, spun around the vertical axis, and lit from 3D noise (`src/lib/noise.js`, a 3-octave simplex fbm written for this) shaped with a smoothstep, darkened toward the rim (0.55 + 0.45 × depth) and quantized to four grays: unlit `#1C1C1C`, dim `#3D3D3D`, mid `#8C8C8C`, lit `#EDEDED`; about 4% of the lit tiles sparkle white every 400ms (with a soft glow from 64px up). Tiles have a 25% gap, a 1px corner radius from 4px up and a bevel from 5px up. Density: 13 × 13 tiles up to 32px, 17 at 48px, 25 at 96px, 33 from 160px. States ease over 400ms: idle (0.15 rad/s, flow 0.08), hover (0.25, 0.12, +10% brightness, while the pointer is on the logo) and thinking (0.6, 0.3, more lit, while search is open). One `requestAnimationFrame` loop, capped at 30fps up to 48px and 60fps above, paused when the tab is hidden or the orb is off screen; with reduced motion one still frame; without a canvas, a static SVG. The math lives in `src/lib/orb.js` so the same frame can be rendered in Node.
+
+- **Preview (development only):** open `/#logo` to see the orb at 24, 28, 48, 96 and 200px on dark and light, with buttons for the three states.
+- **Icons:** `npm run logo:export` writes `public/favicon.svg` (the orb at t = 2.0, no sparkle, on a `#111111` rounded square), `public/apple-touch-icon.png` (180 × 180) and `public/icon-512.png` (512 × 512) with sharp; `index.html` links all three.
+
 ## Change the intro text
 
 The three intro lines under the header live in `src/components/Intro.jsx`. The footer text lives in `src/components/Footer.jsx`.

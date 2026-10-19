@@ -11,6 +11,7 @@ import BookmarksView from './components/BookmarksView.jsx';
 import Footer from './components/Footer.jsx';
 import { SearchProvider, SearchPanel } from './components/Search.jsx';
 import { requestCanvasFocus } from './lib/canvasFocus.js';
+import LogoPreview from './components/LogoPreview.jsx';
 import RandomDialog from './components/RandomDialog.jsx';
 import RequestDialog from './components/RequestDialog.jsx';
 import VisualsCanvas from './components/canvas/VisualsCanvas.jsx';
@@ -18,6 +19,13 @@ import VisualsCanvas from './components/canvas/VisualsCanvas.jsx';
 const allItems = flattenItems();
 
 export default function App() {
+  // Dev-only logo preview at /#logo.
+  const [logoPreview, setLogoPreview] = useState(() => import.meta.env.DEV && window.location.hash === '#logo');
+  useEffect(() => {
+    const on = () => setLogoPreview(import.meta.env.DEV && window.location.hash === '#logo');
+    window.addEventListener('hashchange', on);
+    return () => window.removeEventListener('hashchange', on);
+  }, []);
   // The active tab and bookmark folder follow the URL hash
   // (#bookmarks, #bookmarks/galleries/awards, #components, ...).
   const [route, setRoute] = useState(() => parseHash(window.location.hash));
@@ -210,6 +218,8 @@ export default function App() {
     document.body.classList.toggle('has-filter', Boolean(tag) && !isCanvas);
     return () => document.body.classList.remove('has-filter');
   }, [tag, isCanvas]);
+
+  if (logoPreview) return <LogoPreview />;
 
   return (
     <TagFilterContext.Provider value={{ tag, setTag }}>

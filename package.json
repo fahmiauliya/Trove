@@ -9,6 +9,7 @@
     "preview": "vite preview --port 5194",
     "previews": "node scripts/capture-previews.mjs",
     "previews:force": "node scripts/capture-previews.mjs --force",
+    "logo:export": "node scripts/logo-export.mjs",
     "check-links": "node scripts/check-links.mjs"
   },
   "dependencies": {
