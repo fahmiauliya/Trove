@@ -25,6 +25,11 @@
 //   Folders nest at any depth. `thumbnail` is optional (same as `image` above); `added` works here too.
 //   Ids are used in the URL (#bookmarks/galleries/awards), so keep them short, lowercase and unique inside their folder.
 //
+// Components items can carry a brand and a creator (shown on the card):
+//   logo: '/logos/orbkit.png'                       a square mark (96px PNG in public/logos/); without it the site's favicon is used
+//   creator: { name: 'Shawn', url: 'https://x.com/zzzzshawn', avatar: '/creators/zzzzshawn.webp' }
+//   Without a creator the card shows the site's own name instead.
+//
 // How to add a social link (footer icons):
 //   Add to `socials` below. Allowed ids: x | linkedin | instagram | threads | website
 // ============================================================
@@ -94,12 +99,13 @@ export const tabs = [
         title: 'UI libraries',
         description: 'Ready-made components for React.',
         items: [
-          { name: 'shadcn/ui', url: 'https://ui.shadcn.com', description: 'Copy-paste components on Radix and Tailwind.', tags: ['React', 'Tailwind', 'Radix'] },
-          { name: 'Radix UI', url: 'https://www.radix-ui.com', description: 'Unstyled, accessible React primitives.', tags: ['React', 'Accessible', 'Unstyled'] },
-          { name: 'Aceternity UI', url: 'https://ui.aceternity.com', description: 'Animated React and Tailwind components.', tags: ['React', 'Tailwind', 'Animated'] },
-          { name: 'Magic UI', url: 'https://magicui.design', description: 'Animated components for landing pages.', tags: ['React', 'Animated', 'Landing pages'] },
-          { name: 'HeroUI', url: 'https://www.heroui.com', description: 'React UI library built on Tailwind CSS.', tags: ['React', 'Tailwind', 'Library'] },
-          { name: 'React Aria', url: 'https://react-spectrum.adobe.com/react-aria', description: 'Accessible component hooks from Adobe.', tags: ['React', 'Accessible', 'Hooks'] },
+          { name: 'shadcn/ui', url: 'https://ui.shadcn.com', description: 'Copy-paste components on Radix and Tailwind.', tags: ['React', 'Tailwind', 'Radix'], logo: '/logos/shadcn-ui.png', creator: { name: 'shadcn', url: 'https://x.com/shadcn', avatar: '/creators/shadcn.webp' } },
+          { name: 'Radix UI', url: 'https://www.radix-ui.com', description: 'Unstyled, accessible React primitives.', tags: ['React', 'Accessible', 'Unstyled'], logo: '/logos/radix-ui.png', creator: { name: 'WorkOS', url: 'https://workos.com', avatar: '/creators/workos.webp' } },
+          { name: 'Aceternity UI', url: 'https://ui.aceternity.com', description: 'Animated React and Tailwind components.', tags: ['React', 'Tailwind', 'Animated'], creator: { name: 'Manu Arora', url: 'https://x.com/mannupaaji', avatar: '/creators/manuarora.webp' } },
+          { name: 'Magic UI', url: 'https://magicui.design', description: 'Animated components for landing pages.', tags: ['React', 'Animated', 'Landing pages'], logo: '/logos/magic-ui.png', creator: { name: 'Dillion Verma', url: 'https://x.com/dillionverma', avatar: '/creators/dillionverma.webp' } },
+          { name: 'HeroUI', url: 'https://www.heroui.com', description: 'React UI library built on Tailwind CSS.', tags: ['React', 'Tailwind', 'Library'], logo: '/logos/heroui.png' },
+          { name: 'React Aria', url: 'https://react-spectrum.adobe.com/react-aria', description: 'Accessible component hooks from Adobe.', tags: ['React', 'Accessible', 'Hooks'], logo: '/logos/react-aria.png', creator: { name: 'Adobe', url: 'https://github.com/adobe', avatar: '/creators/adobe.webp' } },
+          { name: 'OrbKit', url: 'https://orbkit.zzzzshawn.cloud', description: 'WebGL shader orbs for AI and voice agent states, as shadcn components.', tags: ['React', 'WebGL', 'shadcn'], logo: '/logos/orbkit.png', creator: { name: 'Shawn', url: 'https://x.com/zzzzshawn', avatar: '/creators/zzzzshawn.webp' }, added: '2026-10-21' },
         ],
       },
       {
@@ -108,8 +114,8 @@ export const tabs = [
         description: 'How components should behave.',
         items: [
           { name: 'UI Playbook', url: 'https://uiplaybook.dev', description: 'Guide to common UI component states.', tags: ['Patterns', 'States', 'Guide'] },
-          { name: 'Inclusive Components', url: 'https://inclusive-components.design', description: 'Accessible component patterns, explained.', tags: ['Accessible', 'Patterns', 'Guide'] },
-          { name: 'Laws of UX', url: 'https://lawsofux.com', description: 'Psychology principles behind usable UI.', tags: ['Psychology', 'Principles', 'UX'] },
+          { name: 'Inclusive Components', url: 'https://inclusive-components.design', description: 'Accessible component patterns, explained.', tags: ['Accessible', 'Patterns', 'Guide'], creator: { name: 'Heydon Pickering', url: 'https://heydonworks.com', avatar: '/creators/heydon.webp' } },
+          { name: 'Laws of UX', url: 'https://lawsofux.com', description: 'Psychology principles behind usable UI.', tags: ['Psychology', 'Principles', 'UX'], creator: { name: 'Jon Yablonski', url: 'https://jonyablonski.com', avatar: '/creators/jonyablonski.webp' } },
         ],
       },
       {
@@ -117,8 +123,8 @@ export const tabs = [
         title: 'Motion',
         description: 'Animation and micro-interactions.',
         items: [
-          { name: 'Motion', url: 'https://motion.dev', description: 'Animation library for React and JavaScript.', tags: ['Animation', 'React', 'JavaScript'] },
-          { name: 'UI Labs', url: 'https://www.uilabs.dev', description: 'Animated UI components, deconstructed.', tags: ['Animated', 'Components', 'React'] },
+          { name: 'Motion', url: 'https://motion.dev', description: 'Animation library for React and JavaScript.', tags: ['Animation', 'React', 'JavaScript'], creator: { name: 'Matt Perry', url: 'https://x.com/mattgperry', avatar: '/creators/mattgperry.webp' } },
+          { name: 'UI Labs', url: 'https://www.uilabs.dev', description: 'Animated UI components, deconstructed.', tags: ['Animated', 'Components', 'React'], creator: { name: 'Emil Kowalski', url: 'https://x.com/emilkowalski_', avatar: '/creators/emilkowalski.webp' } },
           { name: 'Details', url: 'https://www.details.so', description: 'Micro-interaction analysis of top products.', tags: ['Micro-interactions', 'Analysis', 'Products'] },
         ],
       },

@@ -18,7 +18,7 @@ Open http://localhost:5194/. To make a production build: `npm run build` (output
 Everything lives in one file: `src/data/references.js`. The comment at the top shows the shape.
 
 - **Add a reference** (Components, Open Source, Visuals): find the tab and section, then add a line like
-  `{ name: 'Site', url: 'https://example.com', description: 'One short line.', tags: ['Tag', 'Tag'] }`.
+  `{ name: 'Site', url: 'https://example.com', description: 'One short line.', tags: ['Tag', 'Tag'] }`. Components items can add `logo` and `creator` (see the Components section).
   `tags` is optional: 2 or 3 short words shown as chips at the top of the card. Clicking a chip filters the tab by that tag (the filter also lives in the URL as `?tag=gallery`).
 - **Add a bookmark or folder** (Bookmarks tab): the tab holds a `children` tree instead of sections. A folder is `{ type: 'folder', id: 'awards', name: 'Awards', children: [ … ] }` and a bookmark is `{ type: 'bookmark', id: 'awwwards', name: 'Awwwards', url: 'https://…', tags: ['Tag'], thumbnail: '/previews/my.jpg' }` (`thumbnail` optional, like `image`). Folders nest at any depth. Ids appear in the URL (`#bookmarks/galleries/awards`), so keep them short and unique inside their folder. Bookmark cards show the tags and the name only, no description.
 - **"New" chip:** add `added: 'YYYY-MM-DD'` to an item. For 14 days after that date the card shows a "New" chip. Leave it out on older items.
@@ -62,7 +62,7 @@ Commit the generated images so the live site serves them as normal files.
 
 ## The Components tab
 
-Components shows no section headers: one masonry grid in data-file order (section by section), filtered only by a row of tag pills (the 10 most used tags, the rest under "More ▾"; 32px, `--surface`, one tag at a time, the active one black with a ✕). Cards cycle tall (4:5), medium (1:1) and short (4:3) by position and are placed in code, each into the shortest column (3 columns on desktop, 2 on tablet, 1 on phone, 16px gaps, recomputed 100ms after a resize), so the order and heights are fixed and nothing shifts while images load. A card is a `--surface` tile with radius 20 holding only the screenshot (about 70% of the width, radius 12, 16:10, cover); the name and tags fade in at the bottom left on a soft white gradient on hover or keyboard focus (always visible on touch), the link's `aria-label` is the name, the whole card opens the site in a new tab, and a right-click offers Open site and Copy link.
+Components shows no section headers: one grid of cards in data-file order (section by section), filtered only by a row of tag pills (the 10 most used tags, the rest under "More ▾"; 32px, `--surface`, one tag at a time, the active one black with a ✕). Each card is the usual tile with the screenshot on top and, under it, the library's **logo** (a 28px mark from `public/logos/`, or the site's favicon when none is set) beside the **name**, and the **creator** line: their avatar and name linking to their profile, or the site's domain when no creator is known. Right-click (long press on touch) offers Open site and Copy link. In the data file an item can carry `logo: '/logos/orbkit.png'` and `creator: { name, url, avatar: '/creators/….webp' }`; logos are 96px PNGs, avatars 64px WebPs.
 
 ## The Visuals canvas
 

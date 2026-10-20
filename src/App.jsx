@@ -8,7 +8,7 @@ import Intro from './components/Intro.jsx';
 import Tabs from './components/Tabs.jsx';
 import ReferenceSection from './components/ReferenceSection.jsx';
 import BookmarksView from './components/BookmarksView.jsx';
-import ComponentsMasonry from './components/ComponentsMasonry.jsx';
+import ComponentsGrid from './components/ComponentsGrid.jsx';
 import Footer from './components/Footer.jsx';
 import { SearchProvider } from './components/Search.jsx';
 import { requestCanvasFocus } from './lib/canvasFocus.js';
@@ -263,7 +263,7 @@ export default function App() {
             {isTree(tab) ? (
               <BookmarksView tab={tab} folderIds={route.folderIds} tag={tag} tagLabel={tag ? tagLabel(tag) : ''} onOpenFolder={openFolder} onClearTag={() => setTag(null)} onReveal={revealItem} />
             ) : tab.id === 'components' ? (
-              <ComponentsMasonry items={(tab.sections || []).flatMap((section) => itemsBySection.get(section.id) || [])} />
+              <ComponentsGrid items={(tab.sections || []).flatMap((section) => itemsBySection.get(section.id) || [])} />
             ) : (
               <>
                 {sections.map(({ section, items }) => (

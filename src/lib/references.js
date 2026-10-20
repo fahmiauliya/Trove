@@ -164,7 +164,10 @@ export function tagSlug(tag) {
 // Items added within the last 14 days get a "New" chip.
 export function isNew(added, now = Date.now()) {
   if (!added) return false;
-  const t = Date.parse(added);
+  // "YYYY-MM-DD" is read as a local date (Date.parse would take it as UTC midnight,
+  // which is still in the future for part of that day east of Greenwich).
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(added));
+  const t = m ? new Date(+m[1], +m[2] - 1, +m[3]).getTime() : Date.parse(added);
   if (Number.isNaN(t)) return false;
   const age = now - t;
   return age >= 0 && age <= 14 * 24 * 60 * 60 * 1000;
