@@ -13,7 +13,9 @@ export const TagFilterContext = createContext({ tag: null, setTag: () => {} });
 // "in Galleries") at the bottom. Every part keeps a fixed height, so all
 // cards in a grid are the same size: a 24px tag row (kept even without tags),
 // an image area holding the 16:10 screenshot (centred when the area is taller,
-// as in grids that also hold folders), a one-line name and one reserved line.
+// as in grids that also hold folders), a one-line name and, when there is
+// one, one line of description. Without it the name sits at the bottom and
+// the image area takes the room.
 // Stretched-link pattern: the name is the link and covers the whole card;
 // the tag buttons sit above it. On the canvas (`interactive={false}`) the
 // tags are plain text and the card has no link overlay. `onMenu(e)` opens a
@@ -66,7 +68,7 @@ export default function Card({ item, interactive = true, showImage = true, prior
         ) : (
           <span className="card__name">{item.name}</span>
         )}
-        {(interactive || line) && <span className={`card__desc${meta ? ' card__desc--meta' : ''}`}>{line}</span>}
+        {line && <span className={`card__desc${meta ? ' card__desc--meta' : ''}`}>{line}</span>}
       </div>
     </article>
   );

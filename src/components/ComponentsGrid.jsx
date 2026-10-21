@@ -19,6 +19,14 @@ import { linkEntries, useCardMenu, useLongPress } from './CardMenu.jsx';
 // be selected at once (a tile shows only when it has all of them); the filter is
 // kept as comma-separated slugs in the shared tag state and the URL.
 const GAP = 16;
+// A tile takes its media's background; below this luminance it is a dark
+// tile and the chips switch to their dark look.
+const isDark = (hex) => {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex || '');
+  if (!m) return false;
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16) / 255);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.4;
+};
 const INSET = 9; // the tile's 1px line plus 8px padding around the media; matches .ftile
 const FOOT = 40; // under the media: 8px gap and 32px chips; matches .ftile__foot
 const columnsFor = (w) => (w >= 1200 ? 4 : w >= 860 ? 3 : w >= 560 ? 2 : 1);
@@ -85,8 +93,9 @@ function Tile({ item, style, priority, onMenu }) {
   const press = useLongPress(onMenu);
   const fresh = isNew(item.added);
   const open = () => addRecent(`item:${item.key}`);
+  const dark = isDark(media?.bg);
   return (
-    <article className="ftile" style={style} data-key={item.key} {...press} onContextMenu={onMenu}>
+    <article className={`ftile${dark ? ' is-dark' : ''}`} style={media?.bg ? { ...style, background: media.bg } : style} data-key={item.key} {...press} onContextMenu={onMenu}>
       <a className="ftile__frame" href={item.url} target="_blank" rel="noopener noreferrer" aria-label={item.name} style={media?.bg ? { background: media.bg } : undefined} onClick={open}>
         {media?.video ? (
           <TileVideo media={media} priority={priority} />

@@ -617,6 +617,7 @@ body.has-filter {
 }
 
 .card:not(.card--static) .card__frame {
+  flex: 1 0 auto; /* takes any room left in the row, the screenshot stays centred in it */
   width: calc(75% + 24px); /* 75% of the tile, which is 32px wider than the content box */
   margin-left: auto;
   margin-right: auto;
@@ -633,7 +634,7 @@ body.has-filter {
   aspect-ratio: 253.5 / 201.64;
 }
 
-/* Reserved rows: tags 24px, name one line, description two lines. */
+/* Reserved rows: tags 24px, name one line, description one line when present. */
 .card:not(.card--static) .card__tags {
   flex: none;
   flex-wrap: nowrap;
@@ -3548,10 +3549,11 @@ body.is-canvas {
 
 /* The masonry: tiles are placed by ComponentsGrid (absolute left/top/width/
    height from the media proportions plus the frame and foot), so nothing
-   moves while media loads. A tile is a gray card with a 1px line and 16px
-   corners and 8px padding; the media sits in it with its own 10px corners,
-   on the page colour it was captured on, and the creator and library chips
-   sit in a row under it. */
+   moves while media loads. A tile is a card with a 1px line, 16px corners
+   and 8px padding in the colour its media was captured on (gray without
+   media); the media sits in it with its own 10px corners and the creator and
+   library chips sit in a row under it. A dark colour makes a dark tile:
+   no line, translucent white chips with light text. */
 .fgrid {
   position: relative;
   width: 100%;
@@ -3703,4 +3705,46 @@ body.is-canvas {
   .ftile:hover {
     border-color: #d4d4d4;
   }
+
+  .ftile.is-dark:hover {
+    border-color: rgba(255, 255, 255, 0.18);
+  }
+}
+
+/* Light tiles: the chips keep a hairline so they show on a white picture. */
+.ftile:not(.is-dark) .ftile__chip {
+  border-color: var(--line);
+}
+
+.ftile:not(.is-dark) .ftile__chip:hover,
+.ftile:not(.is-dark) .ftile__chip:focus-visible {
+  border-color: #d4d4d4;
+}
+
+/* Dark tiles. */
+.ftile.is-dark {
+  border-color: transparent;
+}
+
+.ftile.is-dark .ftile__chip,
+.ftile.is-dark .ftile__new {
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: none;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.ftile.is-dark .ftile__chip:hover,
+.ftile.is-dark .ftile__chip:focus-visible {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+
+.ftile.is-dark .ftile__chip:focus-visible,
+.ftile.is-dark .ftile__frame:focus-visible {
+  outline-color: #fff;
+}
+
+.ftile.is-dark .ftile__avatar {
+  background: rgba(255, 255, 255, 0.1);
 }
