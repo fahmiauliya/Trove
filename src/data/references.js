@@ -28,7 +28,11 @@
 // Components items can carry a brand and a creator (shown on the card):
 //   logo: '/logos/orbkit.png'                       a square mark (96px PNG in public/logos/); without it the site's favicon is used
 //   creator: { name: 'Shawn', url: 'https://x.com/zzzzshawn', avatar: '/creators/zzzzshawn.webp' }
-//   Without a creator the card shows the site's own name instead.
+//   Without a creator only the library chip shows.
+//   media: one component captured from the site (npm run component -- --url … --out slug prints this line):
+//     media: { video: '/components/orbkit.mp4', poster: '/components/orbkit.webp', w: 800, h: 800, bg: '#000000' }
+//     media: { image: '/components/lawsofux.webp', w: 800, h: 600, bg: '#ffffff' }
+//   w/h set the tile's proportions, bg shows behind it while it loads. Without media the 16:10 screenshot is used.
 //
 // How to add a social link (footer icons):
 //   Add to `socials` below. Allowed ids: x | linkedin | instagram | threads | website
@@ -99,13 +103,13 @@ export const tabs = [
         title: 'UI libraries',
         description: 'Ready-made components for React.',
         items: [
-          { name: 'shadcn/ui', url: 'https://ui.shadcn.com', description: 'Copy-paste components on Radix and Tailwind.', tags: ['React', 'Tailwind', 'Radix'], logo: '/logos/shadcn-ui.png', creator: { name: 'shadcn', url: 'https://x.com/shadcn', avatar: '/creators/shadcn.webp' } },
-          { name: 'Radix UI', url: 'https://www.radix-ui.com', description: 'Unstyled, accessible React primitives.', tags: ['React', 'Accessible', 'Unstyled'], logo: '/logos/radix-ui.png', creator: { name: 'WorkOS', url: 'https://workos.com', avatar: '/creators/workos.webp' } },
-          { name: 'Aceternity UI', url: 'https://ui.aceternity.com', description: 'Animated React and Tailwind components.', tags: ['React', 'Tailwind', 'Animated'], creator: { name: 'Manu Arora', url: 'https://x.com/mannupaaji', avatar: '/creators/manuarora.webp' } },
-          { name: 'Magic UI', url: 'https://magicui.design', description: 'Animated components for landing pages.', tags: ['React', 'Animated', 'Landing pages'], logo: '/logos/magic-ui.png', creator: { name: 'Dillion Verma', url: 'https://x.com/dillionverma', avatar: '/creators/dillionverma.webp' } },
-          { name: 'HeroUI', url: 'https://www.heroui.com', description: 'React UI library built on Tailwind CSS.', tags: ['React', 'Tailwind', 'Library'], logo: '/logos/heroui.png' },
-          { name: 'React Aria', url: 'https://react-spectrum.adobe.com/react-aria', description: 'Accessible component hooks from Adobe.', tags: ['React', 'Accessible', 'Hooks'], logo: '/logos/react-aria.png', creator: { name: 'Adobe', url: 'https://github.com/adobe', avatar: '/creators/adobe.webp' } },
-          { name: 'OrbKit', url: 'https://orbkit.zzzzshawn.cloud', description: 'WebGL shader orbs for AI and voice agent states, as shadcn components.', tags: ['React', 'WebGL', 'shadcn'], logo: '/logos/orbkit.png', creator: { name: 'Shawn', url: 'https://x.com/zzzzshawn', avatar: '/creators/zzzzshawn.webp' }, added: '2026-10-21' },
+          { name: 'shadcn/ui', url: 'https://ui.shadcn.com', description: 'Copy-paste components on Radix and Tailwind.', tags: ['React', 'Tailwind', 'Radix'], logo: '/logos/shadcn-ui.png', creator: { name: 'shadcn', url: 'https://x.com/shadcn', avatar: '/creators/shadcn.webp' }, media: { image: '/components/shadcn-ui.webp', w: 800, h: 800, bg: '#ffffff' } },
+          { name: 'Radix UI', url: 'https://www.radix-ui.com', description: 'Unstyled, accessible React primitives.', tags: ['React', 'Accessible', 'Unstyled'], logo: '/logos/radix-ui.png', creator: { name: 'WorkOS', url: 'https://workos.com', avatar: '/creators/workos.webp' }, media: { image: '/components/radix-ui.webp', w: 800, h: 800, bg: '#c3d0fd' } },
+          { name: 'Aceternity UI', url: 'https://ui.aceternity.com', description: 'Animated React and Tailwind components.', tags: ['React', 'Tailwind', 'Animated'], creator: { name: 'Manu Arora', url: 'https://x.com/mannupaaji', avatar: '/creators/manuarora.webp' }, media: { video: '/components/aceternity-ui.mp4', poster: '/components/aceternity-ui.webp', w: 800, h: 500, bg: '#f5f5f5' } },
+          { name: 'Magic UI', url: 'https://magicui.design', description: 'Animated components for landing pages.', tags: ['React', 'Animated', 'Landing pages'], logo: '/logos/magic-ui.png', creator: { name: 'Dillion Verma', url: 'https://x.com/dillionverma', avatar: '/creators/dillionverma.webp' }, media: { video: '/components/magic-ui.mp4', poster: '/components/magic-ui.webp', w: 800, h: 800, bg: '#ffffff' } },
+          { name: 'HeroUI', url: 'https://www.heroui.com', description: 'React UI library built on Tailwind CSS.', tags: ['React', 'Tailwind', 'Library'], logo: '/logos/heroui.png', media: { image: '/components/heroui.webp', w: 800, h: 500, bg: '#f5f5f5' } },
+          { name: 'React Aria', url: 'https://react-spectrum.adobe.com/react-aria', description: 'Accessible component hooks from Adobe.', tags: ['React', 'Accessible', 'Hooks'], logo: '/logos/react-aria.png', creator: { name: 'Adobe', url: 'https://github.com/adobe', avatar: '/creators/adobe.webp' }, media: { image: '/components/react-aria.webp', w: 800, h: 800, bg: '#f8f8f8' } },
+          { name: 'OrbKit', url: 'https://orbkit.zzzzshawn.cloud', description: 'WebGL shader orbs for AI and voice agent states, as shadcn components.', tags: ['React', 'WebGL', 'shadcn'], logo: '/logos/orbkit.png', creator: { name: 'Shawn', url: 'https://x.com/zzzzshawn', avatar: '/creators/zzzzshawn.webp' }, added: '2026-10-21', media: { video: '/components/orbkit.mp4', poster: '/components/orbkit.webp', w: 800, h: 800, bg: '#000000' } },
         ],
       },
       {
@@ -113,9 +117,9 @@ export const tabs = [
         title: 'Patterns',
         description: 'How components should behave.',
         items: [
-          { name: 'UI Playbook', url: 'https://uiplaybook.dev', description: 'Guide to common UI component states.', tags: ['Patterns', 'States', 'Guide'] },
-          { name: 'Inclusive Components', url: 'https://inclusive-components.design', description: 'Accessible component patterns, explained.', tags: ['Accessible', 'Patterns', 'Guide'], creator: { name: 'Heydon Pickering', url: 'https://heydonworks.com', avatar: '/creators/heydon.webp' } },
-          { name: 'Laws of UX', url: 'https://lawsofux.com', description: 'Psychology principles behind usable UI.', tags: ['Psychology', 'Principles', 'UX'], creator: { name: 'Jon Yablonski', url: 'https://jonyablonski.com', avatar: '/creators/jonyablonski.webp' } },
+          { name: 'UI Playbook', url: 'https://uiplaybook.dev', description: 'Guide to common UI component states.', tags: ['Patterns', 'States', 'Guide'], media: { image: '/components/uiplaybook.webp', w: 800, h: 534, bg: '#f9fafe' } },
+          { name: 'Inclusive Components', url: 'https://inclusive-components.design', description: 'Accessible component patterns, explained.', tags: ['Accessible', 'Patterns', 'Guide'], creator: { name: 'Heydon Pickering', url: 'https://heydonworks.com', avatar: '/creators/heydon.webp' }, media: { image: '/components/inclusive-components.webp', w: 800, h: 400, bg: '#222222' } },
+          { name: 'Laws of UX', url: 'https://lawsofux.com', description: 'Psychology principles behind usable UI.', tags: ['Psychology', 'Principles', 'UX'], creator: { name: 'Jon Yablonski', url: 'https://jonyablonski.com', avatar: '/creators/jonyablonski.webp' }, media: { image: '/components/lawsofux.webp', w: 800, h: 1000, bg: '#d6d6cd' } },
         ],
       },
       {
@@ -123,9 +127,9 @@ export const tabs = [
         title: 'Motion',
         description: 'Animation and micro-interactions.',
         items: [
-          { name: 'Motion', url: 'https://motion.dev', description: 'Animation library for React and JavaScript.', tags: ['Animation', 'React', 'JavaScript'], creator: { name: 'Matt Perry', url: 'https://x.com/mattgperry', avatar: '/creators/mattgperry.webp' } },
-          { name: 'UI Labs', url: 'https://www.uilabs.dev', description: 'Animated UI components, deconstructed.', tags: ['Animated', 'Components', 'React'], creator: { name: 'Emil Kowalski', url: 'https://x.com/emilkowalski_', avatar: '/creators/emilkowalski.webp' } },
-          { name: 'Details', url: 'https://www.details.so', description: 'Micro-interaction analysis of top products.', tags: ['Micro-interactions', 'Analysis', 'Products'] },
+          { name: 'Motion', url: 'https://motion.dev', description: 'Animation library for React and JavaScript.', tags: ['Animation', 'React', 'JavaScript'], creator: { name: 'Matt Perry', url: 'https://x.com/mattgperry', avatar: '/creators/mattgperry.webp' }, media: { video: '/components/motion.mp4', poster: '/components/motion.webp', w: 800, h: 800, bg: '#080808' } },
+          { name: 'UI Labs', url: 'https://www.uilabs.dev', description: 'Animated UI components, deconstructed.', tags: ['Animated', 'Components', 'React'], creator: { name: 'Emil Kowalski', url: 'https://x.com/emilkowalski_', avatar: '/creators/emilkowalski.webp' }, media: { image: '/components/uilabs.webp', w: 800, h: 500, bg: '#fafafa' } },
+          { name: 'Details', url: 'https://www.details.so', description: 'Micro-interaction analysis of top products.', tags: ['Micro-interactions', 'Analysis', 'Products'], media: { image: '/components/details.webp', w: 800, h: 500, bg: '#f3f2f1' } },
         ],
       },
     ],

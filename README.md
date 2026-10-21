@@ -18,7 +18,7 @@ Open http://localhost:5194/. To make a production build: `npm run build` (output
 Everything lives in one file: `src/data/references.js`. The comment at the top shows the shape.
 
 - **Add a reference** (Components, Open Source, Visuals): find the tab and section, then add a line like
-  `{ name: 'Site', url: 'https://example.com', description: 'One short line.', tags: ['Tag', 'Tag'] }`. Components items can add `logo` and `creator` (see the Components section).
+  `{ name: 'Site', url: 'https://example.com', description: 'One short line.', tags: ['Tag', 'Tag'] }`. Components items can add `logo`, `creator` and `media` (see the Components section).
   `tags` is optional: 2 or 3 short words shown as chips at the top of the card. Clicking a chip filters the tab by that tag (the filter also lives in the URL as `?tag=gallery`).
 - **Add a bookmark or folder** (Bookmarks tab): the tab holds a `children` tree instead of sections. A folder is `{ type: 'folder', id: 'awards', name: 'Awards', children: [ … ] }` and a bookmark is `{ type: 'bookmark', id: 'awwwards', name: 'Awwwards', url: 'https://…', tags: ['Tag'], thumbnail: '/previews/my.jpg' }` (`thumbnail` optional, like `image`). Folders nest at any depth. Ids appear in the URL (`#bookmarks/galleries/awards`), so keep them short and unique inside their folder. Bookmark cards show the tags and the name only, no description.
 - **"New" chip:** add `added: 'YYYY-MM-DD'` to an item. For 14 days after that date the card shows a "New" chip. Leave it out on older items.
@@ -62,7 +62,18 @@ Commit the generated images so the live site serves them as normal files.
 
 ## The Components tab
 
-Components shows no section headers: one grid of cards in data-file order (section by section), filtered only by a row of tag pills (the 10 most used tags, the rest under "More ▾"; 32px, `--surface`, one tag at a time, the active one black with a ✕). Each card is the usual tile with the screenshot on top and, under it, the library's **logo** (a 28px mark from `public/logos/`, or the site's favicon when none is set) beside the **name**, and the **creator** line: their avatar and name linking to their profile, or the site's domain when no creator is known. Right-click (long press on touch) offers Open site and Copy link. In the data file an item can carry `logo: '/logos/orbkit.png'` and `creator: { name, url, avatar: '/creators/….webp' }`; logos are 96px PNGs, avatars 64px WebPs.
+Components shows no section headers: a row of tag pills (the 10 most used tags, the rest under "More ▾"; 32px, `--surface`, one tag at a time, the active one black with a ✕) and under it a masonry of tiles in data-file order, like a finds board. Each tile is **one component from the library**, captured on its own site in the proportions it was captured in (a 4:3 calendar, a square orb, a 2:1 illustration): a short looping video when the component moves (shader orbs, orbiting icons, meteors, the Motion sphere), a still when it does not. The tile is the media on the page colour it came from, inside a 1px `--line` and 16px corners; two chips float at its bottom: the **creator** (18px avatar and name, linking to their profile) on the left and the **library** (18px logo or favicon and name, linking to the site) on the right. Without a creator only the library chip shows. The whole tile links to the site; right-click (long press on touch) offers Open site and Copy link; items added in the last 14 days get a "New" chip top-left.
+
+Tiles are placed in code (4 columns from 1200px, 3 from 860px, 2 from 560px, else 1; 16px gaps; each tile goes into the shortest column) from the sizes written in the data file, so nothing moves while media loads. Videos play only while at least a quarter of the tile is on screen and the tab is visible; with `prefers-reduced-motion` they stay on their poster and play only while hovered. The poster is the video's first frame, so the hand-over is invisible.
+
+**Capturing a component** (needs Chromium once: `npx playwright install chromium`):
+
+```
+npm run component -- --url https://orbkit.zzzzshawn.cloud --selector canvas --index 2 --up 2 --solo --ratio 1:1 --seconds 6 --out orbkit
+npm run component -- --url https://lawsofux.com --clip 44,244,386,490 --pad 8 --ratio 4:5 --seconds 0 --out lawsofux
+```
+
+`--selector` (plus `--index`, `--up` to climb to the card around an element, `--solo` to hide everything else) or `--clip x,y,w,h` picks the component; `--ratio` and `--pad` shape the stage around it; `--seconds 0` makes a still. The script uses your GPU (`--gpu` is in the npm script) and takes every frame at 2x under virtual time, so a 6s video is exactly 180 frames at 30fps however heavy the page. It writes `public/components/<slug>.webp` (and `.mp4`, H.264, 800px wide) and prints the `media: { … }` line to paste onto the item: `media: { video, poster, w, h, bg }` or `media: { image, w, h, bg }`. `w`/`h` set the tile's proportions and `bg` is the colour shown behind it while it loads. Items without `media` show their 16:10 screenshot. Logos are 96px PNGs in `public/logos/`, avatars 64px WebPs in `public/creators/`.
 
 ## The Visuals canvas
 
@@ -131,5 +142,8 @@ trove/
     components/             header, intro, tabs, cards, preview image, dialogs, footer
     components/canvas/      the Visuals board: canvas, sections, text, images, ribbons, menus, snapping, storage, backup
   scripts/capture-previews.mjs   screenshot script
+  scripts/capture-component.mjs  one component as a looping video or still (npm run component)
   public/previews/          generated screenshots
+  public/components/        component videos and posters
+  public/logos/, public/creators/   library marks and creator avatars
 ```

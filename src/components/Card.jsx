@@ -3,7 +3,6 @@ import PreviewImage from './PreviewImage.jsx';
 import { isNew, tagSlug } from '../lib/references.js';
 import { addRecent } from '../lib/search.js';
 import { useLongPress } from './CardMenu.jsx';
-import SiteIcon from './SiteIcon.jsx';
 
 // The active tag filter, shared with every card on the list pages.
 // { tag: 'gallery' | null, setTag(slug | null) }
@@ -18,10 +17,8 @@ export const TagFilterContext = createContext({ tag: null, setTag: () => {} });
 // Stretched-link pattern: the name is the link and covers the whole card;
 // the tag buttons sit above it. On the canvas (`interactive={false}`) the
 // tags are plain text and the card has no link overlay. `onMenu(e)` opens a
-// menu on right-click or a long press. With `brand`, the text block shows the
-// item's logo (or favicon) beside the name and, under it, the creator (avatar
-// and name linking to their profile) or, without a creator, the site's domain.
-export default function Card({ item, interactive = true, showImage = true, priority = false, meta = null, onMenu = null, brand = false }) {
+// menu on right-click or a long press.
+export default function Card({ item, interactive = true, showImage = true, priority = false, meta = null, onMenu = null }) {
   const tags = (item.tags || []).slice(0, 3);
   const filter = useContext(TagFilterContext);
   const fresh = isNew(item.added);
@@ -61,37 +58,16 @@ export default function Card({ item, interactive = true, showImage = true, prior
           <span className="card__clip">{showImage && <PreviewImage item={item} className="card__img" priority={priority} lazy={!priority} iconSize={24} />}</span>
         </span>
       </span>
-      {brand ? (
-        <div className="card__text card__text--brand">
-          <span className="card__logo" aria-hidden="true">
-            {item.logo ? <img src={item.logo} alt="" width={28} height={28} loading="lazy" decoding="async" /> : <SiteIcon name={item.name} domain={item.domain} size={28} />}
-          </span>
-          <div className="card__brand">
-            <a className="card__name" href={item.url} target="_blank" rel="noopener noreferrer" onClick={() => addRecent(`item:${item.key}`)}>
-              {item.name}
-            </a>
-            {item.creator ? (
-              <a className="card__creator" href={item.creator.url} target="_blank" rel="noopener noreferrer" title={`${item.creator.name}'s profile`}>
-                {item.creator.avatar && <img className="card__avatar" src={item.creator.avatar} alt="" width={18} height={18} loading="lazy" decoding="async" />}
-                <span className="card__creator-name">{item.creator.name}</span>
-              </a>
-            ) : (
-              <span className="card__creator card__creator--site">{item.domain}</span>
-            )}
-          </div>
-        </div>
-      ) : (
-        <div className="card__text">
-          {interactive ? (
-            <a className="card__name" href={item.url} target="_blank" rel="noopener noreferrer" onClick={() => addRecent(`item:${item.key}`)}>
-              {item.name}
-            </a>
-          ) : (
-            <span className="card__name">{item.name}</span>
-          )}
-          {(interactive || line) && <span className={`card__desc${meta ? ' card__desc--meta' : ''}`}>{line}</span>}
-        </div>
-      )}
+      <div className="card__text">
+        {interactive ? (
+          <a className="card__name" href={item.url} target="_blank" rel="noopener noreferrer" onClick={() => addRecent(`item:${item.key}`)}>
+            {item.name}
+          </a>
+        ) : (
+          <span className="card__name">{item.name}</span>
+        )}
+        {(interactive || line) && <span className={`card__desc${meta ? ' card__desc--meta' : ''}`}>{line}</span>}
+      </div>
     </article>
   );
 }

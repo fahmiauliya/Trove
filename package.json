@@ -10,6 +10,7 @@
     "previews": "node scripts/capture-previews.mjs",
     "previews:force": "node scripts/capture-previews.mjs --force",
     "logo:export": "node scripts/logo-export.mjs",
+    "component": "node scripts/capture-component.mjs --gpu",
     "check-links": "node scripts/check-links.mjs"
   },
   "dependencies": {

@@ -1,19 +1,122 @@
-import { useContext, useMemo, useRef, useState } from 'react';
-import Card, { TagFilterContext } from './Card.jsx';
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { TagFilterContext } from './Card.jsx';
+import PreviewImage from './PreviewImage.jsx';
 import ContextMenu from './canvas/ContextMenu.jsx';
+import SiteIcon from './SiteIcon.jsx';
 import { ChevronDownIcon, CloseIcon } from './Icons.jsx';
-import { tagSlug } from '../lib/references.js';
-import { useRowHeightCheck } from '../lib/layoutChecks.js';
-import { linkEntries, useCardMenu } from './CardMenu.jsx';
+import { isNew, tagSlug } from '../lib/references.js';
+import { addRecent } from '../lib/search.js';
+import { linkEntries, useCardMenu, useLongPress } from './CardMenu.jsx';
 
 // The Components tab: a row of tag pills (the 10 most used, the rest under
-// "More") and one grid of cards in data-file order. Each card shows the
-// screenshot, then the library's logo beside its name and the creator under it.
+// "More") and a masonry of tiles in data-file order. Each tile is one
+// component from the library, captured on its own background (a short looping
+// video, or a still) in the proportions it was captured in. The tiles are
+// placed here (each into the shortest column) from the media sizes in the data
+// file, so nothing moves while media loads. Two chips sit inside the tile:
+// the creator (avatar and name, linking to their profile) on the left and the
+// library (logo and name, linking to the site) on the right.
+const GAP = 16;
+const columnsFor = (w) => (w >= 1200 ? 4 : w >= 860 ? 3 : w >= 560 ? 2 : 1);
+const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// The video plays while at least a quarter of it is on screen and the tab is
+// visible. With reduced motion it stays on its poster and only plays while
+// hovered or focused. The poster is the first frame, so the hand-over from
+// the image to the moving picture is invisible.
+function TileVideo({ media, priority }) {
+  const ref = useRef(null);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const v = ref.current;
+    if (!v) return undefined;
+    let visible = false;
+    const sync = () => {
+      const should = visible && !document.hidden && !reduced();
+      if (should) v.play().catch(() => {});
+      else v.pause();
+    };
+    const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; sync(); }, { threshold: 0.25 });
+    io.observe(v);
+    document.addEventListener('visibilitychange', sync);
+    return () => {
+      io.disconnect();
+      document.removeEventListener('visibilitychange', sync);
+    };
+  }, []);
+  const hoverPlay = (on) => {
+    if (!reduced()) return;
+    const v = ref.current;
+    if (!v) return;
+    if (on) v.play().catch(() => {});
+    else v.pause();
+  };
+  return (
+    <>
+      <img className="ftile__media" src={media.poster} alt="" width={media.w} height={media.h} loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : undefined} decoding="async" />
+      <video
+        ref={ref}
+        className={`ftile__media ftile__video${ready ? ' is-ready' : ''}`}
+        src={media.video}
+        poster={media.poster}
+        width={media.w}
+        height={media.h}
+        muted
+        loop
+        playsInline
+        preload={priority ? 'auto' : 'metadata'}
+        disablePictureInPicture
+        tabIndex={-1}
+        aria-hidden="true"
+        onPlaying={() => setReady(true)}
+        onMouseEnter={() => hoverPlay(true)}
+        onMouseLeave={() => hoverPlay(false)}
+      />
+    </>
+  );
+}
+
+function Tile({ item, style, priority, onMenu }) {
+  const media = item.media;
+  const press = useLongPress(onMenu);
+  const fresh = isNew(item.added);
+  const open = () => addRecent(`item:${item.key}`);
+  return (
+    <article className="ftile" style={style} data-key={item.key} {...press} onContextMenu={onMenu}>
+      <a className="ftile__frame" href={item.url} target="_blank" rel="noopener noreferrer" aria-label={item.name} style={media?.bg ? { background: media.bg } : undefined} onClick={open}>
+        {media?.video ? (
+          <TileVideo media={media} priority={priority} />
+        ) : media?.image ? (
+          <img className="ftile__media" src={media.image} alt="" width={media.w} height={media.h} loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : undefined} decoding="async" />
+        ) : (
+          <span className="ftile__shot">
+            <span className="card__clip"><PreviewImage item={item} className="card__img" priority={priority} lazy={!priority} iconSize={24} /></span>
+          </span>
+        )}
+      </a>
+      {fresh && <span className="ftile__new">New</span>}
+      <div className="ftile__foot">
+        {item.creator && (
+          <a className="ftile__chip ftile__who" href={item.creator.url} target="_blank" rel="noopener noreferrer" title={`${item.creator.name}'s profile`}>
+            {item.creator.avatar ? <img className="ftile__avatar" src={item.creator.avatar} alt="" width={18} height={18} loading="lazy" decoding="async" /> : null}
+            <span className="ftile__chip-text">{item.creator.name}</span>
+          </a>
+        )}
+        <a className="ftile__chip ftile__brand" href={item.url} target="_blank" rel="noopener noreferrer" title={item.domain} onClick={open}>
+          {item.logo ? <img className="ftile__logo" src={item.logo} alt="" width={18} height={18} loading="lazy" decoding="async" /> : <SiteIcon name={item.name} domain={item.domain} size={18} />}
+          <span className="ftile__chip-text">{item.name}</span>
+        </a>
+      </div>
+    </article>
+  );
+}
+
 export default function ComponentsGrid({ items }) {
   const { tag, setTag } = useContext(TagFilterContext);
   const [more, setMore] = useState(null);
   const moreBtn = useRef(null);
-  const gridRef = useRef(null);
+  const ref = useRef(null);
+  const [width, setWidth] = useState(0);
   const { openMenu, element: menuEl } = useCardMenu();
 
   const tags = useMemo(() => {
@@ -26,7 +129,42 @@ export default function ComponentsGrid({ items }) {
   const activeInRest = rest.find((t) => t.slug === tag);
   const shown = useMemo(() => (tag ? items.filter((it) => (it.tags || []).some((t) => tagSlug(t) === tag)) : items), [items, tag]);
   const pick = (slug) => setTag(tag === slug ? null : slug);
-  useRowHeightCheck(gridRef, [shown]);
+
+  // Container width, debounced 100ms on resize.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    setWidth(el.clientWidth);
+    let t = null;
+    const ro = new ResizeObserver(() => {
+      clearTimeout(t);
+      t = setTimeout(() => setWidth(el.clientWidth), 100);
+    });
+    ro.observe(el);
+    return () => {
+      clearTimeout(t);
+      ro.disconnect();
+    };
+  }, []);
+
+  // Placement: each tile's height comes from its media's proportions (16:10
+  // for a plain screenshot) and it goes into the shortest column.
+  const layout = useMemo(() => {
+    if (!width) return { tiles: [], height: 0 };
+    const cols = columnsFor(width);
+    const colW = (width - GAP * (cols - 1)) / cols;
+    const heights = new Array(cols).fill(0);
+    const tiles = shown.map((item) => {
+      const m = item.media;
+      const h = Math.round(colW / (m ? m.w / m.h : 1.6));
+      let c = 0;
+      for (let k = 1; k < cols; k += 1) if (heights[k] < heights[c]) c = k;
+      const style = { left: Math.round(c * (colW + GAP)), top: Math.round(heights[c]), width: Math.round(colW), height: h };
+      heights[c] += h + GAP;
+      return { item, style };
+    });
+    return { tiles, height: Math.max(0, ...heights.map((h) => h - GAP)) };
+  }, [width, shown]);
 
   return (
     <div className="components">
@@ -49,15 +187,12 @@ export default function ComponentsGrid({ items }) {
         {more && <ContextMenu x={more.x} y={more.y} label="More tags" onClose={() => setMore(null)} entries={rest.map((t) => ({ label: t.label, trailing: t.n, selected: tag === t.slug, onSelect: () => pick(t.slug) }))} />}
       </div>
 
-      {shown.length ? (
-        <div className="card-grid" ref={gridRef}>
-          {shown.map((item, i) => (
-            <Card key={item.key} item={item} priority={i < 8} brand onMenu={(e) => openMenu(e, linkEntries(item), item.name)} />
-          ))}
-        </div>
-      ) : (
-        <p className="content__empty">No components with this tag.</p>
-      )}
+      <div className="fgrid" ref={ref} style={{ height: layout.height }}>
+        {layout.tiles.map(({ item, style }, i) => (
+          <Tile key={item.key} item={item} style={style} priority={i < 8} onMenu={(e) => openMenu(e, linkEntries(item), item.name)} />
+        ))}
+      </div>
+      {width > 0 && shown.length === 0 && <p className="content__empty">No components with this tag.</p>}
       {menuEl}
     </div>
   );
