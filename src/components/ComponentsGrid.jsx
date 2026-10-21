@@ -100,12 +100,12 @@ function Tile({ item, style, priority, onMenu }) {
       <div className="ftile__foot">
         {item.creator && (
           <a className="ftile__chip ftile__who" href={item.creator.url} target="_blank" rel="noopener noreferrer" title={`${item.creator.name}'s profile`}>
-            {item.creator.avatar ? <img className="ftile__avatar" src={item.creator.avatar} alt="" width={18} height={18} loading="lazy" decoding="async" /> : null}
+            {item.creator.avatar ? <img className="ftile__avatar" src={item.creator.avatar} alt="" width={20} height={20} loading="lazy" decoding="async" /> : null}
             <span className="ftile__chip-text">{item.creator.name}</span>
           </a>
         )}
         <a className="ftile__chip ftile__brand" href={item.url} target="_blank" rel="noopener noreferrer" title={item.domain} onClick={open}>
-          {item.logo ? <img className="ftile__logo" src={item.logo} alt="" width={18} height={18} loading="lazy" decoding="async" /> : <SiteIcon name={item.name} domain={item.domain} size={18} />}
+          {item.logo ? <img className="ftile__logo" src={item.logo} alt="" width={20} height={20} loading="lazy" decoding="async" /> : <SiteIcon name={item.name} domain={item.domain} size={20} />}
           <span className="ftile__chip-text">{item.name}</span>
         </a>
       </div>

@@ -3598,55 +3598,58 @@ body.is-canvas {
 
 .ftile__new {
   position: absolute;
-  top: 12px;
-  left: 12px;
+  top: 14px;
+  left: 14px;
   display: inline-flex;
   align-items: center;
-  height: 24px;
-  padding: 0 8px;
+  height: 28px;
+  padding: 0 12px;
   border-radius: var(--radius-pill);
-  background: #111;
-  color: #fff;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  color: var(--muted);
   font-size: var(--text-xs);
-  font-weight: 500;
+  line-height: 1;
   pointer-events: none;
 }
 
 .ftile__foot {
   position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 12px;
+  left: 14px;
+  right: 14px;
+  bottom: 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
   pointer-events: none;
 }
 
+/* Soft chips, like the tag pills: white, gray regular text, no outline, a
+   faint shadow so they sit on any picture; the text darkens on hover. */
 .ftile__chip {
   display: inline-flex;
   flex: 0 1 auto;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
-  height: 28px;
-  padding: 0 10px 0 5px;
+  height: 32px;
+  padding: 0 14px 0 7px;
   border-radius: var(--radius-pill);
   background: #fff;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 1px 3px rgba(0, 0, 0, 0.08);
-  color: var(--text);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  color: var(--muted);
   font-size: var(--text-sm);
-  font-weight: 500;
+  line-height: 1;
   text-decoration: none;
   white-space: nowrap;
   pointer-events: auto;
-  transition: background-color var(--ease-hover);
+  transition: color var(--ease-hover);
 }
 
 .ftile__chip:hover,
 .ftile__chip:focus-visible {
-  background: var(--surface-hover);
+  color: var(--text);
 }
 
 .ftile__chip:focus-visible {
@@ -3668,8 +3671,8 @@ body.is-canvas {
 
 .ftile__avatar {
   flex: none;
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
   object-fit: cover;
   background: var(--surface-hover);
@@ -3678,9 +3681,9 @@ body.is-canvas {
 .ftile__logo,
 .ftile__chip .site-icon {
   flex: none;
-  width: 18px;
-  height: 18px;
-  border-radius: 5px;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
   object-fit: cover;
 }
 
