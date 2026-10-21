@@ -193,6 +193,8 @@ export const tabs = [
           { id: 'dot-hands', src: '/visuals/dot-hands.webp', w: 735, h: 700, alt: 'Dithered dot-matrix hands, "Create with no limitations"' },
           { id: 'chromatic-flower', src: '/visuals/chromatic-flower.webp', w: 736, h: 920, alt: 'White flower on black with chromatic aberration, by @dashapichkur' },
           { id: 'ascii-swimmer', src: '/visuals/ascii-swimmer.webp', w: 736, h: 1104, alt: 'Swimmer rendered in ASCII blocks on deep blue' },
+          { id: 'kyron-ruins', src: '/visuals/kyron-ruins.webp', w: 1200, h: 933, alt: 'Kyron: watercolour capriccio of Greek ruins framing a temple over a lake (neoclassical watercolour brand)' },
+          { id: 'kyron-posters', src: '/visuals/kyron-posters.webp', w: 1200, h: 933, alt: 'Kyron posters: watercolour ruins, bronze coins, serif headline on umber and cream' },
         ],
       },
       {
