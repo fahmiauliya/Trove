@@ -10,6 +10,8 @@
 //   --selector <css>    the component (first match; --index n picks another match)
 //   --up <n>            climb n ancestors from the match (the card around a canvas, say)
 //   --solo              hide everything else on the page, so only the component shows on the page background
+//   --zoom <f>          CSS-zoom the element before measuring (0.7 shows it at 70% with more room around it)
+//   --shrink <f>        after capture, scale the picture down and pad it with the corner colour (0.7 = 70%)
 //   --clip x,y,w,h      instead of --selector: a box in CSS pixels of the viewport
 //   --out <slug>        file name (required)
 //   --seconds <n>       video length in seconds; 0 = still image only (default 6)
@@ -77,7 +79,7 @@ function stageFor(box, pad, ratio, vw, vh) {
 export async function captureComponent(opts) {
   const {
     url, selector, clip: clipArg, out, seconds = 6, ratio: ratioArg = '4:3', pad = 48, width = 800,
-    viewport: vpArg = '1280x800', prep, hide, css, wait = 1500, hover, click, orbit = 0, dark = false, headed = false, index = 0, up = 0, solo = false, verbose = false, gpu = false,
+    viewport: vpArg = '1280x800', prep, hide, css, wait = 1500, hover, click, orbit = 0, zoom = 0, shrink = 0, dark = false, headed = false, index = 0, up = 0, solo = false, verbose = false, gpu = false,
   } = opts;
   if (!url || !out) throw new Error('--url and --out are required');
   const [rw, rh] = String(ratioArg).split(':').map(Number);
@@ -123,6 +125,7 @@ export async function captureComponent(opts) {
         }
       });
     }
+    if (Number(zoom) > 0) await el.evaluate((node, z) => { node.style.zoom = String(z); }, Number(zoom));
     await el.scrollIntoViewIfNeeded();
     await el.evaluate((node) => node.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }));
     await page.waitForTimeout(300);
@@ -140,8 +143,8 @@ export async function captureComponent(opts) {
   if (!video) {
     const png = resolve(tmp, 'still.png');
     await page.screenshot({ clip: stage, type: 'png', path: png });
-    await sharp(png).resize(outW, outH, { fit: 'cover' }).webp({ quality: 88 }).toFile(webp);
     const bg = await cornerColor(png);
+    await shrinkStill(png, webp, outW, outH, Number(shrink), bg);
     await browser.close();
     rmSync(tmp, { recursive: true, force: true });
     console.log(`✓ ${out}.webp ${outW}×${outH}`);
@@ -185,16 +188,32 @@ export async function captureComponent(opts) {
   }
   await browser.close();
 
-  execFileSync('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'error', '-framerate', String(fps), '-i', resolve(framesDir, '%04d.png'),
-    '-vf', `scale=${outW}:${outH}:flags=lanczos,format=yuv420p`, '-an', '-c:v', 'libx264', '-preset', 'slow', '-crf', '23', '-movflags', '+faststart', mp4]);
   const first = resolve(framesDir, '0000.png');
-  await sharp(first).resize(outW, outH, { fit: 'cover' }).webp({ quality: 88 }).toFile(webp);
   const bg = await cornerColor(first);
+  const f = Number(shrink) > 0 ? Number(shrink) : 1;
+  const inner = `scale=${Math.round((outW * f) / 2) * 2}:${Math.round((outH * f) / 2) * 2}:flags=lanczos`;
+  const padTo = f < 1 ? `,pad=${outW}:${outH}:(ow-iw)/2:(oh-ih)/2:color=${bg}` : '';
+  execFileSync('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'error', '-framerate', String(fps), '-i', resolve(framesDir, '%04d.png'),
+    '-vf', `${inner}${padTo},format=yuv420p`, '-an', '-c:v', 'libx264', '-preset', 'slow', '-crf', '23', '-movflags', '+faststart', mp4]);
+  await shrinkStill(first, webp, outW, outH, f, bg);
   rmSync(tmp, { recursive: true, force: true });
   const size = execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration,size', '-of', 'csv=p=0', mp4]).toString().trim();
   console.log(`✓ ${out}.mp4 ${outW}×${outH} (${size.replace(',', 's, ')} bytes) + ${out}.webp`);
   console.log(`  media: { video: '/components/${out}.mp4', poster: '/components/${out}.webp', w: ${outW}, h: ${outH}, bg: '${bg}' },`);
   return { video: `/components/${out}.mp4`, poster: `/components/${out}.webp`, w: outW, h: outH, bg };
+}
+
+// The still (or poster) at the output size; with a factor below 1 the picture
+// is scaled down and padded with the background colour.
+async function shrinkStill(src, dest, outW, outH, f, bg) {
+  const hex = bg.replace('#', '');
+  const background = { r: parseInt(hex.slice(0, 2), 16), g: parseInt(hex.slice(2, 4), 16), b: parseInt(hex.slice(4, 6), 16) };
+  if (f > 0 && f < 1) {
+    const w = Math.round((outW * f) / 2) * 2;
+    const h = Math.round((outH * f) / 2) * 2;
+    const inner = await sharp(src).resize(w, h, { fit: 'cover' }).png().toBuffer();
+    await sharp({ create: { width: outW, height: outH, channels: 3, background } }).composite([{ input: inner, left: Math.round((outW - w) / 2), top: Math.round((outH - h) / 2) }]).webp({ quality: 88 }).toFile(dest);
+  } else await sharp(src).resize(outW, outH, { fit: 'cover' }).webp({ quality: 88 }).toFile(dest);
 }
 
 // The page colour at the stage's top-left corner, as a hex string: the tile

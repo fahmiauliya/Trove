@@ -19,7 +19,8 @@ import { linkEntries, useCardMenu, useLongPress } from './CardMenu.jsx';
 // be selected at once (a tile shows only when it has all of them); the filter is
 // kept as comma-separated slugs in the shared tag state and the URL.
 const GAP = 16;
-const FOOT = 52; // the chip row under the media (32px chips + 10px above and below); matches .ftile__foot
+const INSET = 9; // the tile's 1px line plus 8px padding around the media; matches .ftile
+const FOOT = 40; // under the media: 8px gap and 32px chips; matches .ftile__foot
 const columnsFor = (w) => (w >= 1200 ? 4 : w >= 860 ? 3 : w >= 560 ? 2 : 1);
 const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -165,8 +166,9 @@ export default function ComponentsGrid({ items }) {
     };
   }, []);
 
-  // Placement: each tile's height is its media's proportions (16:10 for a
-  // plain screenshot) plus the foot row; it goes into the shortest column.
+  // Placement: each tile's height is its inset media's proportions (16:10
+  // for a plain screenshot) plus the frame and foot; it goes into the
+  // shortest column.
   const layout = useMemo(() => {
     if (!width) return { tiles: [], height: 0 };
     const cols = columnsFor(width);
@@ -174,7 +176,7 @@ export default function ComponentsGrid({ items }) {
     const heights = new Array(cols).fill(0);
     const tiles = shown.map((item) => {
       const m = item.media;
-      const h = Math.round(colW / (m ? m.w / m.h : 1.6)) + FOOT;
+      const h = Math.round((colW - INSET * 2) / (m ? m.w / m.h : 1.6)) + INSET * 2 + FOOT;
       let c = 0;
       for (let k = 1; k < cols; k += 1) if (heights[k] < heights[c]) c = k;
       const style = { left: Math.round(c * (colW + GAP)), top: Math.round(heights[c]), width: Math.round(colW), height: h };

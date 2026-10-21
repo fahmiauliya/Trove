@@ -3547,10 +3547,11 @@ body.is-canvas {
 }
 
 /* The masonry: tiles are placed by ComponentsGrid (absolute left/top/width/
-   height from the media proportions plus the foot row), so nothing moves
-   while media loads. A tile is its media on the page colour it was captured
-   on, with a foot row under it holding the creator and library chips, inside
-   a 1px line and 16px corners. */
+   height from the media proportions plus the frame and foot), so nothing
+   moves while media loads. A tile is a gray card with a 1px line and 16px
+   corners and 8px padding; the media sits in it with its own 10px corners,
+   on the page colour it was captured on, and the creator and library chips
+   sit in a row under it. */
 .fgrid {
   position: relative;
   width: 100%;
@@ -3560,6 +3561,7 @@ body.is-canvas {
   position: absolute;
   display: flex;
   flex-direction: column;
+  padding: 8px;
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   background: var(--surface);
@@ -3572,7 +3574,8 @@ body.is-canvas {
   display: block;
   flex: 1;
   min-height: 0;
-  background: var(--surface);
+  border-radius: 10px;
+  background: var(--surface-hover);
   overflow: hidden;
 }
 
@@ -3618,17 +3621,17 @@ body.is-canvas {
   pointer-events: none;
 }
 
-/* The foot row: 52px (32px chips, 10px above and below) on the tile's gray,
-   so the chips read like the card tags: white, gray regular text, a white
-   1px border that turns gray on hover with the text darkening. */
+/* The foot row: 8px under the media, 32px chips, on the tile's gray, so the
+   chips read like the card tags: white, gray regular text, a white 1px
+   border that turns gray on hover with the text darkening. */
 .ftile__foot {
   display: flex;
   flex: none;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  height: 52px;
-  padding: 10px;
+  height: 40px;
+  padding-top: 8px;
 }
 
 .ftile__chip {
