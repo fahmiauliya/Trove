@@ -3547,9 +3547,10 @@ body.is-canvas {
 }
 
 /* The masonry: tiles are placed by ComponentsGrid (absolute left/top/width/
-   height from the media proportions), so nothing moves while media loads.
-   A tile is its media on the page colour it was captured on, inside a 1px
-   line and 16px corners; the creator and library chips float at the bottom. */
+   height from the media proportions plus the foot row), so nothing moves
+   while media loads. A tile is its media on the page colour it was captured
+   on, with a foot row under it holding the creator and library chips, inside
+   a 1px line and 16px corners. */
 .fgrid {
   position: relative;
   width: 100%;
@@ -3557,17 +3558,22 @@ body.is-canvas {
 
 .ftile {
   position: absolute;
-}
-
-.ftile__frame {
-  position: absolute;
-  inset: 0;
-  display: block;
+  display: flex;
+  flex-direction: column;
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   background: var(--surface);
   overflow: hidden;
   transition: border-color var(--ease-hover);
+}
+
+.ftile__frame {
+  position: relative;
+  display: block;
+  flex: 1;
+  min-height: 0;
+  background: var(--surface);
+  overflow: hidden;
 }
 
 .ftile__media {
@@ -3588,45 +3594,43 @@ body.is-canvas {
   opacity: 1;
 }
 
-/* Without captured media: the 16:10 screenshot fills the tile. */
+/* Without captured media: the 16:10 screenshot fills the media box. */
 .ftile__shot {
   position: absolute;
   inset: 0;
   display: block;
-  border-radius: inherit;
 }
 
 .ftile__new {
   position: absolute;
-  top: 14px;
-  left: 14px;
+  top: 12px;
+  left: 12px;
   display: inline-flex;
   align-items: center;
-  height: 28px;
-  padding: 0 12px;
+  height: 24px;
+  padding: 0 10px;
   border-radius: var(--radius-pill);
   background: #fff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
   color: var(--muted);
   font-size: var(--text-xs);
   line-height: 1;
   pointer-events: none;
 }
 
+/* The foot row: 52px (32px chips, 10px above and below) on the tile's gray,
+   so the chips read like the card tags: white, gray regular text, a white
+   1px border that turns gray on hover with the text darkening. */
 .ftile__foot {
-  position: absolute;
-  left: 14px;
-  right: 14px;
-  bottom: 14px;
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  pointer-events: none;
+  height: 52px;
+  padding: 10px;
 }
 
-/* Soft chips, like the tag pills: white, gray regular text, no outline, a
-   faint shadow so they sit on any picture; the text darkens on hover. */
 .ftile__chip {
   display: inline-flex;
   flex: 0 1 auto;
@@ -3634,21 +3638,21 @@ body.is-canvas {
   gap: 8px;
   min-width: 0;
   height: 32px;
-  padding: 0 14px 0 7px;
+  padding: 0 13px 0 6px;
+  border: 1px solid #fff;
   border-radius: var(--radius-pill);
   background: #fff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
   color: var(--muted);
   font-size: var(--text-sm);
   line-height: 1;
   text-decoration: none;
   white-space: nowrap;
-  pointer-events: auto;
-  transition: color var(--ease-hover);
+  transition: color var(--ease-hover), border-color var(--ease-hover);
 }
 
 .ftile__chip:hover,
 .ftile__chip:focus-visible {
+  border-color: #e3e3e3;
   color: var(--text);
 }
 
@@ -3689,11 +3693,11 @@ body.is-canvas {
 
 .ftile__frame:focus-visible {
   outline: 2px solid var(--text);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 
 @media (hover: hover) {
-  .ftile:hover .ftile__frame {
+  .ftile:hover {
     border-color: #d4d4d4;
   }
 }

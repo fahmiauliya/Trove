@@ -13,12 +13,13 @@ import { linkEntries, useCardMenu, useLongPress } from './CardMenu.jsx';
 // component from the library, captured on its own background (a short looping
 // video, or a still) in the proportions it was captured in. The tiles are
 // placed here (each into the shortest column) from the media sizes in the data
-// file, so nothing moves while media loads. Two chips sit inside the tile:
-// the creator (avatar and name, linking to their profile) on the left and the
-// library (logo and name, linking to the site) on the right. Several tags can
+// file, so nothing moves while media loads. Under the media a foot row holds
+// two chips: the creator (avatar and name, linking to their profile) on the
+// left and the library (logo and name, linking to the site) on the right. Several tags can
 // be selected at once (a tile shows when it has any of them); the filter is
 // kept as comma-separated slugs in the shared tag state and the URL.
 const GAP = 16;
+const FOOT = 52; // the chip row under the media (32px chips + 10px above and below); matches .ftile__foot
 const columnsFor = (w) => (w >= 1200 ? 4 : w >= 860 ? 3 : w >= 560 ? 2 : 1);
 const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -158,8 +159,8 @@ export default function ComponentsGrid({ items }) {
     };
   }, []);
 
-  // Placement: each tile's height comes from its media's proportions (16:10
-  // for a plain screenshot) and it goes into the shortest column.
+  // Placement: each tile's height is its media's proportions (16:10 for a
+  // plain screenshot) plus the foot row; it goes into the shortest column.
   const layout = useMemo(() => {
     if (!width) return { tiles: [], height: 0 };
     const cols = columnsFor(width);
@@ -167,7 +168,7 @@ export default function ComponentsGrid({ items }) {
     const heights = new Array(cols).fill(0);
     const tiles = shown.map((item) => {
       const m = item.media;
-      const h = Math.round(colW / (m ? m.w / m.h : 1.6));
+      const h = Math.round(colW / (m ? m.w / m.h : 1.6)) + FOOT;
       let c = 0;
       for (let k = 1; k < cols; k += 1) if (heights[k] < heights[c]) c = k;
       const style = { left: Math.round(c * (colW + GAP)), top: Math.round(heights[c]), width: Math.round(colW), height: h };
