@@ -16,7 +16,7 @@ import { linkEntries, useCardMenu, useLongPress } from './CardMenu.jsx';
 // file, so nothing moves while media loads. Under the media a foot row holds
 // two chips: the creator (avatar and name, linking to their profile) on the
 // left and the library (logo and name, linking to the site) on the right. Several tags can
-// be selected at once (a tile shows when it has any of them); the filter is
+// be selected at once (a tile shows only when it has all of them); the filter is
 // kept as comma-separated slugs in the shared tag state and the URL.
 const GAP = 16;
 const FOOT = 52; // the chip row under the media (32px chips + 10px above and below); matches .ftile__foot
@@ -132,7 +132,13 @@ export default function ComponentsGrid({ items }) {
   const selected = useMemo(() => (tag ? tag.split(',').filter(Boolean) : []), [tag]);
   const isOn = (slug) => selected.includes(slug);
   const activeInRest = rest.filter((t) => isOn(t.slug));
-  const shown = useMemo(() => (selected.length ? items.filter((it) => (it.tags || []).some((t) => selected.includes(tagSlug(t)))) : items), [items, selected]);
+  const shown = useMemo(() => {
+    if (!selected.length) return items;
+    return items.filter((it) => {
+      const slugs = (it.tags || []).map(tagSlug);
+      return selected.every((slug) => slugs.includes(slug));
+    });
+  }, [items, selected]);
   const pick = (slug) => {
     const next = isOn(slug) ? selected.filter((s) => s !== slug) : [...selected, slug];
     setTag(next.length ? next.join(',') : null);
@@ -204,7 +210,7 @@ export default function ComponentsGrid({ items }) {
           <Tile key={item.key} item={item} style={style} priority={i < 8} onMenu={(e) => openMenu(e, linkEntries(item), item.name)} />
         ))}
       </div>
-      {width > 0 && shown.length === 0 && <p className="content__empty">No components with this tag.</p>}
+      {width > 0 && shown.length === 0 && <p className="content__empty">{selected.length > 1 ? 'No components with all of these tags.' : 'No components with this tag.'}</p>}
       {menuEl}
     </div>
   );
