@@ -15,7 +15,9 @@ import { linkEntries, useCardMenu, useLongPress } from './CardMenu.jsx';
 // placed here (each into the shortest column) from the media sizes in the data
 // file, so nothing moves while media loads. Two chips sit inside the tile:
 // the creator (avatar and name, linking to their profile) on the left and the
-// library (logo and name, linking to the site) on the right.
+// library (logo and name, linking to the site) on the right. Several tags can
+// be selected at once (a tile shows when it has any of them); the filter is
+// kept as comma-separated slugs in the shared tag state and the URL.
 const GAP = 16;
 const columnsFor = (w) => (w >= 1200 ? 4 : w >= 860 ? 3 : w >= 560 ? 2 : 1);
 const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -126,9 +128,18 @@ export default function ComponentsGrid({ items }) {
   }, [items]);
   const top = tags.slice(0, 10);
   const rest = tags.slice(10);
-  const activeInRest = rest.find((t) => t.slug === tag);
-  const shown = useMemo(() => (tag ? items.filter((it) => (it.tags || []).some((t) => tagSlug(t) === tag)) : items), [items, tag]);
-  const pick = (slug) => setTag(tag === slug ? null : slug);
+  const selected = useMemo(() => (tag ? tag.split(',').filter(Boolean) : []), [tag]);
+  const isOn = (slug) => selected.includes(slug);
+  const activeInRest = rest.filter((t) => isOn(t.slug));
+  const shown = useMemo(() => (selected.length ? items.filter((it) => (it.tags || []).some((t) => selected.includes(tagSlug(t)))) : items), [items, selected]);
+  const pick = (slug) => {
+    const next = isOn(slug) ? selected.filter((s) => s !== slug) : [...selected, slug];
+    setTag(next.length ? next.join(',') : null);
+  };
+  const clearRest = () => {
+    const next = selected.filter((s) => !rest.some((t) => t.slug === s));
+    setTag(next.length ? next.join(',') : null);
+  };
 
   // Container width, debounced 100ms on resize.
   useLayoutEffect(() => {
@@ -170,7 +181,7 @@ export default function ComponentsGrid({ items }) {
     <div className="components">
       <div className="mpills" role="group" aria-label="Filter by tag">
         {top.map((t) => {
-          const active = tag === t.slug;
+          const active = isOn(t.slug);
           return (
             <button key={t.slug} type="button" className={`mpill${active ? ' is-active' : ''}`} aria-pressed={active} onClick={() => pick(t.slug)}>
               {t.label}
@@ -179,12 +190,12 @@ export default function ComponentsGrid({ items }) {
           );
         })}
         {rest.length > 0 && (
-          <button ref={moreBtn} type="button" className={`mpill${activeInRest ? ' is-active' : ''}`} aria-haspopup="menu" aria-expanded={Boolean(more)} onClick={() => { const r = moreBtn.current.getBoundingClientRect(); setMore({ x: r.left, y: r.bottom + 4 }); }}>
-            {activeInRest ? activeInRest.label : 'More'}
-            {activeInRest ? <CloseIcon width={12} height={12} onClick={(e) => { e.stopPropagation(); setTag(null); }} /> : <ChevronDownIcon width={12} height={12} />}
+          <button ref={moreBtn} type="button" className={`mpill${activeInRest.length ? ' is-active' : ''}`} aria-haspopup="menu" aria-expanded={Boolean(more)} onClick={() => { const r = moreBtn.current.getBoundingClientRect(); setMore({ x: r.left, y: r.bottom + 4 }); }}>
+            {activeInRest.length ? activeInRest.map((t) => t.label).join(', ') : 'More'}
+            {activeInRest.length ? <CloseIcon width={12} height={12} onClick={(e) => { e.stopPropagation(); clearRest(); }} /> : <ChevronDownIcon width={12} height={12} />}
           </button>
         )}
-        {more && <ContextMenu x={more.x} y={more.y} label="More tags" onClose={() => setMore(null)} entries={rest.map((t) => ({ label: t.label, trailing: t.n, selected: tag === t.slug, onSelect: () => pick(t.slug) }))} />}
+        {more && <ContextMenu x={more.x} y={more.y} label="More tags" onClose={() => setMore(null)} entries={rest.map((t) => ({ label: t.label, trailing: t.n, selected: isOn(t.slug), onSelect: () => pick(t.slug) }))} />}
       </div>
 
       <div className="fgrid" ref={ref} style={{ height: layout.height }}>

@@ -22,7 +22,9 @@
 //   --css "<css>"       extra stylesheet injected before capture
 //   --wait <ms>         settle time before capture (default 1500)
 //   --hover <css>       move the mouse over this element 1s into the recording
-//   --click <css>       click this element 1s into the recording
+//   --click <css>       click this element 1s into the recording; "<css>@1,2.5,4" clicks at those seconds
+//   --orbit <r>         move the pointer in a circle around the stage centre during the recording
+//                       (r = radius as a fraction of the stage's shorter side, e.g. 0.3), for hover effects
 //   --dark              emulate prefers-color-scheme: dark
 //   --headed            show the browser
 //
@@ -75,7 +77,7 @@ function stageFor(box, pad, ratio, vw, vh) {
 export async function captureComponent(opts) {
   const {
     url, selector, clip: clipArg, out, seconds = 6, ratio: ratioArg = '4:3', pad = 48, width = 800,
-    viewport: vpArg = '1280x800', prep, hide, css, wait = 1500, hover, click, dark = false, headed = false, index = 0, up = 0, solo = false, verbose = false, gpu = false,
+    viewport: vpArg = '1280x800', prep, hide, css, wait = 1500, hover, click, orbit = 0, dark = false, headed = false, index = 0, up = 0, solo = false, verbose = false, gpu = false,
   } = opts;
   if (!url || !out) throw new Error('--url and --out are required');
   const [rw, rh] = String(ratioArg).split(':').map(Number);
@@ -165,11 +167,16 @@ export async function captureComponent(opts) {
   const scroll = await page.evaluate(() => ({ x: window.scrollX, y: window.scrollY }));
   const pageClip = { x: stage.x + scroll.x, y: stage.y + scroll.y, width: stage.width, height: stage.height, scale: 1 };
   const hoverAt = fps; // 1 s in
+  const [clickSel, clickTimes] = click ? String(click).split('@') : [null, null];
+  const clickAt = new Set((clickTimes ? clickTimes.split(',') : ['1']).map((t) => Math.round(Number(t) * fps)));
+  const radius = Number(orbit) * Math.min(stage.width, stage.height);
   const started = Date.now();
   for (let i = 0; i < total; i += 1) {
-    if (i === hoverAt) {
-      if (hover) await page.hover(hover, { force: true }).catch(() => {});
-      if (click) await page.click(click, { force: true }).catch(() => {});
+    if (i === hoverAt && hover) await page.hover(hover, { force: true }).catch(() => {});
+    if (clickSel && clickAt.has(i)) await page.click(clickSel, { force: true }).catch(() => {});
+    if (radius > 0) {
+      const a = (i / total) * Math.PI * 2;
+      await page.mouse.move(stage.x + stage.width / 2 + Math.cos(a) * radius, stage.y + stage.height / 2 + Math.sin(a) * radius);
     }
     const shot = await cdp.send('Page.captureScreenshot', { format: 'png', clip: pageClip, captureBeyondViewport: false });
     writeFileSync(resolve(framesDir, `${String(i).padStart(4, '0')}.png`), Buffer.from(shot.data, 'base64'));
