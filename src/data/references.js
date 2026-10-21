@@ -99,11 +99,13 @@ export const tabs = [
     label: 'Components',
     sections: [
       {
-        id: 'libraries',
-        title: 'UI libraries',
-        description: 'Ready-made components for React.',
+        id: 'finds',
+        title: 'Finds',
+        description: 'Components and interactions worth a closer look.',
         items: [
-          { name: 'OrbKit', url: 'https://orbkit.zzzzshawn.cloud', description: 'WebGL shader orbs for AI and voice agent states, as shadcn components.', tags: ['React', 'WebGL', 'shadcn'], logo: '/logos/orbkit.png', creator: { name: 'Shawn', url: 'https://x.com/zzzzshawn', avatar: '/creators/zzzzshawn.webp' }, added: '2026-10-21', media: { video: '/components/orbkit.mp4', poster: '/components/orbkit.webp', w: 800, h: 800, bg: '#000000' } },
+          { name: 'OrbKit', url: 'https://orbkit.zzzzshawn.cloud', description: 'WebGL shader orbs for AI and voice agent states, as shadcn components.', tags: ['Orb'], logo: '/logos/orbkit.png', creator: { name: 'Shawn', url: 'https://x.com/zzzzshawn', avatar: '/creators/zzzzshawn.webp' }, added: '2026-10-21', media: { video: '/components/orbkit.mp4', poster: '/components/orbkit.webp', w: 800, h: 800, bg: '#000000' } },
+          { name: 'Highlight search', url: 'https://bencho.dev/finds/sucodeee-highlight-search', description: 'A component search whose highlight slides from row to row under the pointer.', tags: ['Search', 'Clean'], logo: '/logos/bencho.png', creator: { name: 'sucodee', url: 'https://x.com/sucodeee', avatar: '/creators/sucodeee.webp' }, added: '2026-10-21', media: { video: '/components/highlight-search.mp4', poster: '/components/highlight-search.webp', w: 800, h: 566, bg: '#f7f5f1' } },
+          { name: 'Border beam', url: 'https://libraries.dev/beam', description: 'An animated glow that rides the border of any card, button or input.', tags: ['Search', 'Beam', 'Clean'], logo: '/logos/libraries-dev.png', creator: { name: 'Jakub Antalik', url: 'https://x.com/jakubantalik', avatar: '/creators/jakubantalik.webp' }, added: '2026-10-21', media: { video: '/components/border-beam.mp4', poster: '/components/border-beam.webp', w: 800, h: 400, bg: '#171717' } },
         ],
       },
     ],
