@@ -17,6 +17,7 @@ Open http://localhost:5194/. To make a production build: `npm run build` (output
 
 Everything lives in one file: `src/data/references.js`. The comment at the top shows the shape.
 
+- **Add a picture to the Visuals board:** drop a WebP (up to 1200px wide) in `public/visuals/` and list it in the section's `images` with a stable `id`, its `w`/`h` and an `alt` line.
 - **Add a reference** (Components, Open Source, Visuals): find the tab and section, then add a line like
   `{ name: 'Site', url: 'https://example.com', description: 'One short line.', tags: ['Tag', 'Tag'] }`. Components items can add `logo`, `creator` and `media` (see the Components section).
   `tags` is optional: 2 or 3 short words shown as chips at the top of the card. Clicking a chip filters the tab by that tag (the filter also lives in the URL as `?tag=gallery`).
@@ -77,7 +78,7 @@ npm run component -- --url https://example.com/docs/card --clip 444,330,392,350 
 
 ## The Visuals canvas
 
-The Visuals tab is a full-screen board instead of a grid, under the floating header and tabs. Its link cards come from the same data file; the first visit puts each data section's cards in a colored **section** (a tab on top, a body that holds the cards). The bars sit at the bottom: tools in the middle (+ Section, + Text, Upload image; they switch to the selection's controls while something is selected), the Sections list and zoom on the right, and an "i" button on the left with credits, social links, shortcuts and the board backup.
+The Visuals tab is a full-screen board instead of a grid, under the floating header and tabs. Its link cards come from the same data file; the first visit puts each data section's cards in a colored **section** (a tab on top, a body that holds the cards). A data section can also list **pictures** (`images: [{ id, src, w, h, alt }]`, files in `public/visuals/`): they appear in the section as image cards, exactly like uploaded ones but served from the site, so every visitor sees them (the Image style section holds three). The bars sit at the bottom: tools in the middle (+ Section, + Text, Upload image; they switch to the selection's controls while something is selected), the Sections list and zoom on the right, and an "i" button on the left with credits, social links, shortcuts and the board backup.
 
 - **Move around:** scroll, hold Space and drag, or drag with the middle mouse button (one finger pans on touch). Pinch or ⌘/Ctrl + scroll to zoom (25–200%). The zoom bar has −, +, a snap-to-grid toggle and fit-to-content.
 - **Select:** click, Shift + click, drag on empty space for a box (Shift + drag adds to the selection; a box that touches a section takes the section, not its cards), ⌘/Ctrl + A. The selection is drawn in the neutral text color: a 1.5px outline 4px outside the item that follows the item's corner radius, with the resize handles centered on its corners; sections stroke their own shape. Drag to move, handles to resize, arrow keys to nudge (Shift for 8px). Hold ⌘/Ctrl to drag without snapping.
@@ -87,7 +88,7 @@ The Visuals tab is a full-screen board instead of a grid, under the floating hea
 - **Phones:** the options open as bottom sheets. Tap an item to select it, then drag to move it; one finger on empty space pans, two fingers pinch, and a long press opens the options.
 - **Arrange:** the toolbar at the bottom and the right-click menu offer Edit, Duplicate (⌘D), Copy (⌘C), Open link, Bring to front (⌘]), Send to back (⌘[), Align and Distribute, Lock (⌘L) and Remove (Delete or Backspace; Esc deselects). ⌘V pastes the copied items (the right-click menu on empty space pastes them there), and Option + drag duplicates: the original stays and the copy follows the pointer. A copy of a card or image that lives in a section goes into that section's grid right after its original and the section grows to fit; a free copy lands 16px down-right of its original. Shortcuts stay off while you type in a field or edit text. ⌘Z / ⌘⇧Z undo and redo.
 - **Saving:** every change is saved in the visitor's own browser 300ms after the last edit (layout in localStorage under `rooted:visuals-canvas:v5`, uploaded images as bytes in IndexedDB so they come back after a refresh or a tab switch). A small "Saved" note right of the tool bar reads "Saving…" while a save is pending. Older layouts (v1 to v4) are converted on first load.
-- **Backup:** the "i" popover has "Export board" (downloads `trove-board-YYYY-MM-DD.json` with the layout and the uploaded images as data URLs) and "Import board" (replaces the current board with a backup after a confirmation). Other people don't see those changes. "Reset canvas" in the right-click menu on empty space restores the default. If the data file gains or loses a Visuals link, the board picks that up on the next load without touching labels or uploaded images.
+- **Backup:** the "i" popover has "Export board" (downloads `trove-board-YYYY-MM-DD.json` with the layout and the uploaded images as data URLs) and "Import board" (replaces the current board with a backup after a confirmation). Other people don't see those changes. "Reset canvas" in the right-click menu on empty space restores the default. If the data file gains or loses a Visuals link or picture, the board picks that up on the next load without touching text, uploaded images or copies the visitor made.
 
 ## Search
 
@@ -145,5 +146,6 @@ trove/
   scripts/capture-component.mjs  one component as a looping video or still (npm run component)
   public/previews/          generated screenshots
   public/components/        component videos and posters
+  public/visuals/           pictures shown on the Visuals board
   public/logos/, public/creators/   library marks and creator avatars
 ```

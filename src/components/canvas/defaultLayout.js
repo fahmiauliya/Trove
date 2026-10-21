@@ -6,6 +6,9 @@ import { DEFAULT_COLS, SECTION_GAP, SECTION_PAD, TAB_H, fitSection, tidyAll, tid
 import { labelToText, textSize } from './text.js';
 
 export const CARD_W = 280;
+export const IMAGE_W = 280; // image cards inside a section
+export const IMAGE_PAD = 12; // the image card's padding
+export const imageHeight = (item, w) => Math.round((w - 2 * IMAGE_PAD) / (item.ratio || 1.6)) + 2 * IMAGE_PAD;
 export const CARD_H = 273; // rendered height of a 280-wide canvas card (12px padding, full-width 16:10 screenshot, text); re-measure if the card changes
 export const GROUP_LABEL_FS = 20; // (v1) group labels started at M
 export const LABEL_H = labelHeight(GROUP_LABEL_FS);
@@ -40,6 +43,16 @@ function linkItem(item, section, x, y, z) {
   };
 }
 
+// A picture from the data file (section.images): an image card whose file is
+// served from public/, so it needs no upload and is never deleted from the
+// image store. Its id is stable, so edits to the data file can find it.
+export const pictureId = (id) => `picture:${id}`;
+const isPicture = (it) => it.type === 'image' && String(it.id).startsWith('picture:');
+function pictureItem(img, section, z) {
+  const ratio = img.w && img.h ? img.w / img.h : 1.6;
+  return { id: pictureId(img.id), type: 'image', src: img.src, alt: img.alt || '', ratio, x: 0, y: 0, w: IMAGE_W, h: imageHeight({ ratio }, IMAGE_W), z, locked: false, sectionId: section.id };
+}
+
 export const sectionItemId = (sectionId) => `section:${sectionId}`;
 // World height of a top-level item: text measures itself, everything else stores h.
 const heightOf = (it) => { const h = it.type === 'text' ? textSize(it).h : it.h; return Number.isFinite(h) ? h : 0; };
@@ -56,6 +69,7 @@ export function buildDefaultItems(tab) {
     const sec = makeSection(section, i, z++, 0, y);
     items.push(sec);
     section.items.forEach((item) => items.push({ ...linkItem(item, section, 0, 0, z++), parentId: sec.id, cx: 0, cy: 0 }));
+    (section.images || []).forEach((img) => items.push({ ...pictureItem(img, section, z++), parentId: sec.id, cx: 0, cy: 0 }));
     items = tidySection(items, sec.id);
     const fitted = items.find((it) => it.id === sec.id);
     y = fitted.y + fitted.h + SECTION_GAP + TAB_H;
@@ -158,13 +172,18 @@ export function repairV2(saved, tab) {
 }
 
 // Saved canvas + current data file -> items.
-// New links are added at the end of their section's row; links that left the
-// data file are removed. Labels and uploaded images are never touched.
+// New links and pictures are added at the end of their section; links and
+// pictures that left the data file are removed. Text and uploaded images
+// (and copies the user made of pictures) are never touched.
 export function mergeWithData(saved, tab) {
   const dataLinks = new Map();
-  for (const section of tab.sections) for (const item of section.items) dataLinks.set(item.url, { item, section });
+  const dataPictures = new Map();
+  for (const section of tab.sections) {
+    for (const item of section.items) dataLinks.set(item.url, { item, section });
+    for (const img of section.images || []) dataPictures.set(pictureId(img.id), { img, section });
+  }
 
-  let items = saved.filter((it) => it.type !== 'link' || dataLinks.has(it.url));
+  let items = saved.filter((it) => (it.type !== 'link' || dataLinks.has(it.url)) && (!isPicture(it) || dataPictures.has(it.id)));
   // Refresh name/description/image from the data file so edits there show up.
   // Labels saved before colors existed: group labels become Black, others Gray.
   items = items.map((it) => {
@@ -172,38 +191,45 @@ export function mergeWithData(saved, tab) {
       const isGroup = tab.sections.some((sec) => it.id === `label:${sec.id}`);
       return { ...it, color: it.color === 'gray' || !it.color ? (isGroup && !it.color ? 'black' : 'white') : it.color, fontSize: it.fontSize || (isGroup ? GROUP_LABEL_FS : 14) };
     }
+    if (isPicture(it)) {
+      const { img, section } = dataPictures.get(it.id);
+      const ratio = img.w && img.h ? img.w / img.h : it.ratio;
+      return { ...it, src: img.src, alt: img.alt || '', ratio, h: it.parentId ? imageHeight({ ratio }, IMAGE_W) : it.h, sectionId: section.id };
+    }
     if (it.type !== 'link') return it;
     const { item, section } = dataLinks.get(it.url);
     return { ...it, name: item.name, description: item.description, tags: item.tags, image: item.image, sectionId: section.id };
   });
 
   let z = items.reduce((m, it) => Math.max(m, it.z || 0), 0) + 1;
-  const present = new Set(items.filter((it) => it.type === 'link').map((it) => it.url));
+  const present = new Set([...items.filter((it) => it.type === 'link').map((it) => it.url), ...items.filter(isPicture).map((it) => it.id)]);
   // Lowest edge of the top-level items (children have no world y of their own).
   // Text items carry a measured height (mh) instead of h, so go through heightOf.
   const lowestEdge = (list) => list.filter((it) => !it.parentId && typeof it.y === 'number').reduce((m, it) => Math.max(m, it.y + heightOf(it)), 0);
   let bottom = lowestEdge(items);
 
+  // Put a new child into its section, making the section below everything
+  // else when it is missing (deleted, or the data file gained a section).
+  const place = (section, make) => {
+    let sec = items.find((it) => it.id === sectionItemId(section.id));
+    if (!sec) {
+      sec = makeSection(section, tab.sections.indexOf(section), z++, 0, bottom + SECTION_GAP + TAB_H);
+      items.push(sec);
+    }
+    items.push({ ...make(z++), parentId: sec.id, cx: 0, cy: 0 });
+    items = tidySection(items, sec.id);
+    bottom = Math.max(bottom, lowestEdge(items));
+  };
   for (const section of tab.sections) {
     for (const item of section.items) {
       if (present.has(item.url)) continue;
-      const sec = items.find((it) => it.id === sectionItemId(section.id));
-      if (sec) {
-        items.push({ ...linkItem(item, section, 0, 0, z++), parentId: sec.id, cx: 0, cy: 0 });
-        present.add(item.url);
-        items = tidySection(items, sec.id);
-        continue;
-      }
-      // No sec for this section yet (it was deleted, or the data file gained a
-      // section): add one below everything else and put the link in it.
-      const i = tab.sections.indexOf(section);
-      const made = makeSection(section, i, z++, 0, bottom + SECTION_GAP + TAB_H);
-      items.push(made);
-      items.push({ ...linkItem(item, section, 0, 0, z++), parentId: made.id, cx: 0, cy: 0 });
       present.add(item.url);
-      items = tidySection(items, made.id);
-      bottom = Math.max(bottom, lowestEdge(items));
-      continue;
+      place(section, (zz) => linkItem(item, section, 0, 0, zz));
+    }
+    for (const img of section.images || []) {
+      if (present.has(pictureId(img.id))) continue;
+      present.add(pictureId(img.id));
+      place(section, (zz) => pictureItem(img, section, zz));
     }
   }
   return items;

@@ -46,7 +46,7 @@ import ToolBar from './ToolBar.jsx';
 import InfoPopover from './InfoPopover.jsx';
 import ContextMenu from './ContextMenu.jsx';
 import { alignEntries } from './alignEntries.jsx';
-import { CARD_H, buildDefaultItems, mergeWithData, migrateV1, migrateV3, migrateV4, repairV2, LABEL_H } from './defaultLayout.js';
+import { CARD_H, IMAGE_PAD, IMAGE_W, buildDefaultItems, imageHeight, mergeWithData, migrateV1, migrateV3, migrateV4, repairV2, LABEL_H } from './defaultLayout.js';
 import { DEFAULT_COLS, DEFAULT_SECTION_COLOR, SECTION_GAP, sectionColors, SECTION_MIN_H, SECTION_MIN_W, SECTION_PAD, SECTION_PRESETS, SECTION_STRIP, MAX_COLS, TAB_H, TAB_INSET, childrenOf, clearOverlaps, colsForWidth, insertChildAt, orderedChildren, refitSections, slotAt, tabMetrics, tabXFor, tidySection, widthForCols } from './sections.js';
 import * as storage from './useCanvasStorage.js';
 import { exportBoard, parseBackup } from './backup.js';
@@ -62,7 +62,6 @@ const visualsTab = tabs.find((t) => t.id === 'visuals');
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 2;
 const ZOOM_STEP = 0.1;
-const IMAGE_W = 280;
 const DROP_COLS = 4;
 const DROP_GAP = 16;
 const MAX_DROP = 20;
@@ -88,8 +87,6 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 // The real height is measured after render; this keeps resizing smooth.
 export const cardHeight = (w) => Math.round(w * 0.625 + 94);
 // Image card: 12px padding around an image at the inner width, natural ratio.
-const IMAGE_PAD = 12;
-const imageHeight = (item, w) => Math.round((w - 2 * IMAGE_PAD) / (item.ratio || 1.6)) + 2 * IMAGE_PAD;
 
 export default function VisualsCanvas() {
   const canvasRef = useRef(null);
@@ -560,7 +557,7 @@ export default function VisualsCanvas() {
       keepExisting(next);
       for (const it of removing) {
         const inClipboard = (clipboardRef.current?.items || []).some((c) => c.imageKey === it.imageKey);
-        if (it.type === 'image' && !inClipboard && !next.some((o) => o.type === 'image' && o.imageKey === it.imageKey)) storage.deleteImage(it.imageKey);
+        if (it.type === 'image' && it.imageKey && !inClipboard && !next.some((o) => o.type === 'image' && o.imageKey === it.imageKey)) storage.deleteImage(it.imageKey);
       }
     },
     [commit, keepExisting]
@@ -652,7 +649,7 @@ export default function VisualsCanvas() {
   const pasteItems = useCallback(
     (sources, at = null) => {
       if (!sources?.length) return;
-      const have = sources.filter((it) => it.type !== 'image' || imagesRef.current[it.imageKey]);
+      const have = sources.filter((it) => it.type !== 'image' || it.src || imagesRef.current[it.imageKey]);
       if (have.length < sources.length) showToast(have.length ? 'Some images are no longer available.' : 'That image is no longer available.');
       if (!have.length) return;
       const clip = clipboardRef.current;
@@ -1867,7 +1864,7 @@ export default function VisualsCanvas() {
       flash={flashId === item.id}
       dimmed={Boolean(ribbonFilter) && item.type === 'image' && item.ribbon?.status !== ribbonFilter}
       ribbonEditing={ribbonEditId === item.id && !phone}
-      imageUrl={item.type === 'image' ? images[item.imageKey] : undefined}
+      imageUrl={item.type === 'image' ? item.src || images[item.imageKey] : undefined}
       geom={item.type === 'section' ? geoms.get(item.id) : null}
       childSelected={item.type === 'section' && selectedParents.has(item.id)}
       dropGhost={dropTarget && dropTarget.sectionItemId === item.id ? dropTarget.slot : null}

@@ -6,7 +6,7 @@ import { SECTION_PAD, darken, sectionColors, sectionPath, tabTitle } from './sec
 import { RIBBON_BASE_W, RIBBON_FOLD, RIBBON_LIMITS, ribbonLayout, ribbonPath, ribbonStatus, ribbonWidth } from './ribbon.js';
 import { TEXT_LINE, TEXT_PAD_X, TEXT_PAD_Y, textColors, textFontSize } from './text.js';
 
-// One thing on the board: a label, a link card or an uploaded image.
+// One thing on the board: a label, a link card, an uploaded image or a picture from the data file.
 // Positioning is done by the parent (world coordinates); this only draws it.
 export default function CanvasItem({ item, selected, editing, imageUrl, dragging, visible = true, childCount = 0, flash = false, dimmed = false, ribbonEditing = false, geom = null, childSelected = false, dropGhost = null, children = null, onPointerDown, onDoubleClick, onContextMenu, onMeasure, onEditCommit, onEditCancel, onOpen, onRibbonCommit, onRibbonCancel }) {
   const [tip, setTip] = useState(false);
@@ -174,7 +174,7 @@ export default function CanvasItem({ item, selected, editing, imageUrl, dragging
         <>
           <span className="icard">
             {imageUrl && visible ? (
-              <img className="citem__img" src={imageUrl} alt={item.caption || ''} draggable={false} />
+              <img className="citem__img" src={imageUrl} alt={item.alt || item.caption || ''} draggable={false} />
             ) : (
               <span className="citem__img citem__img--missing" style={{ aspectRatio: item.ratio || 1.6 }} />
             )}

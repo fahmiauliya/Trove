@@ -9,6 +9,10 @@
 //   `added: 'YYYY-MM-DD'` is optional: items added in the last 14 days show a "New" chip.
 //   Then run `npm run previews` once so the card image gets captured.
 //
+// A Visuals section can also carry pictures, shown on the board as image cards:
+//   images: [{ id: 'dot-hands', src: '/visuals/dot-hands.webp', w: 735, h: 700, alt: 'What it shows' }]
+//   Put the file in public/visuals/ (WebP, up to 1200px wide); `id` must be unique and stable.
+//
 // How to add a section:
 //   Inside a tab's `sections` list, add:
 //     { id: 'my-section', title: 'My section', description: 'One line.', items: [ ... ] },
@@ -182,11 +186,13 @@ export const tabs = [
       {
         id: 'image-style',
         title: 'Image style',
-        description: 'Photos and moodboards.',
-        items: [
-          { name: 'Unsplash', url: 'https://unsplash.com', description: 'Free high-resolution photos.', tags: ['Photos', 'Free', 'Stock'] },
-          { name: 'Cosmos', url: 'https://www.cosmos.so', description: 'Visual moodboarding and inspiration.', tags: ['Moodboards', 'Curation', 'Visual'] },
-          { name: 'Are.na', url: 'https://www.are.na', description: 'Collaborative visual research boards.', tags: ['Boards', 'Research', 'Collaborative'] },
+        description: 'Image treatments worth keeping.',
+        items: [],
+        // Pictures shown on the board as image cards (files in public/visuals/).
+        images: [
+          { id: 'dot-hands', src: '/visuals/dot-hands.webp', w: 735, h: 700, alt: 'Dithered dot-matrix hands, "Create with no limitations"' },
+          { id: 'chromatic-flower', src: '/visuals/chromatic-flower.webp', w: 736, h: 920, alt: 'White flower on black with chromatic aberration, by @dashapichkur' },
+          { id: 'ascii-swimmer', src: '/visuals/ascii-swimmer.webp', w: 736, h: 1104, alt: 'Swimmer rendered in ASCII blocks on deep blue' },
         ],
       },
       {
