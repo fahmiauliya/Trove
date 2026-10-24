@@ -18,7 +18,7 @@ const GAP = 24; // between cards
 const LABEL_GAP = 16; // label -> cards
 const GROUP_GAP = 80;
 // Default sec colours per section, tabs alternating left / right.
-const SECTION_COLORS = { classic: 'lilac', 'clean-clear': 'paper', 'image-style': 'stone' };
+const SECTION_COLORS = { classic: 'lilac', 'clean-clear': 'paper', 'tech-data': 'ink', 'image-style': 'stone' };
 
 export function linkId(url) {
   return `link:${getSlug(url)}`;
@@ -224,7 +224,9 @@ export function mergeWithData(saved, tab) {
   const place = (section, make) => {
     let sec = items.find((it) => it.id === sectionItemId(section.id)) || items.find((it) => sameTitle(it, section));
     if (!sec) {
-      sec = makeSection(section, tab.sections.indexOf(section), z++, 0, bottom + SECTION_GAP + TAB_H);
+      // A new section joins the column of the lowest existing section (its x), below everything.
+      const lowest = items.filter((it) => it.type === 'section' && !it.parentId).sort((a, b) => b.y + b.h - (a.y + a.h))[0];
+      sec = makeSection(section, tab.sections.indexOf(section), z++, lowest ? lowest.x : 0, bottom + SECTION_GAP + TAB_H);
       items.push(sec);
     }
     items.push({ ...make(z++), parentId: sec.id, cx: 0, cy: 0 });
