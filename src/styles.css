@@ -279,8 +279,8 @@ body.has-filter {
   .cbar__text::before,
   .cbar__zoom::before,
   .segment::before,
-  .search-button::before,
-  .logo::before,
+  .nav-mark::before,
+  .nav-icon::before,
   .card__tag::before {
     content: '';
     position: absolute;
@@ -350,75 +350,50 @@ body.has-filter {
   position: relative;
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 10px;
   height: 100%;
 }
 
-/* The logo and search pills: the same 36px chrome as the tabs. */
-.nav-pill {
+/* The mark and the search icon: bare 36px round buttons on the page, in the
+   text colour, the same size on both sides so the tabs pill sits exactly in
+   the middle. Hover lays a faint disc under the icon; the orb answers hover
+   itself (its own state), so the mark gets no disc. */
+.nav-mark,
+.nav-icon {
   position: relative;
-  display: flex;
+  display: inline-flex;
   flex: none;
   align-items: center;
-  height: var(--header-h);
-  border-radius: 100px;
-  transition: opacity 120ms ease;
-}
-
-.nav-pill--logo {
-  padding: 0 14px 0 8px;
-}
-
-.nav-pill--search {
-  padding: 0 2px;
-}
-
-/* The logo pill's chrome is its own layer, so it can fade while the orb stays. */
-.nav-pill__bg {
-  position: absolute;
-  inset: 0;
-  transition: opacity 120ms ease;
-}
-
-.nav-pill__bg.is-faded,
-.nav-pill--search.is-faded {
-  opacity: 0;
-  pointer-events: none;
-}
-
-.nav-pill .logo {
-  position: relative;
-}
-
-.logo__text {
-  transition: opacity 120ms ease;
-}
-
-.logo__text.is-faded {
-  opacity: 0;
-  pointer-events: none;
-}
-
-.logo {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  height: 32px;
-  border-radius: 6px;
-}
-
-.logo__mark {
-  display: inline-flex;
-  align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 100px;
-  background: var(--text);
-  color: #fff;
-  font-size: var(--text-xs);
-  font-weight: 500;
-  line-height: 1;
+  width: var(--header-h);
+  height: var(--header-h);
+  border-radius: 50%;
+  color: var(--text);
+  transition: background-color var(--ease-hover), opacity 120ms ease, transform 120ms ease;
+}
+
+.nav-icon:hover {
+  background: rgba(17, 17, 17, 0.06);
+}
+
+.nav-mark:active,
+.nav-icon:active {
+  transform: scale(0.94);
+}
+
+.nav-mark:focus-visible,
+.nav-icon:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.header.is-search .nav-mark:focus-visible {
+  outline-color: #fff;
+}
+
+.nav-icon.is-faded {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .orb {
@@ -429,37 +404,6 @@ body.has-filter {
 .orb canvas {
   display: block;
   image-rendering: pixelated;
-}
-
-.logo__orb {
-  width: 22px;
-  height: 22px;
-}
-
-.logo__text {
-  font-size: var(--text-md);
-  font-weight: 500;
-  color: #fff;
-}
-
-.search-button {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  height: 32px;
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-pill);
-  color: #fff;
-  transition: background-color var(--ease-hover);
-}
-
-.search-button:hover {
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.search-button__hint {
-  font-size: var(--text-xs);
-  color: #e4e4e4;
 }
 
 /* ---------- Intro ---------- */
@@ -1329,7 +1273,7 @@ a.card__name:focus-visible {
 .sfield {
   position: absolute;
   top: 50%;
-  left: 38px; /* the logo pill's 8px padding + 22px orb + 8px gap: where "Trove" starts */
+  left: 39px; /* the 26px orb sits 5–31px in its 36px square: 8px after it */
   right: 2px;
   display: flex;
   align-items: center;
@@ -3368,8 +3312,8 @@ body.is-canvas {
     padding-top: 136px;
   }
 
-  /* One row across the screen: the logo and search pills become round icons,
-     the tabs take the rest and scroll sideways if they must. */
+  /* One row across the screen: the mark and the icon in 44px squares, the tabs
+     take the rest and scroll sideways if they must. */
   .header {
     top: calc(var(--header-top) + env(safe-area-inset-top));
     width: calc(100% - 24px);
@@ -3378,19 +3322,7 @@ body.is-canvas {
   }
 
   .header__row {
-    gap: 6px;
-  }
-
-  .nav-pill--logo {
-    padding: 0 11px;
-  }
-
-  .nav-pill--logo .logo__text {
-    display: none;
-  }
-
-  .nav-pill--search {
-    padding: 0 2px;
+    gap: 4px;
   }
 
   .segments {
@@ -3407,11 +3339,6 @@ body.is-canvas {
     display: none;
   }
 
-  .header .search-button,
-  .logo {
-    min-height: 40px;
-    height: 40px;
-  }
 
   .sfield__input {
     font-size: 16px;

@@ -70,7 +70,7 @@ export function SearchProvider({ tabId, actions, children }) {
     setPhase('closing');
     const el = returnFocus.current;
     requestAnimationFrame(() => {
-      const target = el && typeof el.focus === 'function' && document.contains(el) ? el : document.querySelector('.search-button');
+      const target = el && typeof el.focus === 'function' && document.contains(el) ? el : document.querySelector('.nav-icon');
       target?.focus({ preventScroll: true });
     });
   }, []);

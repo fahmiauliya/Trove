@@ -15,7 +15,11 @@ const PARAM_EASE_S = 0.2; // exponential lerp: ~95% of the way in 600ms
 const TILE_EASE_S = 0.12;
 const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-function drawFrame(ctx, lay, shown, t, params, { sparkle = true, size = 28 } = {}) {
+const TONE_EASE_S = 0.06; // dark ↔ light tiles: ~95% of the way in 180ms, with the search surface
+
+// `tone` 0 draws #111 tiles (on the white page), 1 white tiles (on the dark chrome); in between, the grey mix.
+function drawFrame(ctx, lay, shown, t, params, { sparkle = true, size = 28, tone = 1 } = {}) {
+  const c = Math.round(17 + (255 - 17) * tone);
   const { px, tiles, tile, radius, small } = lay;
   ctx.clearRect(0, 0, px, px);
   const glow = sparkle && size >= 64;
@@ -31,7 +35,9 @@ function drawFrame(ctx, lay, shown, t, params, { sparkle = true, size = 28 } = {
       ctx.shadowColor = 'rgba(255, 255, 255, 0.55)';
       ctx.shadowBlur = tile * 1.5;
     }
-    ctx.fillStyle = `rgba(255,255,255,${a.toFixed(3)})`;
+    // Dark tiles on white need a firmer range than white on dark (0.10–0.95 reads as a smudge): 0.18–1.
+    const ad = 0.18 + 0.82 * Math.min(1, (a - 0.1) / 0.85);
+    ctx.fillStyle = `rgba(${c},${c},${c},${(a * tone + ad * (1 - tone)).toFixed(3)})`;
     if (radius && ctx.roundRect) {
       ctx.beginPath();
       ctx.roundRect(tl.x, tl.y, tile, tile, radius);
@@ -44,21 +50,26 @@ function drawFrame(ctx, lay, shown, t, params, { sparkle = true, size = 28 } = {
   }
 }
 
-export function OrbSvg({ size = 28, className = '' }) {
+export function OrbSvg({ size = 28, tone = 'light', className = '' }) {
   const { px, rects } = orbRects(size);
   return (
     <svg className={className} width={size} height={size} viewBox={`0 0 ${px} ${px}`} role="img" aria-label="Trove">
       {rects.map((r, i) => (
-        <rect key={i} x={r.x} y={r.y} width={r.w} height={r.w} rx={r.r} fill="#fff" fillOpacity={r.a} />
+        <rect key={i} x={r.x} y={r.y} width={r.w} height={r.w} rx={r.r} fill={tone === 'dark' ? '#111' : '#fff'} fillOpacity={r.a} />
       ))}
     </svg>
   );
 }
 
-export default function TroveOrb({ size = 28, state = 'idle', className = '' }) {
+// `tone`: 'light' (white tiles, for dark chrome; the default) or 'dark' (near-black tiles, for the white page).
+// A change eases over ~180ms, so the orb turns light as the search surface darkens behind it.
+export default function TroveOrb({ size = 28, state = 'idle', tone = 'light', className = '' }) {
   const ref = useRef(null);
   const stateRef = useRef(state);
   stateRef.current = state;
+  const toneRef = useRef(tone);
+  toneRef.current = tone;
+  const redrawRef = useRef(null); // reduced motion: redraw the still frame when the tone changes
   const [noCanvas, setNoCanvas] = useState(false);
   const [dpr, setDpr] = useState(() => (typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1));
 
@@ -88,11 +99,14 @@ export default function TroveOrb({ size = 28, state = 'idle', className = '' }) 
     const shown = new Float32Array(lay.tiles.length);
     const settle = (t, p) => lay.tiles.forEach((tl, k) => { shown[k] = brightness(tl, t, p, lay.small); });
 
+    const toneOf = () => (toneRef.current === 'dark' ? 0 : 1);
     if (reduced()) {
       settle(2.0, params);
-      drawFrame(ctx, lay, shown, 2.0, params, { sparkle: false, size });
-      return undefined;
+      redrawRef.current = () => drawFrame(ctx, lay, shown, 2.0, params, { sparkle: false, size, tone: toneOf() });
+      redrawRef.current();
+      return () => { redrawRef.current = null; };
     }
+    let tone = toneOf();
 
     let raf = 0;
     let last = performance.now();
@@ -114,7 +128,8 @@ export default function TroveOrb({ size = 28, state = 'idle', className = '' }) 
         const goal = brightness(lay.tiles[k], t, params, lay.small);
         shown[k] += (goal - shown[k]) * kt;
       }
-      drawFrame(ctx, lay, shown, t, params, { size });
+      tone += (toneOf() - tone) * (1 - Math.exp(-dt / TONE_EASE_S));
+      drawFrame(ctx, lay, shown, t, params, { size, tone });
     };
     const start = () => {
       if (!raf && visible && onScreen) {
@@ -151,6 +166,8 @@ export default function TroveOrb({ size = 28, state = 'idle', className = '' }) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [size, dpr]);
 
-  if (noCanvas) return <OrbSvg size={size} className={className} />;
+  useEffect(() => { redrawRef.current?.(); }, [tone]);
+
+  if (noCanvas) return <OrbSvg size={size} tone={tone} className={className} />;
   return <span className={`orb ${className}`.trim()} style={{ width: size, height: size }}><canvas ref={ref} role="img" aria-label="Trove" data-state={state} /></span>;
 }
