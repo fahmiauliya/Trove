@@ -72,7 +72,16 @@ const HINT_MS = 6000;
 const phoneQuery = () => window.matchMedia('(max-width: 640px)');
 const touchQuery = () => window.matchMedia('(hover: none)');
 // Space kept clear by "fit": the floating header + tabs on top, the bars at the bottom.
-const SAFE = { top: 80, bottom: 88, side: 48 }; // top: under the one-row navigation (12 + 36) plus room
+const SAFE = { top: 80, bottom: 88, side: 48 };
+// The dotted background's spacing on screen: the 16-unit grid at the current zoom, doubled or halved by whole
+// steps so it always lands between 12 and 24 px (as in Figma). The dots keep their size, so zooming out never
+// packs the pattern into a dense, heavier-looking texture; it stays anchored to the board as it pans.
+const dotStep = (zoom) => {
+  let step = 16 * zoom;
+  while (step < 12) step *= 2;
+  while (step >= 24) step /= 2;
+  return step;
+}; // top: under the one-row navigation (12 + 36) plus room
 const CAPTION_H = 22; // 12px caption at 1.5 + 4px gap
 const DRAG_START = 3; // screen px before a press becomes a drag
 const LONG_PRESS = 500;
@@ -1893,7 +1902,7 @@ export default function VisualsCanvas() {
         tabIndex={0}
         aria-label="Visuals canvas"
         data-canvas
-        style={{ backgroundSize: `${16 * view.zoom}px ${16 * view.zoom}px`, backgroundPosition: `${view.panX}px ${view.panY}px` }}
+        style={{ backgroundSize: `${dotStep(view.zoom)}px ${dotStep(view.zoom)}px`, backgroundPosition: `${view.panX}px ${view.panY}px` }}
         onPointerDown={onCanvasPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
