@@ -218,8 +218,11 @@ export function mergeWithData(saved, tab) {
 
   // Put a new child into its section, making the section below everything
   // else when it is missing (deleted, or the data file gained a section).
+  // A section is found by its id, or by its title (a board whose sections were made or renamed by hand gives
+  // them other ids), before a missing one is made.
+  const sameTitle = (it, section) => it.type === 'section' && String(it.title || '').trim().toLowerCase() === section.title.trim().toLowerCase();
   const place = (section, make) => {
-    let sec = items.find((it) => it.id === sectionItemId(section.id));
+    let sec = items.find((it) => it.id === sectionItemId(section.id)) || items.find((it) => sameTitle(it, section));
     if (!sec) {
       sec = makeSection(section, tab.sections.indexOf(section), z++, 0, bottom + SECTION_GAP + TAB_H);
       items.push(sec);
@@ -238,6 +241,25 @@ export function mergeWithData(saved, tab) {
       if (present.has(pictureId(img.id))) continue;
       present.add(pictureId(img.id));
       place(section, (zz) => pictureItem(img, section, zz));
+    }
+  }
+  return pushApart(items);
+}
+
+// A section that grew (new pictures filed into it) must not run into the one below: any top-level section whose
+// tab overlaps a section above it, in the same columns, moves down to the default gap under it. Larger gaps the
+// owner left stay as they are; children move with their section (their positions are relative).
+function pushApart(list) {
+  let items = list;
+  const secs = items.filter((it) => it.type === 'section' && !it.parentId).sort((a, b) => a.y - b.y);
+  for (let i = 1; i < secs.length; i += 1) {
+    const b = items.find((it) => it.id === secs[i].id);
+    for (let j = 0; j < i; j += 1) {
+      const a = items.find((it) => it.id === secs[j].id);
+      const sideBySide = a.x + a.w <= b.x || b.x + b.w <= a.x;
+      if (sideBySide || b.y - TAB_H >= a.y + a.h) continue;
+      const y = a.y + a.h + SECTION_GAP + TAB_H;
+      items = items.map((it) => (it.id === b.id ? { ...it, y } : it));
     }
   }
   return items;
