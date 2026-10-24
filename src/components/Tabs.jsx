@@ -34,7 +34,7 @@ export default function Tabs({ activeTab, onSelectTab }) {
   }, [activeTab]);
 
   return (
-      <nav className={`segments chrome-pill${dimmed ? ' is-dimmed' : ''}`} aria-label="Main tabs">
+      <nav className={`segments glass${dimmed ? ' is-dimmed' : ''}`} aria-label="Main tabs">
         <div className="segments__track" ref={trackRef}>
         {thumb && <span className="segments__thumb" style={{ transform: `translateX(${thumb.x}px)`, width: thumb.w }} aria-hidden="true" />}
         {tabs.map((tab, i) => {

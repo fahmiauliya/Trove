@@ -22,11 +22,11 @@ export default function Header({ onLogo, activeTab, onSelectTab }) {
   return (
     <header className={`header${open ? ' is-search' : ''}`}>
       <div className="header__row">
-        <button type="button" className="nav-mark" onClick={onLogo} onPointerEnter={() => setHover(true)} onPointerLeave={() => setHover(false)} aria-label="Trove, go to the first tab" title="Trove">
+        <button type="button" className="nav-mark glass" onClick={onLogo} onPointerEnter={() => setHover(true)} onPointerLeave={() => setHover(false)} aria-label="Trove, go to the first tab" title="Trove">
           <TroveOrb size={26} state={orbState} tone={open ? 'light' : 'dark'} />
         </button>
         <Tabs activeTab={activeTab} onSelectTab={onSelectTab} />
-        <button type="button" className={`nav-icon${open ? ' is-faded' : ''}`} onClick={search?.openSearch} aria-label={`Search (${shortcut})`} title={`Search  ${shortcut}`} tabIndex={open ? -1 : 0} aria-hidden={open || undefined}>
+        <button type="button" className={`nav-icon glass${open ? ' is-faded' : ''}`} onClick={search?.openSearch} aria-label={`Search (${shortcut})`} title={`Search  ${shortcut}`} tabIndex={open ? -1 : 0} aria-hidden={open || undefined}>
           <SearchIcon width={18} height={18} />
         </button>
         {mounted && <SearchField />}
