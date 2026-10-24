@@ -149,6 +149,7 @@ export const tabs = [
       { type: 'bookmark', id: 'bequant', name: 'Bequant', url: 'https://www.bequant.com', tags: ['Outline', 'Grid', 'Network'] },
       { type: 'bookmark', id: 'tars', name: 'Tars', url: 'https://tars.pro', tags: ['Grid', 'Grainy'] },
       { type: 'bookmark', id: 'gilion', name: 'Gilion', url: 'https://www.gilion.com', tags: ['Wide'] },
+      { type: 'bookmark', id: 'wild-week-athens', name: 'Wild Week · Athens', url: 'https://week.wild.plus/athens-26', tags: ['Event', 'Scroll trigger'], added: '2026-10-24' },
     ],
   },
   {
