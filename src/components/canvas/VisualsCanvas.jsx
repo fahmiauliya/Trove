@@ -72,7 +72,7 @@ const HINT_MS = 6000;
 const phoneQuery = () => window.matchMedia('(max-width: 640px)');
 const touchQuery = () => window.matchMedia('(hover: none)');
 // Space kept clear by "fit": the floating header + tabs on top, the bars at the bottom.
-const SAFE = { top: 128, bottom: 88, side: 48 };
+const SAFE = { top: 80, bottom: 88, side: 48 }; // top: under the one-row navigation (12 + 36) plus room
 const CAPTION_H = 22; // 12px caption at 1.5 + 4px gap
 const DRAG_START = 3; // screen px before a press becomes a drag
 const LONG_PRESS = 500;

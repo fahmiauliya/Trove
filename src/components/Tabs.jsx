@@ -3,8 +3,8 @@ import { tabs } from '../data/references.js';
 import { countItems } from '../lib/references.js';
 import { useSearch } from './Search.jsx';
 
-// Dark segmented pill under the header (Figma 559:21448). It sits in the same
-// spot on every tab; only the lighter "thumb" behind the active tab slides (200ms).
+// The dark segmented pill in the middle of the navigation row (Figma 559:21448).
+// Only the lighter "thumb" behind the active tab slides (200ms).
 export default function Tabs({ activeTab, onSelectTab }) {
   const dimmed = Boolean(useSearch()?.open);
   const trackRef = useRef(null);
@@ -23,14 +23,19 @@ export default function Tabs({ activeTab, onSelectTab }) {
       }
     };
     place();
+    // Re-measure when the track or any tab changes size (fonts loading, the phone layout hiding counts).
     const ro = new ResizeObserver(place);
-    if (track) ro.observe(track);
-    return () => ro.disconnect();
+    if (track) { ro.observe(track); track.querySelectorAll('.segment').forEach((btn) => ro.observe(btn)); }
+    const edges = () => track && track.classList.toggle('is-scrollable', track.scrollWidth > track.clientWidth + 1);
+    edges();
+    const ro2 = new ResizeObserver(edges);
+    if (track) ro2.observe(track);
+    return () => { ro.disconnect(); ro2.disconnect(); };
   }, [activeTab]);
 
   return (
-    <div className="tabs-bar">
-      <nav className={`segments chrome-pill${dimmed ? ' is-dimmed' : ''}`} aria-label="Main tabs" ref={trackRef}>
+      <nav className={`segments chrome-pill${dimmed ? ' is-dimmed' : ''}`} aria-label="Main tabs">
+        <div className="segments__track" ref={trackRef}>
         {thumb && <span className="segments__thumb" style={{ transform: `translateX(${thumb.x}px)`, width: thumb.w }} aria-hidden="true" />}
         {tabs.map((tab, i) => {
           const active = tab.id === activeTab;
@@ -48,7 +53,7 @@ export default function Tabs({ activeTab, onSelectTab }) {
             </button>
           );
         })}
+        </div>
       </nav>
-    </div>
   );
 }

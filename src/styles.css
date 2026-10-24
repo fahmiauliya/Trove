@@ -41,7 +41,6 @@
 
   --header-h: 36px; /* 32px row + 2px padding; the 0.5px hairline is drawn outside */
   --header-top: 12px;
-  --tabs-top: 59px; /* 12 + 37 + 10 */
   --gutter: 20px;
   --shadow-dialog: 0 24px 64px rgba(0, 0, 0, 0.16);
   --ease-hover: 150ms ease;
@@ -72,8 +71,8 @@ html {
 
 body {
   margin: 0;
-  /* the content column starts at 152px, under the header (12 + 37) and tabs (59 + 37) pills */
-  padding-top: 152px;
+  /* the content column starts at 104px, under the one-row navigation (12 + 36) and 56px of air */
+  padding-top: 104px;
   background: var(--bg);
   color: var(--text);
   font-family: var(--font);
@@ -139,7 +138,7 @@ a {
 }
 
 body.has-filter {
-  padding-top: 192px;
+  padding-top: 144px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -327,41 +326,75 @@ body.has-filter {
   color: var(--text);
 }
 
-/* ---------- Floating header pill ---------- */
+/* ---------- Navigation: one row of three pills, Logo | Tabs | Search ---------- */
 
+/* The row is as wide as its pills and centred; it never changes size or
+   position. Search opens on it (.sext covers the whole row). */
 .header {
   position: fixed;
   top: var(--header-top);
   left: 50%;
   z-index: 50;
   transform: translateX(-50%);
-  width: min(600px, calc(100% - 32px));
-  height: var(--header-h); /* same 36px pill as the tabs, same .chrome-pill shadows */
+  width: max-content;
+  max-width: calc(100% - 32px);
+  height: var(--header-h);
 }
 
-/* Search open: the pill keeps its box and sits above the backdrop; the results
-   extend it downward as one surface (.sext). */
+/* Search open: the row sits above the backdrop. */
 .header.is-search {
   z-index: 70;
 }
 
-.header__inner {
+.header__row {
   position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-2);
   height: 100%;
-  padding: 0 2px 0 8px;
 }
 
-.logo__text,
-.search-button {
+/* The logo and search pills: the same 36px chrome as the tabs. */
+.nav-pill {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: var(--header-h);
+  border-radius: 100px;
   transition: opacity 120ms ease;
 }
 
-.logo__text.is-faded,
-.search-button.is-faded {
+.nav-pill--logo {
+  padding: 0 14px 0 8px;
+}
+
+.nav-pill--search {
+  padding: 0 2px;
+}
+
+/* The logo pill's chrome is its own layer, so it can fade while the orb stays. */
+.nav-pill__bg {
+  position: absolute;
+  inset: 0;
+  transition: opacity 120ms ease;
+}
+
+.nav-pill__bg.is-faded,
+.nav-pill--search.is-faded {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.nav-pill .logo {
+  position: relative;
+}
+
+.logo__text {
+  transition: opacity 120ms ease;
+}
+
+.logo__text.is-faded {
   opacity: 0;
   pointer-events: none;
 }
@@ -450,27 +483,32 @@ body.has-filter {
   height: 0;
 }
 
-.tabs-bar {
-  position: fixed;
-  top: var(--tabs-top);
-  left: 50%;
-  z-index: 50;
-  transform: translateX(-50%);
-  width: min(600px, calc(100% - 32px));
-}
-
 .segments {
   position: relative;
   display: flex;
+  flex: 0 1 auto;
   align-items: center;
+  min-width: 0;
   height: var(--header-h);
   padding: 2px;
   transition: opacity 120ms ease;
+}
+
+/* The tabs inside the pill: a track that scrolls sideways if they don't fit
+   (phones); the thumb lives in it, so it scrolls with its tab. */
+.segments__track {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  height: 100%;
+  border-radius: 100px;
   overflow-x: auto;
   scrollbar-width: none;
 }
 
-.segments::-webkit-scrollbar {
+.segments__track::-webkit-scrollbar {
   display: none;
 }
 
@@ -494,7 +532,7 @@ body.has-filter {
   justify-content: center;
   gap: var(--space-1);
   height: 32px;
-  padding: 0 var(--space-3);
+  padding: 0 14px;
   border-radius: var(--radius-pill);
   font-size: var(--text-sm);
   font-weight: 500;
@@ -518,7 +556,7 @@ body.has-filter {
 /* Tag filter chip under the tabs pill. */
 .tag-chip {
   position: fixed;
-  top: calc(var(--tabs-top) + 37px + 8px);
+  top: calc(var(--header-top) + var(--header-h) + 9px);
   left: 50%;
   z-index: 49;
   transform: translateX(-50%);
@@ -1126,7 +1164,7 @@ a.card__name:focus-visible {
   left: 0;
   right: 0;
   z-index: 39;
-  height: 136px;
+  height: 88px;
   background: linear-gradient(to bottom, #ffffff 0%, rgba(255, 255, 255, 0.92) 55%, rgba(255, 255, 255, 0) 100%);
   pointer-events: none;
   opacity: 0;
@@ -1287,11 +1325,11 @@ a.card__name:focus-visible {
 }
 
 /* ---------- Search ---------- */
-/* The field inside the widened header pill. */
+/* The field across the navigation row, where "Trove" starts. */
 .sfield {
   position: absolute;
   top: 50%;
-  left: 38px; /* 8px padding + 22px orb + 8px gap: where "Trove" starts */
+  left: 38px; /* the logo pill's 8px padding + 22px orb + 8px gap: where "Trove" starts */
   right: 2px;
   display: flex;
   align-items: center;
@@ -3320,36 +3358,59 @@ body.is-canvas {
   :root {
     --gutter: 16px;
     --header-h: 44px;
-    --tabs-top: 66px; /* 12 + 44 + 10 */
   }
 
   body {
-    padding-top: 136px; /* 12 + 44 + 10 + 37 + 33 */
+    padding-top: 96px; /* 12 + 44 + 40 */
   }
 
   body.has-filter {
-    padding-top: 176px;
+    padding-top: 136px;
   }
 
+  /* One row across the screen: the logo and search pills become round icons,
+     the tabs take the rest and scroll sideways if they must. */
   .header {
     top: calc(var(--header-top) + env(safe-area-inset-top));
     width: calc(100% - 24px);
+    max-width: none;
     height: var(--header-h);
   }
 
-  .header__inner {
-    padding: 0 var(--space-1) 0 var(--space-2);
+  .header__row {
+    gap: 6px;
+  }
+
+  .nav-pill--logo {
+    padding: 0 11px;
+  }
+
+  .nav-pill--logo .logo__text {
+    display: none;
+  }
+
+  .nav-pill--search {
+    padding: 0 2px;
+  }
+
+  .segments {
+    flex: 1 1 auto;
+  }
+
+  /* When the four tabs don't fit, the track scrolls and its ends fade instead of cutting a word; the pill stays whole. */
+  .segments__track.is-scrollable {
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
+  }
+
+  .segments .segment__count {
+    display: none;
   }
 
   .header .search-button,
   .logo {
     min-height: 40px;
     height: 40px;
-  }
-
-  .tabs-bar {
-    top: calc(var(--tabs-top) + env(safe-area-inset-top));
-    width: calc(100% - 24px);
   }
 
   .sfield__input {
@@ -3369,16 +3430,12 @@ body.is-canvas {
   }
 
   .segment {
-    flex: 1 1 0;
-    padding: 0 var(--space-1);
-  }
-
-  .segment:not(.is-active) .segment__count {
-    display: none;
+    flex: 1 0 auto;
+    padding: 0 10px;
   }
 
   .tag-chip {
-    top: calc(var(--tabs-top) + 37px + 8px + env(safe-area-inset-top));
+    top: calc(var(--header-top) + var(--header-h) + 9px + env(safe-area-inset-top));
   }
 
   .card-grid {

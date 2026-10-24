@@ -5,7 +5,6 @@ import { TagFilterContext } from './components/Card.jsx';
 import { CloseIcon } from './components/Icons.jsx';
 import Header from './components/Header.jsx';
 import Intro from './components/Intro.jsx';
-import Tabs from './components/Tabs.jsx';
 import ReferenceSection from './components/ReferenceSection.jsx';
 import BookmarksView from './components/BookmarksView.jsx';
 import ComponentsGrid from './components/ComponentsGrid.jsx';
@@ -90,7 +89,7 @@ export default function App() {
       const crumbs = document.querySelector('.crumbs');
       if (crumbs) {
         const top = crumbs.getBoundingClientRect().top;
-        if (top < 112) window.scrollTo({ top: window.scrollY + top - 160, behavior: 'smooth' });
+        if (top < 64) window.scrollTo({ top: window.scrollY + top - 112, behavior: 'smooth' });
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -235,7 +234,7 @@ export default function App() {
   return (
     <TagFilterContext.Provider value={{ tag, setTag }}>
       <SearchProvider tabId={tab.id} actions={searchActions}>
-      <Header onLogo={goHome} />
+      <Header onLogo={goHome} activeTab={tab.id} onSelectTab={selectTab} />
 
       {!isCanvas && <div className={`scroll-fade${scrolled ? ' is-visible' : ''}`} aria-hidden="true" />}
 
@@ -243,7 +242,6 @@ export default function App() {
         {!isCanvas && <Intro />}
 
         <div ref={contentRef} className="content-anchor" />
-        <Tabs activeTab={tab.id} onSelectTab={selectTab} />
 
         {tag && !isCanvas && !isTree(tab) && tab.id !== 'components' && (
           <div className="tag-chip floating" role="status">
