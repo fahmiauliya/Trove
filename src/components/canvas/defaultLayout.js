@@ -50,7 +50,7 @@ export const pictureId = (id) => `picture:${id}`;
 const isPicture = (it) => it.type === 'image' && String(it.id).startsWith('picture:');
 function pictureItem(img, section, z) {
   const ratio = img.w && img.h ? img.w / img.h : 1.6;
-  return { id: pictureId(img.id), type: 'image', src: img.src, alt: img.alt || '', ratio, x: 0, y: 0, w: IMAGE_W, h: imageHeight({ ratio }, IMAGE_W), z, locked: false, sectionId: section.id };
+  return { id: pictureId(img.id), type: 'image', src: img.src, alt: img.alt || '', url: img.url, ratio, x: 0, y: 0, w: IMAGE_W, h: imageHeight({ ratio }, IMAGE_W), z, locked: false, sectionId: section.id };
 }
 
 export const sectionItemId = (sectionId) => `section:${sectionId}`;
@@ -194,7 +194,7 @@ export function mergeWithData(saved, tab) {
     if (isPicture(it)) {
       const { img, section } = dataPictures.get(it.id);
       const ratio = img.w && img.h ? img.w / img.h : it.ratio;
-      return { ...it, src: img.src, alt: img.alt || '', ratio, h: it.parentId ? imageHeight({ ratio }, IMAGE_W) : it.h, sectionId: section.id };
+      return { ...it, src: img.src, alt: img.alt || '', url: img.url, ratio, h: it.parentId ? imageHeight({ ratio }, IMAGE_W) : it.h, sectionId: section.id };
     }
     if (it.type !== 'link') return it;
     const { item, section } = dataLinks.get(it.url);

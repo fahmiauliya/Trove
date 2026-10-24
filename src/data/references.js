@@ -10,7 +10,8 @@
 //   Then run `npm run previews` once so the card image gets captured.
 //
 // A Visuals section can also carry pictures, shown on the board as image cards:
-//   images: [{ id: 'dot-hands', src: '/visuals/dot-hands.webp', w: 735, h: 700, alt: 'What it shows' }]
+//   images: [{ id: 'dot-hands', src: '/visuals/dot-hands.webp', w: 735, h: 700, alt: 'What it shows', url: 'https://…' }]
+//   `url` is optional: the source (a Pinterest pin, say), opened by double-click, Enter or the menu's Open link.
 //   Put the file in public/visuals/ (WebP, up to 1200px wide); `id` must be unique and stable.
 //
 // How to add a section:
@@ -251,6 +252,11 @@ export const tabs = [
           { id: 'ascii-swimmer', src: '/visuals/ascii-swimmer.webp', w: 736, h: 1104, alt: 'Swimmer rendered in ASCII blocks on deep blue' },
           { id: 'kyron-ruins', src: '/visuals/kyron-ruins.webp', w: 1200, h: 933, alt: 'Kyron: watercolour capriccio of Greek ruins framing a temple over a lake (neoclassical watercolour brand)' },
           { id: 'kyron-posters', src: '/visuals/kyron-posters.webp', w: 1200, h: 933, alt: 'Kyron posters: watercolour ruins, bronze coins, serif headline on umber and cream' },
+          { id: 'pin-444097213278721437', src: '/visuals/pin-444097213278721437.webp', w: 1000, h: 1413, alt: 'Guide and Learn cards with dotted loaders over a cloudy photo', url: 'https://www.pinterest.com/pin/444097213278721437/' },
+          { id: 'pin-1039909370235427421', src: '/visuals/pin-1039909370235427421.webp', w: 1000, h: 1125, alt: 'Unbox: a report card above an iridescent glass blob', url: 'https://www.pinterest.com/pin/1039909370235427421/' },
+          { id: 'pin-826480969174410420', src: '/visuals/pin-826480969174410420.webp', w: 1000, h: 1250, alt: 'ODE: two AI landing pages, a pink glow and a red cover', url: 'https://www.pinterest.com/pin/826480969174410420/' },
+          { id: 'pin-333829391151470268', src: '/visuals/pin-333829391151470268.webp', w: 1000, h: 772, alt: 'A contract review assistant answering about board approval', url: 'https://www.pinterest.com/pin/333829391151470268/' },
+          { id: 'pin-1001206560924462877', src: '/visuals/pin-1001206560924462877.webp', w: 736, h: 1029, alt: 'A new-message notification over a soft blurred sky', url: 'https://www.pinterest.com/pin/1001206560924462877/' },
         ],
       },
       {
