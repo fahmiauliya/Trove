@@ -59,7 +59,7 @@ import { TEXT_COLOR_PRESETS, TEXT_MIN_W, TEXT_SIZE_IDS, estimateTextSize, textCo
 import { snapEdgeX } from './snapping.js';
 
 const visualsTab = tabs.find((t) => t.id === 'visuals');
-const MIN_ZOOM = 0.25;
+const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 2;
 const ZOOM_STEP = 0.1;
 const DROP_COLS = 4;
@@ -87,6 +87,15 @@ const DRAG_START = 3; // screen px before a press becomes a drag
 const LONG_PRESS = 500;
 
 const clampZoom = (z) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
+// The zoom buttons and keys step 10 points, 5 below 30% where 10 would be a big jump.
+const zoomStep = (z, dir) => z + dir * (z <= 0.3 + 1e-6 && (dir < 0 || z < 0.3 - 1e-6) ? 0.05 : ZOOM_STEP);
+// Data pictures load a 400px thumbnail (public/visuals/thumbs/) until they are drawn wider than about 380 device
+// pixels, then the full file; uploads (blob URLs) are already sized.
+const pictureSrc = (src, zoom) => {
+  if (!src || !src.startsWith('/visuals/')) return src;
+  const device = 256 * zoom * (typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1);
+  return device > 380 ? src : src.replace('/visuals/', '/visuals/thumbs/');
+};
 // Copied items travel as text so a paste works across tabs of the same browser.
 const CLIP_MARK = 'rooted-items:';
 const newId = (type) => `${type}:${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -1729,8 +1738,8 @@ export default function VisualsCanvas() {
     if (mod && k === ']') return e.preventDefault(), bringToFront();
     if (mod && k === '[') return e.preventDefault(), sendToBack();
     if (mod && lower === 'l') return e.preventDefault(), toggleLock();
-    if (mod && (k === '=' || k === '+')) return e.preventDefault(), zoomTo(viewRef.current.zoom + ZOOM_STEP);
-    if (mod && (k === '-' || k === '_')) return e.preventDefault(), zoomTo(viewRef.current.zoom - ZOOM_STEP);
+    if (mod && (k === '=' || k === '+')) return e.preventDefault(), zoomTo(zoomStep(viewRef.current.zoom, 1));
+    if (mod && (k === '-' || k === '_')) return e.preventDefault(), zoomTo(zoomStep(viewRef.current.zoom, -1));
     if (mod && k === '0') return e.preventDefault(), zoomTo(1);
     if (k === 'Delete' || k === 'Backspace') return e.preventDefault(), deleteSelected();
     const step = e.shiftKey ? 8 : 1;
@@ -1873,7 +1882,7 @@ export default function VisualsCanvas() {
       flash={flashId === item.id}
       dimmed={Boolean(ribbonFilter) && item.type === 'image' && item.ribbon?.status !== ribbonFilter}
       ribbonEditing={ribbonEditId === item.id && !phone}
-      imageUrl={item.type === 'image' ? item.src || images[item.imageKey] : undefined}
+      imageUrl={item.type === 'image' ? pictureSrc(item.src, view.zoom) || images[item.imageKey] : undefined}
       geom={item.type === 'section' ? geoms.get(item.id) : null}
       childSelected={item.type === 'section' && selectedParents.has(item.id)}
       dropGhost={dropTarget && dropTarget.sectionItemId === item.id ? dropTarget.slot : null}
@@ -1976,8 +1985,8 @@ export default function VisualsCanvas() {
           zoom={view.zoom}
           snap={snapGrid}
           phone={phone}
-          onZoomIn={() => zoomTo(viewRef.current.zoom + ZOOM_STEP)}
-          onZoomOut={() => zoomTo(viewRef.current.zoom - ZOOM_STEP)}
+          onZoomIn={() => zoomTo(zoomStep(viewRef.current.zoom, 1))}
+          onZoomOut={() => zoomTo(zoomStep(viewRef.current.zoom, -1))}
           onReset={() => zoomTo(1)}
           onToggleSnap={() => setSnapGrid(!snapGridRef.current)}
           onFit={() => fitToContent()}
