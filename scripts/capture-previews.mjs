@@ -1,5 +1,9 @@
 // Takes a screenshot of every site in src/data/references.js and saves it as
-// public/previews/<slug>.webp (640 x 400). Re-running only captures new links.
+// public/previews/<slug>.webp at a locked height of 300 px, its width following the image
+// (480 x 300 for a screenshot), WebP q70, about 10 KB: the cards show it at about 234 CSS px
+// wide, so this is sharp at 2x. Nothing is cropped in the file. Re-running only captures new links.
+// A site that blocks the browser (bot check, timeout) gets its own share image instead:
+// the page's og:image / twitter:image, downloaded and cropped to the same size.
 //
 //   npm run previews                      capture missing ones
 //   npm run previews:force                capture everything again
@@ -38,7 +42,8 @@ const CHALLENGE = /just a moment|security verification|not a bot|checking your b
 const CONCURRENCY = 3;
 const SITE_TIMEOUT = HEADED ? 60_000 : 30_000;
 const VIEWPORT = { width: 1280, height: 800 };
-const OUTPUT = { width: 640, height: 400 };
+const OUTPUT = { height: 300 }; // the width follows each image's own proportions
+const QUALITY = 70;
 const USER_AGENT =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36';
 
@@ -106,18 +111,39 @@ async function capture(browser, item) {
           await page.waitForTimeout(2500);
         }
         const png = await page.screenshot({ type: 'png', fullPage: false });
-        await sharp(png).resize(OUTPUT.width, OUTPUT.height, { fit: 'cover' }).webp({ quality: 75 }).toFile(file);
+        await sharp(png).resize({ height: OUTPUT.height }).webp({ quality: QUALITY }).toFile(file);
       })(),
       timer,
     ]);
     stats.captured += 1;
     console.log(`✓ ${item.name}`);
   } catch (err) {
-    stats.failed += 1;
-    console.log(`✗ ${item.name}: ${err.message.split('\n')[0]}`);
+    // The browser was turned away: try the site's own share image.
+    const og = await shareImage(item.url).catch(() => null);
+    if (og) {
+      await sharp(og, { pages: 1 }).resize({ height: OUTPUT.height, withoutEnlargement: true }).webp({ quality: QUALITY }).toFile(file);
+      stats.captured += 1;
+      console.log(`✓ ${item.name} (share image; screenshot failed: ${err.message.split('\n')[0]})`);
+    } else {
+      stats.failed += 1;
+      console.log(`✗ ${item.name}: ${err.message.split('\n')[0]}`);
+    }
   } finally {
     await context.close().catch(() => {});
   }
+}
+
+// The page's og:image (or twitter:image) as bytes, fetched without a browser.
+async function shareImage(url) {
+  const headers = { 'user-agent': USER_AGENT, accept: 'text/html,*/*' };
+  const html = await (await fetch(url, { headers, redirect: 'follow', signal: AbortSignal.timeout(15_000) })).text();
+  const meta = (key) => html.match(new RegExp(`<meta[^>]+(?:property|name)=["']${key}["'][^>]*>`, 'i'))?.[0].match(/content=["']([^"']+)["']/i)?.[1];
+  const found = meta('og:image') || meta('og:image:url') || meta('twitter:image') || meta('twitter:image:src');
+  if (!found) return null;
+  const src = new URL(found.replace(/&amp;/g, '&'), url).href;
+  const res = await fetch(src, { headers: { 'user-agent': USER_AGENT }, signal: AbortSignal.timeout(15_000) });
+  if (!res.ok) return null;
+  return Buffer.from(await res.arrayBuffer());
 }
 
 async function captureRepos() {
@@ -133,7 +159,7 @@ async function captureRepos() {
     }
     try {
       const img = await fetchRepoImage(owner, repo, TOKEN);
-      const out = await sharp(img.buf, { pages: 1 }).resize({ width: 1280, withoutEnlargement: true }).webp({ quality: 80 }).toBuffer({ resolveWithObject: true });
+      const out = await sharp(img.buf, { pages: 1 }).resize({ height: OUTPUT.height, withoutEnlargement: true }).webp({ quality: QUALITY }).toBuffer({ resolveWithObject: true });
       writeFileSync(file, out.data);
       manifest[slug] = { source: img.source, width: out.info.width, height: out.info.height };
       stats.captured += 1;

@@ -42,7 +42,7 @@ Tab counts, section counts, search and the random pick all read from this file. 
 Each card shows a screenshot of its site. The images are made automatically.
 
 1. Install Chromium once: `npx playwright install chromium`
-2. After adding links, run `npm run previews`. It opens each new site, takes a 640 × 400 screenshot and saves it as `public/previews/<slug>.webp`. Existing images are skipped.
+2. After adding links, run `npm run previews`. It opens each new site, takes a screenshot and saves it as `public/previews/<slug>.webp` at a locked height of 300 px with the width following the image (480 × 300 for a screenshot), WebP quality 70: about 8 KB each, sharp at 2× in a card. Existing images are skipped. When a site turns the browser away (a bot check or a timeout), the script downloads the site's own share image (`og:image` / `twitter:image`) instead, at the same height.
 3. `npm run previews:force` retakes every image.
 
 The file name is the URL without `https://` and `www.`, with everything that isn't a letter or digit turned into `-`. Example: `https://www.awwwards.com` becomes `awwwards-com.webp`.
