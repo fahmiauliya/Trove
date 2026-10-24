@@ -4,6 +4,7 @@ import { getDomain, getSlug } from '../../lib/references.js';
 import { labelHeight } from './labelColors.js';
 import { DEFAULT_COLS, SECTION_GAP, SECTION_PAD, TAB_H, fitSection, tidyAll, tidySection } from './sections.js';
 import { labelToText, textSize } from './text.js';
+import savedBoard from '../../data/visuals-board.json';
 
 export const CARD_W = 280;
 export const IMAGE_W = 280; // image cards inside a section
@@ -17,7 +18,7 @@ const GAP = 24; // between cards
 const LABEL_GAP = 16; // label -> cards
 const GROUP_GAP = 80;
 // Default sec colours per section, tabs alternating left / right.
-const SECTION_COLORS = { fonts: 'paper', colors: 'sky', 'image-style': 'stone', 'illustration-style': 'lilac' };
+const SECTION_COLORS = { classic: 'lilac', 'clean-clear': 'paper', 'image-style': 'stone' };
 
 export function linkId(url) {
   return `link:${getSlug(url)}`;
@@ -75,6 +76,13 @@ export function buildDefaultItems(tab) {
     y = fitted.y + fitted.h + SECTION_GAP + TAB_H;
   });
   return items;
+}
+
+// The board every visitor starts with: the saved layout in src/data/visuals-board.json, with any data link or
+// picture that is not on it added in its section (mergeWithData). Without a saved layout, the generated column.
+export function startingBoard(tab) {
+  if (savedBoard?.items?.length) return mergeWithData(structuredClone(savedBoard.items), tab);
+  return buildDefaultItems(tab);
 }
 
 // Lay the given secs out as the default column (keeps their order, colors and children).

@@ -46,7 +46,7 @@ import ToolBar from './ToolBar.jsx';
 import InfoPopover from './InfoPopover.jsx';
 import ContextMenu from './ContextMenu.jsx';
 import { alignEntries } from './alignEntries.jsx';
-import { CARD_H, IMAGE_PAD, IMAGE_W, buildDefaultItems, imageHeight, mergeWithData, migrateV1, migrateV3, migrateV4, repairV2, LABEL_H } from './defaultLayout.js';
+import { CARD_H, IMAGE_PAD, IMAGE_W, startingBoard, imageHeight, mergeWithData, migrateV1, migrateV3, migrateV4, repairV2, LABEL_H } from './defaultLayout.js';
 import { DEFAULT_COLS, DEFAULT_SECTION_COLOR, SECTION_GAP, sectionColors, SECTION_MIN_H, SECTION_MIN_W, SECTION_PAD, SECTION_PRESETS, SECTION_STRIP, MAX_COLS, TAB_H, TAB_INSET, childrenOf, clearOverlaps, colsForWidth, insertChildAt, orderedChildren, refitSections, slotAt, tabMetrics, tabXFor, tidySection, widthForCols } from './sections.js';
 import * as storage from './useCanvasStorage.js';
 import { exportBoard, parseBackup } from './backup.js';
@@ -450,7 +450,7 @@ export default function VisualsCanvas() {
         else pendingFit.current = true;
         if (typeof saved.snapGrid === 'boolean') setSnapGrid(saved.snapGrid);
       } else {
-        list = buildDefaultItems(visualsTab);
+        list = settle(normalizeImages(startingBoard(visualsTab)));
         pendingFit.current = true;
       }
       setItems(list);
@@ -1086,7 +1086,7 @@ export default function VisualsCanvas() {
     for (const url of Object.values(images)) URL.revokeObjectURL(url);
     setImages({});
     history.current = { past: [], future: [] };
-    const list = buildDefaultItems(visualsTab);
+    const list = settle(normalizeImages(startingBoard(visualsTab)));
     setItems(list);
     setSelection([]);
     setDialog(null);

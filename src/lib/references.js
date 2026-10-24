@@ -95,7 +95,7 @@ export const allItems = flattenItems();
 // Bookmarks tab that is every bookmark in every folder.
 export function countItems(tab) {
   if (isTree(tab)) return [...walkBookmarks(tab.children)].length;
-  return tab.sections.reduce((sum, section) => sum + section.items.length, 0);
+  return tab.sections.reduce((sum, section) => sum + section.items.length + (section.images || []).length, 0); // links and pictures
 }
 
 // Folder helpers.
