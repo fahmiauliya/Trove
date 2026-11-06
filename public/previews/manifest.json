@@ -48,5 +48,20 @@
     "source": "social",
     "width": 600,
     "height": 300
+  },
+  "github-com-666ghj-mirofish": {
+    "source": "readme",
+    "width": 1020,
+    "height": 300
+  },
+  "github-com-multica-ai-andrej-karpathy-skills": {
+    "source": "social",
+    "width": 600,
+    "height": 300
+  },
+  "github-com-obra-superpowers": {
+    "source": "social",
+    "width": 600,
+    "height": 300
   }
 }

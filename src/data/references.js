@@ -211,6 +211,18 @@ export const tabs = [
           { name: 'Penpot', url: 'https://github.com/penpot/penpot', description: 'Open-source design and prototyping.', tags: ['Design tool', 'Prototyping', 'Open source'] },
           { name: 'Excalidraw', url: 'https://github.com/excalidraw/excalidraw', description: 'Hand-drawn style whiteboard.', tags: ['Whiteboard', 'Drawing', 'Open source'] },
           { name: 'tldraw', url: 'https://github.com/tldraw/tldraw', description: 'Infinite canvas SDK for React.', tags: ['Canvas', 'SDK', 'React'] },
+          { name: 'Crafting Apps', url: 'https://getartcraft.com/apps', description: 'Fourteen free creative apps built in Rust, from image editing to CAD.', tags: ['Design tool', 'Video', 'Rust'], added: '2026-11-01' },
+        ],
+      },
+      {
+        id: 'ai',
+        title: 'AI & agents',
+        description: 'Open-source AI tools, agents and coding skills.',
+        items: [
+          { name: 'Karpathy skills', url: 'https://github.com/multica-ai/andrej-karpathy-skills', description: 'One CLAUDE.md that steers Claude Code away from common LLM coding mistakes.', tags: ['Claude Code', 'Skills', 'GitHub'], added: '2026-11-01' },
+          { name: 'Superpowers', url: 'https://github.com/obra/superpowers', description: 'A skills library and working method for coding agents.', tags: ['Claude Code', 'Skills', 'Agents'], added: '2026-11-01' },
+          { name: 'MoneyPrinterTurbo', url: 'https://github.com/harry0703/MoneyPrinterTurbo/blob/main/README-en.md', description: 'Makes short HD videos from a topic, with script, voice and subtitles.', tags: ['Video', 'AI', 'GitHub'], added: '2026-11-01' },
+          { name: 'MiroFish', url: 'https://github.com/666ghj/MiroFish', description: 'A swarm of AI agents that simulates people to forecast outcomes.', tags: ['Agents', 'Simulation', 'GitHub'], added: '2026-11-01' },
         ],
       },
     ],
