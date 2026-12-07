@@ -66,7 +66,11 @@ try {
     });
     const box = await tile.boundingBox();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height - 60);
-    await page.waitForTimeout(400);
+    // Wait for the rise-in and the hover fade to finish (a cold Vite start can be slow).
+    await page.waitForFunction(() => {
+      const t = document.querySelectorAll('.bm')[4].querySelector('.bm__acts').getBoundingClientRect().top;
+      return t >= 55.5 && t <= 57;
+    }, null, { timeout: 3000 }).catch(() => {});
     const top = await page.evaluate(() => document.querySelectorAll('.bm')[4].querySelector('.bm__acts').getBoundingClientRect().top);
     check(top >= 55.5 && top <= 57, 'action group 8px below the nav', `top ${top}`);
     await page.close();
