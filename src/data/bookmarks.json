@@ -921,5 +921,12 @@
       "Scroll trigger"
     ],
     "added": "2026-10-24"
+  },
+  {
+    "type": "bookmark",
+    "id": "otaku-desu",
+    "name": "Otaku Desu",
+    "url": "https://otakudesu.blog",
+    "added": "2026-12-07"
   }
 ]
