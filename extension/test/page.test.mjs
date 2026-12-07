@@ -57,6 +57,20 @@ test('hideConsent: a cookie toast whose only button is an icon', async () => {
   assert.deepEqual(res.found, ['#toasts']);
 });
 
+test('hideConsent: a cookie box inside a shadow root (Jimo), and showConsent brings it back', async () => {
+  await content(`${hero}<div id="host"></div>`);
+  await page.evaluate(() => {
+    const root = document.getElementById('host').attachShadow({ mode: 'open' });
+    root.innerHTML = '<div class="b" style="position:fixed;right:16px;bottom:16px;width:340px;height:180px">We use cookies. They show us how people use the site. <button>Accept</button></div>';
+  });
+  const shown = () => page.evaluate(() => getComputedStyle(document.getElementById('host').shadowRoot.querySelector('.b')).display !== 'none');
+  const res = await page.evaluate(hideConsent);
+  assert.deepEqual(res.found, ['shadow div']);
+  assert.equal(await shown(), false);
+  await page.evaluate(showConsent);
+  assert.equal(await shown(), true);
+});
+
 test('hideConsent: nothing to hide on a page without a banner, and text in the page is left alone', async () => {
   await content(`${hero}<p id="p">Read our cookie policy. <button>Accept</button></p>`);
   const res = await page.evaluate(hideConsent);

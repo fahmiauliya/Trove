@@ -12,7 +12,8 @@
 //      hidden too.
 //   2. Any fixed or sticky element that talks about cookies or consent and has an
 //      accept, reject or settings button: a bar along the bottom, a modal, or a box
-//      in a corner. It is hidden with an inline `display: none !important`.
+//      in a corner, also inside open shadow roots. It is hidden with an inline
+//      `display: none !important`.
 // Returns { hidden, found }: how many were showing and hidden, and their names.
 // showConsent() undoes both passes.
 export function hideConsent() {
@@ -61,7 +62,17 @@ export function hideConsent() {
   const ACCEPT_REJECT = /^(accept|agree|allow|reject|decline|deny|refuse)/i;
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  for (const el of document.querySelectorAll('body *')) {
+  // Every element, including those inside open shadow roots (Jimo's banner is a
+  // fixed box in a shadow root on an unnamed div).
+  const all = [];
+  const collect = (root) => {
+    for (const el of root.querySelectorAll('*')) {
+      all.push(el);
+      if (el.shadowRoot) collect(el.shadowRoot);
+    }
+  };
+  if (document.body) collect(document.body);
+  for (const el of all) {
     if (el.closest('[data-trove-hidden]') || el.id === 'trove-hide-consent') continue;
     const cs = getComputedStyle(el);
     if (cs.position !== 'fixed' && cs.position !== 'sticky') continue;
@@ -87,7 +98,8 @@ export function hideConsent() {
     if (r.width * r.height > vw * vh * 0.95 && text.length > 1500) continue;
     el.setAttribute('data-trove-hidden', el.style.getPropertyValue('display') || '');
     el.style.setProperty('display', 'none', 'important');
-    found.push(el.id ? `#${el.id}` : el.tagName.toLowerCase());
+    const inShadow = el.getRootNode() !== document;
+    found.push(`${inShadow ? 'shadow ' : ''}${el.id ? `#${el.id}` : el.tagName.toLowerCase()}`);
     hidden += 1;
   }
   return { hidden, found };
@@ -96,7 +108,16 @@ export function hideConsent() {
 // Brings back what hideConsent hid, so the reader's page is as it was.
 export function showConsent() {
   document.getElementById('trove-hide-consent')?.remove();
-  for (const el of document.querySelectorAll('[data-trove-hidden]')) {
+  const marked = [...document.querySelectorAll('[data-trove-hidden]')];
+  const walk = (root) => {
+    for (const el of root.querySelectorAll('*')) {
+      if (!el.shadowRoot) continue;
+      marked.push(...el.shadowRoot.querySelectorAll('[data-trove-hidden]'));
+      walk(el.shadowRoot);
+    }
+  };
+  walk(document);
+  for (const el of marked) {
     const was = el.getAttribute('data-trove-hidden');
     if (was) el.style.setProperty('display', was);
     else el.style.removeProperty('display');
