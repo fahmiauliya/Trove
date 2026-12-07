@@ -294,6 +294,15 @@ body.bp-list-open .bp-col {
   font-size: var(--text-xs);
   color: var(--muted);
 }
+.bp-card__where {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.bp-card__where svg {
+  width: 12px;
+  height: 12px;
+}
 .bp-card__nav > span:last-child {
   display: flex;
   gap: 2px;

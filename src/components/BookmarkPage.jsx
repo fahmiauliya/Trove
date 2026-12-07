@@ -172,9 +172,12 @@ function NoteMenu({ note, onEdit, onDelete, onPlace }) {
 }
 
 // ---- one note in a floating card (desktop next to the pin, phone above the bar) ----
-// "x of y" counts every note, as the Notes button does (the extension's note too).
+// A pin's card says "Pin 1 of 3", matching the number on the pin. The extension's note
+// has no pin, so no number: its card says "Extension note" with the pen. Previous / next
+// still go through every note in list order (the Notes count), the extension's note first.
 function NoteCard({ note, all, owner, onClose, onStep, menu }) {
   const i = all.findIndex((n) => n.id === note.id);
+  const pins = all.filter((n) => n.num != null).length;
   return (
     <>
       <div className="bp-card__head">
@@ -188,9 +191,16 @@ function NoteCard({ note, all, owner, onClose, onStep, menu }) {
       <p className="bp-card__text">{note.text}</p>
       {i >= 0 && all.length > 1 && (
         <div className="bp-card__nav">
-          <span className="num">
-            {i + 1} of {all.length}
-          </span>
+          {note.num == null ? (
+            <span className="bp-card__where">
+              {I.pen}
+              Extension note
+            </span>
+          ) : (
+            <span className="num">
+              Pin {note.num} of {pins}
+            </span>
+          )}
           <span>
             <button type="button" className="bp-ib" aria-label="Previous note" onClick={() => onStep(-1)}>
               {I.l}
@@ -804,7 +814,7 @@ export default function BookmarkPage({ id, onNavigate }) {
             <button type="button" className="bp-ibtn" aria-label="Share" onClick={onShare}>
               {I.share}
             </button>
-            <button type="button" className={`bp-btn bp-btn--sec${sheet === 'notes' ? ' is-on' : ''}`} aria-label={`Notes, ${notes.length}`} aria-expanded={sheet === 'notes'} onClick={toggleNotes}>
+            <button type="button" className={`bp-btn bp-btn--sec${sheet === 'notes' ? ' is-on' : ''}`} aria-label={`Notes, ${notes.length}${notes.length > placed.length ? `: ${placed.length} pinned, ${notes.length - placed.length} from the extension` : ''}`} aria-expanded={sheet === 'notes'} onClick={toggleNotes}>
               {I.note}
               <span className="bp-count num">{countLabel}</span>
             </button>
