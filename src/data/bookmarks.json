@@ -13,6 +13,7 @@
           "Website"
         ],
         "tall": "/previews/saaspo-com-tall.webp",
+        "edge": "#eeeef8",
         "pageType": "landing",
         "typeGuessed": true
       },
@@ -25,7 +26,8 @@
           "Icon",
           "Website"
         ],
-        "tall": "/previews/toools-design-free-open-source-icon-libraries-tall.webp"
+        "tall": "/previews/toools-design-free-open-source-icon-libraries-tall.webp",
+        "edge": "#f8f8fd"
       },
       {
         "type": "bookmark",
@@ -36,6 +38,7 @@
           "Motion"
         ],
         "tall": "/previews/motion-dev-tall.webp",
+        "edge": "#141115",
         "pageType": "landing",
         "typeGuessed": true
       },
@@ -48,6 +51,7 @@
           "Website"
         ],
         "tall": "/previews/variant-com-tall.webp",
+        "edge": "#070707",
         "pageType": "landing",
         "typeGuessed": true
       },
@@ -60,6 +64,7 @@
           "Brand"
         ],
         "tall": "/previews/brand-base-org-tall.webp",
+        "edge": "#fafafa",
         "pageType": "landing",
         "typeGuessed": true
       },
@@ -72,6 +77,7 @@
           "Code"
         ],
         "tall": "/previews/animejs-com-tall.webp",
+        "edge": "#1a1a1a",
         "pageType": "landing",
         "typeGuessed": true
       },
@@ -83,7 +89,8 @@
         "tags": [
           "Icon"
         ],
-        "tall": "/previews/lobehub-com-icons-tall.webp"
+        "tall": "/previews/lobehub-com-icons-tall.webp",
+        "edge": "#ffffff"
       },
       {
         "type": "bookmark",
@@ -94,6 +101,7 @@
           "Motion"
         ],
         "tall": "/previews/gsap-com-tall.webp",
+        "edge": "#0e100f",
         "pageType": "landing",
         "typeGuessed": true
       },
@@ -107,6 +115,7 @@
           "Issue tracking"
         ],
         "tall": "/previews/linear-app-tall.webp",
+        "edge": "#080a0b",
         "added": "2026-12-07"
       }
     ]
@@ -125,6 +134,7 @@
           "Image tools"
         ],
         "tall": "/previews/tooooools-app-tall.webp",
+        "edge": "#faf8f4",
         "pageType": "landing",
         "typeGuessed": true
       }
@@ -141,6 +151,7 @@
       "Agency"
     ],
     "tall": "/previews/kodeimmersive-com-tall.webp",
+    "edge": "#fdfdfd",
     "pageType": "portfolio",
     "typeGuessed": true
   },
@@ -155,6 +166,8 @@
       "Colorful"
     ],
     "tall": "/previews/phantom-com-tall.webp",
+    "trimmed": true,
+    "edge": "#a192ac",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -169,6 +182,8 @@
       "Companion"
     ],
     "tall": "/previews/whoisricky-lol-tall.webp",
+    "trimmed": true,
+    "edge": "#0f245d",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -183,6 +198,8 @@
       "Personal"
     ],
     "tall": "/previews/leandra-isler-ch-en-tall.webp",
+    "trimmed": true,
+    "edge": "#8f774b",
     "pageType": "portfolio",
     "typeGuessed": true
   },
@@ -195,6 +212,8 @@
       "Scroll trigger"
     ],
     "tall": "/previews/amaterasu-ai-tall.webp",
+    "trimmed": true,
+    "edge": "#183969",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -208,6 +227,8 @@
       "3D"
     ],
     "tall": "/previews/igloo-inc-tall.webp",
+    "trimmed": true,
+    "edge": "#a1a5b1",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -220,7 +241,8 @@
       "3D",
       "Scroll trigger",
       "Product"
-    ]
+    ],
+    "edge": "#422e25"
   },
   {
     "type": "bookmark",
@@ -233,6 +255,7 @@
       "Light"
     ],
     "tall": "/previews/lelezhang-design-tall.webp",
+    "edge": "#f4f2f4",
     "pageType": "portfolio",
     "typeGuessed": true
   },
@@ -247,6 +270,7 @@
       "Data"
     ],
     "tall": "/previews/bindplane-com-tall.webp",
+    "edge": "#ffffff",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -262,6 +286,7 @@
       "ASCII"
     ],
     "tall": "/previews/glassflow-ai-tall.webp",
+    "edge": "#492204",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -277,6 +302,7 @@
       "Agent"
     ],
     "tall": "/previews/hex-tech-tall.webp",
+    "edge": "#f6f4f5",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -290,6 +316,7 @@
       "Agent"
     ],
     "tall": "/previews/trae-ai-tall.webp",
+    "edge": "#181a1c",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -304,6 +331,7 @@
       "Motion"
     ],
     "tall": "/previews/offthewall-studio-tall.webp",
+    "edge": "#282620",
     "pageType": "portfolio",
     "typeGuessed": true
   },
@@ -316,6 +344,7 @@
       "Factory"
     ],
     "tall": "/previews/humbleops-com-tall.webp",
+    "edge": "#fafafa",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -326,6 +355,7 @@
     "url": "https://www.speakeasy.com",
     "tags": [],
     "tall": "/previews/speakeasy-com-tall.webp",
+    "edge": "#fafafa",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -341,6 +371,7 @@
       "Grid"
     ],
     "tall": "/previews/playerzero-ai-tall.webp",
+    "edge": "#444444",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -353,6 +384,7 @@
       "Agent"
     ],
     "tall": "/previews/layer9-com-tall.webp",
+    "edge": "#1e1e1e",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -365,6 +397,7 @@
       "Agent"
     ],
     "tall": "/previews/assurestor-com-tall.webp",
+    "edge": "#151e08",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -379,6 +412,7 @@
       "Simple"
     ],
     "tall": "/previews/lightfield-com-tall.webp",
+    "edge": "#f6f6f6",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -394,6 +428,7 @@
       "Paper"
     ],
     "tall": "/previews/rollups-com-tall.webp",
+    "edge": "#27512e",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -404,6 +439,7 @@
     "url": "https://browser-use.com",
     "tags": [],
     "tall": "/previews/browser-use-com-tall.webp",
+    "edge": "#f5f2ea",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -419,6 +455,8 @@
       "Finance"
     ],
     "tall": "/previews/layerzero-network-tall.webp",
+    "trimmed": true,
+    "edge": "#fdfdfd",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -431,6 +469,7 @@
       "Window"
     ],
     "tall": "/previews/posthog-com-tall.webp",
+    "edge": "#f9faf5",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -445,6 +484,7 @@
       "Scroll trigger"
     ],
     "tall": "/previews/flexboom-co-info-tall.webp",
+    "edge": "#ffffff",
     "pageType": "about",
     "typeGuessed": true
   },
@@ -459,6 +499,7 @@
       "Grid"
     ],
     "tall": "/previews/elevenlabs-io-tall.webp",
+    "edge": "#f5f8fe",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -473,6 +514,7 @@
       "Data"
     ],
     "tall": "/previews/firecrawl-dev-tall.webp",
+    "edge": "#f9f9f9",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -485,6 +527,7 @@
       "Personal"
     ],
     "tall": "/previews/dinidumissaka-com-tall.webp",
+    "edge": "#101010",
     "pageType": "portfolio",
     "typeGuessed": true
   },
@@ -500,6 +543,7 @@
       "Pixel"
     ],
     "tall": "/previews/patio-so-tall.webp",
+    "edge": "#fbfcfd",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -514,6 +558,7 @@
       "Scroll trigger"
     ],
     "tall": "/previews/nitex-com-tall.webp",
+    "edge": "#fdfefc",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -526,7 +571,8 @@
       "Crypto",
       "Trade"
     ],
-    "tall": "/previews/app-uniswap-org-intro-true-tall.webp"
+    "tall": "/previews/app-uniswap-org-intro-true-tall.webp",
+    "edge": "#fdfdfd"
   },
   {
     "type": "bookmark",
@@ -539,6 +585,8 @@
       "Scroll trigger"
     ],
     "tall": "/previews/wildyriftian-com-tall.webp",
+    "trimmed": true,
+    "edge": "#212121",
     "pageType": "portfolio",
     "typeGuessed": true
   },
@@ -553,6 +601,8 @@
       "Bold"
     ],
     "tall": "/previews/eathungrytiger-com-tall.webp",
+    "trimmed": true,
+    "edge": "#823514",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -561,7 +611,8 @@
     "id": "time-reimagined",
     "name": "Time Reimagined",
     "url": "https://time-reimagined.heredesign.com/lobby",
-    "tags": []
+    "tags": [],
+    "edge": "#000000"
   },
   {
     "type": "bookmark",
@@ -572,6 +623,8 @@
       "Bold"
     ],
     "tall": "/previews/j-vers-com-tall.webp",
+    "trimmed": true,
+    "edge": "#232c5b",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -587,6 +640,7 @@
       "Motion"
     ],
     "tall": "/previews/composio-dev-tall.webp",
+    "edge": "#ffffff",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -600,6 +654,8 @@
       "Effect"
     ],
     "tall": "/previews/8bit-ai-tall.webp",
+    "trimmed": true,
+    "edge": "#000000",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -613,6 +669,7 @@
       "Commerce"
     ],
     "tall": "/previews/instantcommerce-io-tall.webp",
+    "edge": "#000000",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -628,6 +685,7 @@
       "3D"
     ],
     "tall": "/previews/forai-design-tall.webp",
+    "edge": "#ececec",
     "pageType": "portfolio",
     "typeGuessed": true
   },
@@ -642,6 +700,8 @@
       "Isometric"
     ],
     "tall": "/previews/e2b-dev-tall.webp",
+    "trimmed": true,
+    "edge": "#090808",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -656,6 +716,7 @@
       "Trade"
     ],
     "tall": "/previews/blackalgo-com-tall.webp",
+    "edge": "#020210",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -670,6 +731,8 @@
       "Product"
     ],
     "tall": "/previews/euveka-com-tall.webp",
+    "trimmed": true,
+    "edge": "#fcf6ed",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -683,7 +746,8 @@
       "Product",
       "Gradient"
     ],
-    "tall": "/previews/blitzit-app-help-center-home-tall.webp"
+    "tall": "/previews/blitzit-app-help-center-home-tall.webp",
+    "edge": "#111111"
   },
   {
     "type": "bookmark",
@@ -695,6 +759,7 @@
       "Outline"
     ],
     "tall": "/previews/functionhealth-com-tall.webp",
+    "edge": "#fef9ef",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -708,6 +773,7 @@
       "Playful"
     ],
     "tall": "/previews/tolans-com-tall.webp",
+    "edge": "#faf8f2",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -721,6 +787,8 @@
       "Clean"
     ],
     "tall": "/previews/jimo-ai-product-product-tours-tall.webp",
+    "trimmed": true,
+    "edge": "#fefefe",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -733,6 +801,7 @@
       "Nav"
     ],
     "tall": "/previews/com-manychat-com-tall.webp",
+    "edge": "#000000",
     "pageType": "blog",
     "typeGuessed": true
   },
@@ -746,6 +815,7 @@
       "Personal"
     ],
     "tall": "/previews/luziaconzeta-net-work-tall.webp",
+    "edge": "#f1f1f1",
     "pageType": "portfolio",
     "typeGuessed": true
   },
@@ -759,6 +829,8 @@
       "Scroll trigger"
     ],
     "tall": "/previews/duroc-ma-tall.webp",
+    "trimmed": true,
+    "edge": "#d13b37",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -771,6 +843,7 @@
       "Personal"
     ],
     "tall": "/previews/synced-design-work-tall.webp",
+    "edge": "#fefefe",
     "pageType": "portfolio",
     "typeGuessed": true
   },
@@ -784,6 +857,7 @@
       "Classical"
     ],
     "tall": "/previews/rainmaker-com-tall.webp",
+    "edge": "#22342f",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -799,6 +873,7 @@
       "Interaction"
     ],
     "tall": "/previews/morpho-org-tall.webp",
+    "edge": "#edf2fe",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -811,6 +886,7 @@
       "Personal"
     ],
     "tall": "/previews/evangeline-design-tall.webp",
+    "edge": "#add1e4",
     "pageType": "portfolio",
     "typeGuessed": true
   },
@@ -823,6 +899,8 @@
       "Studio"
     ],
     "tall": "/previews/griflan-com-tall.webp",
+    "trimmed": true,
+    "edge": "#181516",
     "pageType": "portfolio",
     "typeGuessed": true
   },
@@ -837,6 +915,7 @@
       "Studio"
     ],
     "tall": "/previews/oryzo-ai-tall.webp",
+    "edge": "#0f0904",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -851,6 +930,7 @@
       "Infrastructure"
     ],
     "tall": "/previews/springs-estate-tall.webp",
+    "edge": "#42572b",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -864,6 +944,7 @@
       "3D"
     ],
     "tall": "/previews/alejandromejias-com-au-tall.webp",
+    "edge": "#ffffff",
     "pageType": "portfolio",
     "typeGuessed": true
   },
@@ -876,6 +957,7 @@
       "Studio"
     ],
     "tall": "/previews/ang-studio-com-tall.webp",
+    "edge": "#fdfffe",
     "pageType": "portfolio",
     "typeGuessed": true
   },
@@ -890,6 +972,7 @@
       "Clean"
     ],
     "tall": "/previews/toyfight-co-tall.webp",
+    "edge": "#7f7867",
     "pageType": "portfolio",
     "typeGuessed": true
   },
@@ -903,6 +986,8 @@
       "Scroll trigger"
     ],
     "tall": "/previews/akaru-fr-tall.webp",
+    "trimmed": true,
+    "edge": "#f1f0ec",
     "pageType": "portfolio",
     "typeGuessed": true
   },
@@ -915,6 +1000,7 @@
       "Scroll trigger"
     ],
     "tall": "/previews/rxkstudio-com-tall.webp",
+    "edge": "#f4f3ec",
     "pageType": "portfolio",
     "typeGuessed": true
   },
@@ -930,6 +1016,8 @@
       "Interactive"
     ],
     "tall": "/previews/fruitful-com-tall.webp",
+    "trimmed": true,
+    "edge": "#ffffff",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -944,6 +1032,8 @@
       "Gallery"
     ],
     "tall": "/previews/aristidebenoist-com-tall.webp",
+    "trimmed": true,
+    "edge": "#141414",
     "pageType": "portfolio",
     "typeGuessed": true
   },
@@ -957,6 +1047,7 @@
       "Studio",
       "Scroll trigger"
     ],
+    "edge": "#8d688e",
     "pageType": "portfolio",
     "typeGuessed": true
   },
@@ -970,6 +1061,8 @@
       "Layout"
     ],
     "tall": "/previews/surya-aditya-com-tall.webp",
+    "trimmed": true,
+    "edge": "#000000",
     "pageType": "portfolio",
     "typeGuessed": true
   },
@@ -980,6 +1073,7 @@
     "url": "https://basstonenyc.com",
     "tags": [],
     "tall": "/previews/basstonenyc-com-tall.webp",
+    "edge": "#e4e5e2",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -994,6 +1088,7 @@
       "Motion"
     ],
     "tall": "/previews/partnom-com-tall.webp",
+    "edge": "#9aa482",
     "pageType": "portfolio",
     "typeGuessed": true
   },
@@ -1007,6 +1102,7 @@
       "Branding"
     ],
     "tall": "/previews/heydaystudio-fr-projets-tall.webp",
+    "edge": "#f4d5d4",
     "pageType": "portfolio",
     "typeGuessed": true
   },
@@ -1020,6 +1116,7 @@
       "Motion"
     ],
     "tall": "/previews/offmenu-design-tall.webp",
+    "edge": "#fdfdfd",
     "pageType": "portfolio",
     "typeGuessed": true
   },
@@ -1034,6 +1131,7 @@
       "Finance"
     ],
     "tall": "/previews/charterlabs-io-tall.webp",
+    "edge": "#ffffff",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -1047,6 +1145,7 @@
       "Motion"
     ],
     "tall": "/previews/supabase-com-tall.webp",
+    "edge": "#fdfdfd",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -1061,6 +1160,7 @@
       "Tech"
     ],
     "tall": "/previews/augen-pro-tall.webp",
+    "edge": "#0f1112",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -1075,6 +1175,7 @@
       "Gradient"
     ],
     "tall": "/previews/highnote-com-tall.webp",
+    "edge": "#f5f4eb",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -1087,6 +1188,7 @@
       "Studio"
     ],
     "tall": "/previews/qude-audio-tall.webp",
+    "edge": "#141213",
     "pageType": "portfolio",
     "typeGuessed": true
   },
@@ -1100,6 +1202,7 @@
       "Enterprise"
     ],
     "tall": "/previews/cantor8-io-tall.webp",
+    "edge": "#054ab2",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -1116,6 +1219,7 @@
       "Security"
     ],
     "tall": "/previews/outtake-ai-tall.webp",
+    "edge": "#0d0c0a",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -1130,6 +1234,7 @@
       "Network"
     ],
     "tall": "/previews/bequant-com-tall.webp",
+    "edge": "#131215",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -1143,6 +1248,7 @@
       "Grainy"
     ],
     "tall": "/previews/tars-pro-tall.webp",
+    "edge": "#ffffff",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -1155,6 +1261,7 @@
       "Wide"
     ],
     "tall": "/previews/gilion-com-tall.webp",
+    "edge": "#0d0b0a",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -1168,6 +1275,7 @@
       "Scroll trigger"
     ],
     "tall": "/previews/week-wild-plus-athens-26-tall.webp",
+    "edge": "#dcdbd5",
     "added": "2026-10-24"
   },
   {
@@ -1176,6 +1284,7 @@
     "name": "Otaku Desu",
     "url": "https://otakudesu.blog",
     "tall": "/previews/otakudesu-blog-tall.webp",
+    "edge": "#000000",
     "added": "2026-12-07"
   },
   {
@@ -1189,6 +1298,7 @@
       "Studio"
     ],
     "tall": "/previews/immersive-g-com-tall.webp",
+    "edge": "#c0c0c0",
     "added": "2026-12-07"
   }
 ]
