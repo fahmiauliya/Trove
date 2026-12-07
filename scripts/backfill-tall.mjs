@@ -11,12 +11,12 @@
 //   4. Check the first screen is not one flat colour (a loading screen): up to 3 tries,
 //      then once more after 15 s and a canvas or some text on the page.
 //   5. Take the top 2160 px (2:3, the card's shape):
-//      - a page that scrolls the window: one Playwright screenshot of the page with a
-//        clip (captureBeyondViewport), so fixed and sticky headers appear once;
-//      - a page that scrolls its own container (findScroller), or a scroll-jacking page
-//        (Lenis, Locomotive and similar, which only move on wheel events): three
-//        900 px frames, scrolling the container or sending wheel events, with every
-//        fixed or sticky element hidden after the first frame (hideFixed), stitched.
+//      three 900 px frames, stitched, as the extension does: scrolling the window, the
+//      page's own container (findScroller), or for a scroll-jacking page (Lenis,
+//      Locomotive and similar, which only move on wheel events) sending wheel events.
+//      Every fixed or sticky element is hidden after the first frame (hideFixed), so
+//      headers and banners appear once. Not one full-page screenshot: Chromium grows
+//      the viewport to the whole capture for that, and a 100vh hero stretches.
 //      A shorter page gives the whole page.
 //   6. Look for an empty band: a run of near-flat rows over 25% of the picture
 //      (emptyBand), which is content that had not drawn yet. Take it once more at half
@@ -202,42 +202,38 @@ async function captureTall(browser, node, pace = 1) {
       else if (dims.H > dims.h + 4) out.mode = 'window';
       else out.mode = (await wheelMoves(page)) ? 'wheel' : 'one screen';
 
-      if (out.mode === 'window') {
-        await wake(page, Math.min(dims.H, PAGE_H + VIEW.height), pace);
-        await page.evaluate(hideConsent).catch(() => {});
-        await page.waitForTimeout(600 * pace);
-        // Read the height again: lazy content can make the page longer.
-        const H = await page.evaluate(() => Math.max(document.documentElement.scrollHeight, document.body?.scrollHeight || 0));
-        out.height = Math.min(H, PAGE_H);
-        out.png = await page.screenshot({ type: 'png', fullPage: true, clip: { x: 0, y: 0, width: VIEW.width, height: out.height }, timeout: 60_000 });
-        return;
-      }
-
-      // Stitched: one screen at a time, fixed elements only in the first.
+      // Stitched: one 900 px screen at a time, fixed and sticky elements only in the
+      // first. (Not one full-page screenshot: Chromium grows the viewport to the
+      // whole capture for that, so a 100vh hero stretched over the picture.)
       const frames = [];
       let background = { r: 255, g: 255, b: 255 };
-      if (out.mode === 'container') {
+      if (out.mode === 'window' || out.mode === 'container') {
         await wake(page, Math.min(dims.H, PAGE_H + VIEW.height), pace);
         await page.evaluate(hideConsent).catch(() => {});
         await page.waitForTimeout(600 * pace);
-        // The container's box: after the first frame only this part moves (PostHog
-        // scrolls a window inside a fixed desktop frame).
-        const box = await page.evaluate(scrollerBox);
-        out.height = Math.min(PAGE_H, box.y + dims.H);
-        const plan = tallFrames(dims.H, box.h, VIEW.width);
+        // The part that moves: the window, or the container's box (PostHog scrolls a
+        // window inside a fixed desktop frame). Read the height again: lazy content
+        // can make the page longer.
+        const box = out.mode === 'container' ? await page.evaluate(scrollerBox) : { x: 0, y: 0, w: VIEW.width, h: VIEW.height };
+        const H = out.mode === 'container' ? dims.H : await page.evaluate(() => Math.max(document.documentElement.scrollHeight, document.body?.scrollHeight || 0));
+        out.height = Math.min(PAGE_H, box.y + H);
+        const plan = tallFrames(H, box.h, VIEW.width);
         for (const [k, y] of plan.targets.entries()) {
           if (k === 1) await page.evaluate(hideFixed);
           await page.evaluate(scrollPage, y);
           await page.waitForTimeout(700 * pace);
-          const at = await page.evaluate(() => document.querySelector('[data-trove-scroller]')?.scrollTop ?? 0);
+          const at = await page.evaluate(() => {
+            const el = document.querySelector('[data-trove-scroller]');
+            return el ? el.scrollTop : window.scrollY;
+          });
           if (k === 0) {
-            const png = await page.screenshot({ type: 'png' });
-            frames.push({ x: 0, y: 0, png });
-            // What is around the container, for the rows below the first screen.
+            const png = await page.screenshot({ type: 'png', timeout: 60_000 });
+            frames.push({ x: 0, y: at, png });
+            // What is around a container, for the rows below the first screen.
             const { data } = await sharp(png).extract({ left: 2, top: VIEW.height - 3, width: 1, height: 1 }).raw().toBuffer({ resolveWithObject: true });
-            background = { r: data[0], g: data[1], b: data[2] };
+            if (out.mode === 'container') background = { r: data[0], g: data[1], b: data[2] };
           } else {
-            const png = await page.screenshot({ type: 'png', clip: { x: box.x, y: box.y, width: box.w, height: box.h } });
+            const png = await page.screenshot({ type: 'png', clip: { x: box.x, y: box.y, width: box.w, height: box.h }, timeout: 60_000 });
             frames.push({ x: box.x, y: box.y + at, png });
           }
         }
