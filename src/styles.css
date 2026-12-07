@@ -4007,10 +4007,15 @@ body.is-canvas {
   color: rgba(255, 255, 255, 0.7);
 }
 
-/* A page type with no bookmarks yet: kept in place, muted. */
+/* Page types: one with bookmarks reads in ink, one with none yet stays grey (#666),
+   so the two are easy to tell apart. Both pass 4.5:1 on the pill (npm run test:site). */
+.bm-pills .bm-pill:not([aria-pressed='true']) {
+  color: var(--text);
+}
+
 .bm-pills .bm-pill.is-zero:not([aria-pressed='true']),
 .bm-pills .bm-pill.is-zero:not([aria-pressed='true']) .bm-pill__n {
-  color: var(--muted);
+  color: var(--bm-label);
 }
 
 /* Tags that are on: black chips with × and Clear all. */

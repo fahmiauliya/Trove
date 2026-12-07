@@ -294,11 +294,15 @@ export function EmptyResult({ filter, labelOf, scopeName, alone, on }) {
   const tags = filter.tags.map(labelOf);
   const noun = types.length ? `${joinAnd(types, 'or')} pages` : 'bookmarks';
   const title = `No ${noun}${tags.length ? ` tagged ${joinAnd(tags)}` : ''}${filter.saved ? ' that you saved' : ''}`;
-  const many = alone.length > 1;
+  // A page type nobody has used yet says so, instead of a generic "nothing matches".
+  const zero = alone.filter((a) => a.key.startsWith('type:') && a.count === 0).map((a) => a.short);
+  const many = !zero.length && alone.length > 1;
   const parts = alone.map((a) => `${a.count} ${a.phrase}`);
-  const why = many
-    ? `${joinAnd(parts)} are in ${scopeName}, but none are ${alone.length === 2 ? 'both' : 'all of these'}.`
-    : `Nothing in ${scopeName} matches this filter.`;
+  const why = zero.length
+    ? `No bookmarks are typed ${joinAnd(zero, 'or')} yet.`
+    : many
+      ? `${joinAnd(parts)} are in ${scopeName}, but none are ${alone.length === 2 ? 'both' : 'all of these'}.`
+      : `Nothing in ${scopeName} matches this filter.`;
   return (
     <section className="bm-empty" aria-live="polite">
       <h2>{title}</h2>

@@ -49,7 +49,8 @@ const context = await chromium.launchPersistentContext(join(work, 'profile'), {
   channel: 'chromium',
   headless: true,
   viewport: { width: 1280, height: 800 },
-  args: [`--disable-extensions-except=${extDir}`, `--load-extension=${extDir}`],
+  // A tiny disk cache keeps the throwaway profile small.
+  args: [`--disable-extensions-except=${extDir}`, `--load-extension=${extDir}`, '--disk-cache-size=1'],
 });
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -182,6 +183,13 @@ try {
     await Promise.all(imgs.map((i) => i.decode()));
     return { cap: document.querySelector('#media').classList.contains('card__media--cap'), secs: document.querySelectorAll('#secs .cap__sec').length, imgs: imgs.map((i) => `${i.naturalWidth}x${i.naturalHeight}`) };
   });
+  const slotFill = () => popup.evaluate(() => [document.querySelector('#shot'), ...document.querySelectorAll('#secs .cap__sec img')].map((i) => {
+    const a = i.getBoundingClientRect();
+    const b = (i.id === 'shot' ? i : i.parentElement).getBoundingClientRect();
+    const cs = getComputedStyle(i);
+    return Math.abs(a.width - b.width) < 1 && Math.abs(a.height - b.height) < 1 && Math.abs(a.width / a.height - 1.6) < (i.id === 'shot' ? 0.02 : 9) && cs.objectFit === 'cover' && cs.objectPosition.endsWith(' 0%');
+  }));
+  ok((await slotFill()).join() === 'true,true,true', `all three captures fill their slots (the top at 16:10), cover from the top: ${(await slotFill()).join(', ')}`);
   ok(caps.cap && caps.secs === 2 && caps.imgs.length >= 1 && caps.imgs.every((d) => d === '720x450'), `the top and two sections show side by side, 720 × 450 each (${JSON.stringify(caps)})`);
   const typeChips = () => popup.$$eval('#types .chip', (c) => c.map((x) => `${x.textContent.trim()}${x.getAttribute('aria-checked') === 'true' ? '*' : ''}`));
   ok((await typeChips()).join(' | ') === 'Landing* | Portfolio | Blog Post | 10 more' && !(await popup.isHidden('#type-guess')), `page type guessed from the address: ${(await typeChips()).join(' | ')}`);
@@ -398,9 +406,9 @@ try {
   await popup.close();
 
   // Bookmarks v2: a tall page whose lower part is still blank. Section 2 fails and offers Try again.
-  const band = (y, c, t) => `<section style="position:absolute;left:0;right:0;top:${y}px;height:700px;box-sizing:border-box;background:${c};color:#fff;font:700 64px/1.1 system-ui;padding:80px">${t}<div style="margin-top:40px;display:flex;gap:24px">${'<i style="flex:1;height:220px;background:rgba(255,255,255,.25);border-radius:16px"></i>'.repeat(3)}</div></section>`;
+  const band = (y, c, t, h = 700) => `<section style="position:absolute;left:0;right:0;top:${y}px;height:${h}px;box-sizing:border-box;background:${c};color:#fff;font:700 64px/1.1 system-ui;padding:80px">${t}<div style="margin-top:40px;display:flex;gap:24px">${'<i style="flex:1;height:220px;background:rgba(255,255,255,.25);border-radius:16px"></i>'.repeat(3)}</div></section>`;
   await context.route('https://tall-page.test/**', (route) =>
-    route.fulfill({ contentType: 'text/html', body: `<title>Off the Wall</title><body style="margin:0;height:4200px;background:#f1f1f1;position:relative">${band(0, '#1d2a6b', 'Independent design and development')}${band(1300, '#7a2f1d', 'Selected work, 2019 to now')}<div id="late"></div>` }),
+    route.fulfill({ contentType: 'text/html', body: `<title>Off the Wall</title><body style="margin:0;height:4200px;background:#f1f1f1;position:relative">${band(0, '#1d2a6b', 'Independent design and development', 800)}${band(1300, '#7a2f1d', 'Selected work, 2019 to now', 900)}<div id="late"></div>` }),
   );
   tabId = await visit('https://tall-page.test/work');
   popup = await openPopup(tabId);
@@ -423,6 +431,7 @@ try {
   await popup.click('#secs .is-failed');
   await popup.waitForFunction(() => !document.querySelector('#secs .is-loading, #secs .is-failed'), null, { timeout: 20000 });
   ok((await popup.$$eval('#secs .cap__sec img', (i) => i.length)) === 2, 'Try again captures section 2 once the page has drawn it');
+  ok((await slotFill()).join() === 'true,true,true', 'after Try again, all three captures still fill their slots');
   await shot(popup, '01i-try-again-done');
   await popup.close();
 
