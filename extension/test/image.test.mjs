@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { captureSettled, isFlat, retakeShot } from '../lib/image.js';
+import { captureSettled, isFlat, nearlySame, retakeShot } from '../lib/image.js';
 
 const W = 480;
 const H = 300;
@@ -112,4 +112,30 @@ test('retakeShot: still flat takes one capture only and keeps the flag (the note
   assert.equal(res.shot.id, 1);
   assert.equal(f.calls.captures, 1);
   assert.deepEqual(f.calls.waits, []);
+});
+
+// Grey thumbnails (32 × 20) for nearlySame.
+const thumb = (f) => Array.from({ length: 640 }, (_, i) => f(i % 32, Math.floor(i / 32)));
+
+test('nearlySame: the same picture, or one off by a pixel or two of noise, is the same', () => {
+  const a = thumb((x, y) => (x * 7 + y * 11) % 256);
+  assert.equal(nearlySame(a, a), true);
+  assert.equal(nearlySame(a, a.map((v, i) => (i % 3 ? v : Math.min(255, v + 3)))), true);
+});
+
+test('nearlySame: two light, sparse parts of a page are not the same', () => {
+  // White pages with a few grey lines in different places differ by about 4 on average,
+  // like Firecrawl's or Lightfield's lower parts.
+  const page = (rows) => thumb((x, y) => (rows.includes(y) && x > 4 && x < 28 ? 230 : 250));
+  const a = page([3, 4, 9]);
+  const b = page([6, 12, 15]);
+  const avg = a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0) / a.length;
+  assert.ok(avg > 2 && avg < 6, `average difference ${avg}`);
+  assert.equal(nearlySame(a, b), false);
+});
+
+test('nearlySame: missing or mismatched thumbnails are never the same', () => {
+  assert.equal(nearlySame(null, thumb(() => 0)), false);
+  assert.equal(nearlySame([], []), false);
+  assert.equal(nearlySame([1, 2], [1, 2, 3]), false);
 });

@@ -59,8 +59,11 @@ export function signature(rgba) {
 
 // Two captures that look almost the same (a page drawn on a canvas that doesn't move
 // while it scrolls, a fixed full-screen hero): the average difference of their grey
-// thumbnails is under `limit` (0–255).
-export function nearlySame(a, b, limit = 6) {
+// thumbnails is under `limit` (0–255). Measured on real pages: a fixed canvas differs
+// by 0 to 1.1 (Kode Immersive, LobeHub Icons, Variant), while light, sparse pages that
+// do scroll differ by only 2.3 to 5.2 (Lightfield, Firecrawl, Black Algo, Anime.js),
+// so the limit sits at 2.
+export function nearlySame(a, b, limit = 2) {
   if (!a || !b || a.length !== b.length || !a.length) return false;
   let d = 0;
   for (let i = 0; i < a.length; i += 1) d += Math.abs(a[i] - b[i]);
