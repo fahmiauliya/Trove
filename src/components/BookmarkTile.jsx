@@ -17,6 +17,10 @@ import { bestImageSrc, dataEdge, edgeColour, pictureLayouts } from '../lib/bookm
 // tags, no New badge. Under it, 12px down, the name (16px, one line, the link,
 // stretched over the whole card, opens the bookmark's page) and the page type in grey.
 //
+// The name link is stretched over the whole card, so it has no title: a native
+// tooltip would open over the card wherever the pointer rests, and on macOS it takes
+// the hover from the page, so the actions blinked on and off under a still pointer.
+//
 // Desktop: hover or keyboard focus shades the picture from the top, underlines the
 // name and shows a glass group in the picture's top corners: Copy link and
 // Download (icon, with a CSS tooltip) on the left, Open in a disc on the right. The
@@ -177,7 +181,6 @@ export default function BookmarkTile({ item, index = 0, where = null, onCopy, on
           <a
             className="bm__name"
             href={bookmarkPath(item.id)}
-            title={item.name}
             onClick={(e) => {
               addRecent(`item:${item.key}`);
               // A plain click opens the bookmark's page here; ⌘/Ctrl or middle click a new tab.

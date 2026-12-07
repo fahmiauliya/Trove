@@ -8,7 +8,7 @@
 //     and 4, 3, 2 or 1 per row by width;
 //   - the page never scrolls sideways at 360 and 390.
 import { createServer } from 'vite';
-import { chromium } from 'playwright';
+import { chromium, webkit } from 'playwright';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -156,6 +156,70 @@ try {
     await page.waitForTimeout(400);
     check((await page.locator('.bsheet').count()) === 0, `Esc closes the sheet at ${width}`);
     await ctx.close();
+  }
+
+  // ---- Hover held still: the actions stay on, the card stays put ----
+  // Chromium and WebKit, the pointer still for 5 s on several cards (Wild Week first).
+  // Every frame after the fade-in the group is fully shown and the card has not moved;
+  // and the stretched name link has no title (its native tooltip took the hover).
+  for (const engine of [chromium, webkit]) {
+    const b = engine === chromium ? browser : await webkit.launch();
+    const page = await b.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.goto(`${base}#bookmarks`);
+    await page.waitForSelector('.bm');
+    await page.waitForTimeout(1500);
+    for (const name of ['Wild Week', 'Otaku Desu', 'Immersive Garden', 'Bequant']) {
+      const card = page.locator('.bm').filter({ has: page.locator('.bm__name', { hasText: name }) }).first();
+      await card.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(400);
+      const pic = await card.locator('.bm__top').boundingBox();
+      await page.mouse.move(pic.x + pic.width * 0.55, pic.y + 14, { steps: 4 });
+      const r = await card.evaluate(async (el) => {
+        const acts = el.querySelector('.bm__acts');
+        const start = el.getBoundingClientRect();
+        let off = 0, moved = 0, frames = 0;
+        const t0 = performance.now();
+        while (performance.now() - t0 < 5000) {
+          await new Promise(requestAnimationFrame);
+          if (performance.now() - t0 < 400) continue; // the fade-in
+          frames += 1;
+          const cs = getComputedStyle(acts);
+          if (cs.visibility !== 'visible' || Number(cs.opacity) < 0.99) off += 1;
+          const now = el.getBoundingClientRect();
+          if (Math.abs(now.top - start.top) > 0.5 || Math.abs(now.left - start.left) > 0.5 || Math.abs(now.width - start.width) > 0.5) moved += 1;
+        }
+        return { frames, off, moved, title: el.querySelector('.bm__name').hasAttribute('title') };
+      });
+      check(r.frames > 100 && r.off === 0 && r.moved === 0 && !r.title, `${engine.name()}: pointer still 5 s on ${name}: the actions stay on every frame, the card doesn't move`, JSON.stringify(r));
+      await page.mouse.move(2, 400);
+      await page.waitForTimeout(500);
+    }
+    {
+      // A hover that drops for a moment (here 60 ms off the card) doesn't blink the group.
+      const card = page.locator('.bm').filter({ has: page.locator('.bm__name', { hasText: 'Wild Week' }) }).first();
+      await card.scrollIntoViewIfNeeded();
+      const pic = await card.locator('.bm__top').boundingBox();
+      await page.mouse.move(pic.x + pic.width * 0.55, pic.y + 14);
+      await page.waitForTimeout(600);
+      await card.evaluate((el) => {
+        const acts = el.querySelector('.bm__acts');
+        window.__minOpacity = 1;
+        const t0 = performance.now();
+        const tick = () => {
+          window.__minOpacity = Math.min(window.__minOpacity, Number(getComputedStyle(acts).opacity));
+          if (performance.now() - t0 < 900) requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      });
+      await page.mouse.move(2, 400);
+      await page.waitForTimeout(60);
+      await page.mouse.move(pic.x + pic.width * 0.55, pic.y + 14);
+      await page.waitForTimeout(1000);
+      const min = await page.evaluate(() => window.__minOpacity);
+      check(min > 0.95, `${engine.name()}: a hover that drops for 60 ms doesn't blink the actions`, `lowest opacity ${min}`);
+    }
+    await page.close();
+    if (b !== browser) await b.close();
   }
 
   // ---- The bookmark page (/bookmarks/<id>) ----

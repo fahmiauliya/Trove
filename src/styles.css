@@ -4585,7 +4585,9 @@ body.is-canvas {
   pointer-events: none;
   opacity: 0;
   translate: 0 -4px;
-  transition: opacity var(--dur-exit) var(--ease-in), translate var(--dur-exit) var(--ease-in), visibility 0s linear var(--dur-exit);
+  /* Hiding waits 150ms, so a hover that drops for a moment (a window passing over the
+     pointer) never blinks the group: one fade in, one fade out. */
+  transition: opacity var(--dur-exit) var(--ease-in) 150ms, translate var(--dur-exit) var(--ease-in) 150ms, visibility 0s linear calc(var(--dur-exit) + 150ms);
   visibility: hidden;
 }
 
