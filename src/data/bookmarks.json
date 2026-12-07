@@ -141,6 +141,26 @@
         "url": "https://animejs.com",
         "tags": [
           "Code"
+        ],
+        "sections": [
+          {
+            "src": "/previews/animejs-com.webp",
+            "at": 0,
+            "w": 480,
+            "h": 300
+          },
+          {
+            "src": "/previews/sections/animejs-com-1.webp",
+            "at": 0.38,
+            "w": 720,
+            "h": 450
+          },
+          {
+            "src": "/previews/sections/animejs-com-2.webp",
+            "at": 0.68,
+            "w": 720,
+            "h": 450
+          }
         ]
       },
       {
@@ -189,6 +209,26 @@
         "tags": [
           "Product",
           "Issue tracking"
+        ],
+        "sections": [
+          {
+            "src": "/previews/linear-app.webp",
+            "at": 0,
+            "w": 480,
+            "h": 300
+          },
+          {
+            "src": "/previews/sections/linear-app-1.webp",
+            "at": 0.38,
+            "w": 720,
+            "h": 450
+          },
+          {
+            "src": "/previews/sections/linear-app-2.webp",
+            "at": 0.68,
+            "w": 720,
+            "h": 450
+          }
         ],
         "added": "2026-12-07"
       }
@@ -300,7 +340,27 @@
       "Personal"
     ],
     "pageType": "portfolio",
-    "typeGuessed": true
+    "typeGuessed": true,
+    "sections": [
+      {
+        "src": "/previews/leandra-isler-ch-en.webp",
+        "at": 0,
+        "w": 571,
+        "h": 300
+      },
+      {
+        "src": "/previews/sections/leandra-isler-ch-en-1.webp",
+        "at": 0.38,
+        "w": 720,
+        "h": 450
+      },
+      {
+        "src": "/previews/sections/leandra-isler-ch-en-2.webp",
+        "at": 0.68,
+        "w": 720,
+        "h": 450
+      }
+    ]
   },
   {
     "type": "bookmark",
@@ -601,7 +661,27 @@
       "Grid"
     ],
     "pageType": "landing",
-    "typeGuessed": true
+    "typeGuessed": true,
+    "sections": [
+      {
+        "src": "/previews/playerzero-ai.webp",
+        "at": 0,
+        "w": 480,
+        "h": 300
+      },
+      {
+        "src": "/previews/sections/playerzero-ai-1.webp",
+        "at": 0.38,
+        "w": 720,
+        "h": 450
+      },
+      {
+        "src": "/previews/sections/playerzero-ai-2.webp",
+        "at": 0.68,
+        "w": 720,
+        "h": 450
+      }
+    ]
   },
   {
     "type": "bookmark",
@@ -676,7 +756,27 @@
       "Simple"
     ],
     "pageType": "landing",
-    "typeGuessed": true
+    "typeGuessed": true,
+    "sections": [
+      {
+        "src": "/previews/lightfield-com.webp",
+        "at": 0,
+        "w": 480,
+        "h": 300
+      },
+      {
+        "src": "/previews/sections/lightfield-com-1.webp",
+        "at": 0.38,
+        "w": 720,
+        "h": 450
+      },
+      {
+        "src": "/previews/sections/lightfield-com-2.webp",
+        "at": 0.68,
+        "w": 720,
+        "h": 450
+      }
+    ]
   },
   {
     "type": "bookmark",
@@ -778,6 +878,26 @@
     "url": "https://posthog.com",
     "tags": [
       "Window"
+    ],
+    "sections": [
+      {
+        "src": "/previews/posthog-com.webp",
+        "at": 0,
+        "w": 480,
+        "h": 300
+      },
+      {
+        "src": "/previews/sections/posthog-com-1.webp",
+        "at": 0.38,
+        "w": 720,
+        "h": 450
+      },
+      {
+        "src": "/previews/sections/posthog-com-2.webp",
+        "at": 0.68,
+        "w": 720,
+        "h": 450
+      }
     ]
   },
   {
@@ -837,7 +957,27 @@
       "Data"
     ],
     "pageType": "landing",
-    "typeGuessed": true
+    "typeGuessed": true,
+    "sections": [
+      {
+        "src": "/previews/firecrawl-dev.webp",
+        "at": 0,
+        "w": 480,
+        "h": 300
+      },
+      {
+        "src": "/previews/sections/firecrawl-dev-1.webp",
+        "at": 0.38,
+        "w": 720,
+        "h": 450
+      },
+      {
+        "src": "/previews/sections/firecrawl-dev-2.webp",
+        "at": 0.68,
+        "w": 720,
+        "h": 450
+      }
+    ]
   },
   {
     "type": "bookmark",
@@ -1225,7 +1365,27 @@
       "Trade"
     ],
     "pageType": "landing",
-    "typeGuessed": true
+    "typeGuessed": true,
+    "sections": [
+      {
+        "src": "/previews/blackalgo-com.webp",
+        "at": 0,
+        "w": 480,
+        "h": 300
+      },
+      {
+        "src": "/previews/sections/blackalgo-com-1.webp",
+        "at": 0.38,
+        "w": 720,
+        "h": 450
+      },
+      {
+        "src": "/previews/sections/blackalgo-com-2.webp",
+        "at": 0.68,
+        "w": 720,
+        "h": 450
+      }
+    ]
   },
   {
     "type": "bookmark",
@@ -1267,6 +1427,26 @@
       "To-do",
       "Product",
       "Gradient"
+    ],
+    "sections": [
+      {
+        "src": "/previews/blitzit-app-help-center-home.webp",
+        "at": 0,
+        "w": 480,
+        "h": 300
+      },
+      {
+        "src": "/previews/sections/blitzit-app-help-center-home-1.webp",
+        "at": 0.38,
+        "w": 720,
+        "h": 450
+      },
+      {
+        "src": "/previews/sections/blitzit-app-help-center-home-2.webp",
+        "at": 0.68,
+        "w": 720,
+        "h": 450
+      }
     ]
   },
   {
@@ -1282,7 +1462,7 @@
       {
         "src": "/previews/functionhealth-com.webp",
         "at": 0,
-        "w": 571,
+        "w": 480,
         "h": 300
       },
       {
@@ -1609,7 +1789,27 @@
       "Infrastructure"
     ],
     "pageType": "landing",
-    "typeGuessed": true
+    "typeGuessed": true,
+    "sections": [
+      {
+        "src": "/previews/springs-estate.webp",
+        "at": 0,
+        "w": 480,
+        "h": 300
+      },
+      {
+        "src": "/previews/sections/springs-estate-1.webp",
+        "at": 0.38,
+        "w": 720,
+        "h": 450
+      },
+      {
+        "src": "/previews/sections/springs-estate-2.webp",
+        "at": 0.68,
+        "w": 720,
+        "h": 450
+      }
+    ]
   },
   {
     "type": "bookmark",
