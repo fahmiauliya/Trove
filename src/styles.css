@@ -4446,6 +4446,15 @@ body.is-canvas {
   height: auto;
 }
 
+/* A lone picture that covers less than 2/3 of the card (a one-screen capture) is
+   zoomed by --pic-zoom (at most 1.5, set by BookmarkTile.jsx from the picture's
+   natural size and its top band), centred, its top at the card's top; the edge
+   colour fills any band left below. */
+.bm-pic.is-zoom .bm-pic__frame > img {
+  width: calc(var(--pic-zoom) * 100%);
+  margin-left: calc((1 - var(--pic-zoom)) * 50%);
+}
+
 /* Capture failed: the card keeps its size. */
 .bm-pic.is-missing {
   display: flex;

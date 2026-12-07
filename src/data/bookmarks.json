@@ -198,8 +198,7 @@
       "Personal"
     ],
     "tall": "/previews/leandra-isler-ch-en-tall.webp",
-    "trimmed": true,
-    "edge": "#8f774b",
+    "edge": "#f1e5ca",
     "pageType": "portfolio",
     "typeGuessed": true
   },
@@ -212,8 +211,7 @@
       "Scroll trigger"
     ],
     "tall": "/previews/amaterasu-ai-tall.webp",
-    "trimmed": true,
-    "edge": "#183969",
+    "edge": "#61c3d0",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -227,8 +225,7 @@
       "3D"
     ],
     "tall": "/previews/igloo-inc-tall.webp",
-    "trimmed": true,
-    "edge": "#a1a5b1",
+    "edge": "#6e747f",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -243,7 +240,7 @@
       "Product"
     ],
     "tall": "/previews/cartier-com-fr-fr-watchesandwonders-tall.webp",
-    "edge": "#3a2d20"
+    "edge": "#342a23"
   },
   {
     "type": "bookmark",
@@ -655,8 +652,7 @@
       "Effect"
     ],
     "tall": "/previews/8bit-ai-tall.webp",
-    "trimmed": true,
-    "edge": "#000000",
+    "edge": "#161e1f",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -830,8 +826,7 @@
       "Scroll trigger"
     ],
     "tall": "/previews/duroc-ma-tall.webp",
-    "trimmed": true,
-    "edge": "#d13b37",
+    "edge": "#f46052",
     "pageType": "landing",
     "typeGuessed": true
   },
@@ -987,8 +982,7 @@
       "Scroll trigger"
     ],
     "tall": "/previews/akaru-fr-tall.webp",
-    "trimmed": true,
-    "edge": "#f1f0ec",
+    "edge": "#eef0ec",
     "pageType": "portfolio",
     "typeGuessed": true
   },
@@ -1049,7 +1043,7 @@
       "Scroll trigger"
     ],
     "tall": "/previews/activetheory-net-work-tall.webp",
-    "edge": "#11151c",
+    "edge": "#5d849f",
     "pageType": "portfolio"
   },
   {
