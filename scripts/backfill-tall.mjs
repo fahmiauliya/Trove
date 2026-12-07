@@ -259,10 +259,12 @@ async function frameSource(page, method, pace, hide) {
   }
   if (mode === 'window' && dims.inner) mode = 'container';
   let background = { r: 255, g: 255, b: 255, alpha: 1 };
+  // Before every frame after the first: hide what is fixed or sticky now (shown once
+  // already), including sections pinned only further down.
   const atTop = async (k) => {
-    if (k !== 1) return;
+    if (k < 1) return;
     await page.evaluate(hideFixed);
-    if (hide?.length) await page.evaluate(hideAt, hide);
+    if (k === 1 && hide?.length) await page.evaluate(hideAt, hide);
   };
 
   if (mode === 'tall window') {
