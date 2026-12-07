@@ -334,6 +334,8 @@ function renderCard(editable) {
   if (v === 'setup') el.path.textContent = 'Saving writes to your Trove repo on GitHub, so it needs a token.';
   else if (v === 'blocked') el.path.textContent = 'Open a website (http or https) and click the button again.';
   else el.path.textContent = pathLabel();
+  // All 13 types open is the tallest popup; the folder chips below already name the folder.
+  el.path.hidden = s.typesOpen && v !== 'setup' && v !== 'blocked';
 }
 
 // The top capture takes two thirds of the width and the two sections stack on the

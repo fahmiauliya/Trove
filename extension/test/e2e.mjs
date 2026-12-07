@@ -189,7 +189,7 @@ try {
   ok((await typeChips()).length === 13 && (await popup.isHidden('#tags-field')), '“10 more” opens all 13 types in place and hides the tag suggestions');
   await popup.fill('#name', 'Linear: the product development system for teams and agents, plan and build products');
   const typesH = await shot(popup, '01c-types-open');
-  ok(typesH <= 560, `all types open with a long name: ${typesH}px tall (designed worst case 556px)`);
+  ok(typesH <= 557 && (await popup.isHidden('#path')), `all types open with a long name: ${typesH}px tall (the design's worst case is 556.1px), the folder line waits under the folder chips`);
   await popup.click('#types .chip:text-is("Pricing")');
   ok((await typeChips()).join(' | ') === 'Landing | Portfolio | Pricing* | 10 more' && !(await popup.isHidden('#tags-field')) && (await popup.isHidden('#type-guess')), `a picked type takes the third chip and the tags come back: ${(await typeChips()).join(' | ')}`);
   await popup.click('#types .chip:text-is("Landing")');
@@ -395,6 +395,35 @@ try {
   ok((await text(popup, '#shot-hint [role=status]')) === 'Looks blank, the page may still be loading.', 'a new popup restores “Looks blank, the page may still be loading.”');
   await popup.emulateMedia({ reducedMotion: 'reduce' });
   ok((await popup.$eval('#shot-hint', (n) => getComputedStyle(n).animationName)) === 'fade-in', 'reduced motion: the note fades in without moving');
+  await popup.close();
+
+  // Bookmarks v2: a tall page whose lower part is still blank. Section 2 fails and offers Try again.
+  const band = (y, c, t) => `<section style="position:absolute;left:0;right:0;top:${y}px;height:700px;box-sizing:border-box;background:${c};color:#fff;font:700 64px/1.1 system-ui;padding:80px">${t}<div style="margin-top:40px;display:flex;gap:24px">${'<i style="flex:1;height:220px;background:rgba(255,255,255,.25);border-radius:16px"></i>'.repeat(3)}</div></section>`;
+  await context.route('https://tall-page.test/**', (route) =>
+    route.fulfill({ contentType: 'text/html', body: `<title>Off the Wall</title><body style="margin:0;height:4200px;background:#f1f1f1;position:relative">${band(0, '#1d2a6b', 'Independent design and development')}${band(1300, '#7a2f1d', 'Selected work, 2019 to now')}<div id="late"></div>` }),
+  );
+  tabId = await visit('https://tall-page.test/work');
+  popup = await openPopup(tabId);
+  await popup.waitForSelector('#secs .cap__sec.is-loading', { timeout: 20000 });
+  const capturing = await view(popup);
+  ok(/^Capturing sections, [12] of 2$/.test(capturing) && (await popup.getAttribute('#primary', 'aria-disabled')) === 'true', `while the sections load, the button says “${capturing}” and waits`);
+  await shot(popup, '01g-capturing');
+  await popup.waitForFunction(() => !document.querySelector('#secs .is-loading'), null, { timeout: 30000 });
+  const secStates = await popup.$$eval('#secs .cap__sec', (c) => c.map((x) => (x.classList.contains('is-failed') ? 'failed' : x.classList.contains('is-same') ? 'same' : 'ok')));
+  ok(secStates.join() === 'ok,failed' && (await text(popup, '#secs .is-failed')) === 'Try again' && (await view(popup)).startsWith('Save to Trove'), `a blank lower part: section 2 offers Try again and Save still works (${secStates.join(', ')})`);
+  ok((await typeChips()).join(' | ') === 'Landing | Portfolio* | Blog Post | 10 more', `/work is guessed as a Portfolio page: ${(await typeChips()).join(' | ')}`);
+  await popup.fill('#name', 'Off the Wall Studio: independent design and development for ambitious brands');
+  await popup.click('#types .chip--more');
+  await popup.click('#types .chip:text-is("Case Study")');
+  await popup.click('#types .chip--more');
+  await popup.mouse.move(0, 0);
+  const worstH = await shot(popup, '01h-worst-case');
+  ok(worstH <= 557, `worst case (long name, a failed section, all types open): ${worstH}px tall (the design's is 556.1px)`);
+  await site.evaluate(() => { document.getElementById('late').outerHTML = '<section style="position:absolute;left:0;right:0;top:2300px;height:1900px;background:#164d3a;color:#fff;font:700 64px/1.1 system-ui;padding:80px">Contact and studio notes</section>'; });
+  await popup.click('#secs .is-failed');
+  await popup.waitForFunction(() => !document.querySelector('#secs .is-loading, #secs .is-failed'), null, { timeout: 20000 });
+  ok((await popup.$$eval('#secs .cap__sec img', (i) => i.length)) === 2, 'Try again captures section 2 once the page has drawn it');
+  await shot(popup, '01i-try-again-done');
   await popup.close();
 
   // ---- 5. Errors ----
