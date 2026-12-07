@@ -4446,6 +4446,15 @@ body.is-canvas {
   height: auto;
 }
 
+/* A lone picture that covers less than 2/3 of the card (a one-screen capture) is
+   centre-cropped to fill it, with no edge-colour band (is-crop, set by BookmarkTile.jsx
+   from the picture's natural size). */
+.bm-pic.is-crop .bm-pic__frame > img {
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
 /* Capture failed: the card keeps its size. */
 .bm-pic.is-missing {
   display: flex;

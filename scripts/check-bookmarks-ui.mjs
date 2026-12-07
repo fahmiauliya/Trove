@@ -6,10 +6,14 @@
 //   - the hover action group stays 8px below the floating nav;
 //   - the tall cards: 2:3, the page from its top, nothing on the picture, no Save,
 //     and 4, 3, 2 or 1 per row by width;
+//   - a picture covering less than 2/3 of its card (by its natural size) is
+//     centre-cropped to fill it, one covering 2/3 or more stays at the top with the
+//     edge colour below: on the real data, and on two stand-in pictures;
 //   - the page never scrolls sideways at 360 and 390.
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
 import { fileURLToPath } from 'node:url';
+import sharp from 'sharp';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const port = 5196;
@@ -42,6 +46,43 @@ const chipContrast = (arg) => {
     return { text: el.textContent.trim(), ratio: (l1 + 0.05) / (l2 + 0.05), lum: lum(mixed) };
   });
 };
+
+// Scroll through the grid so every picture loads, then wait for them to decode.
+const loadAllPictures = async () => {
+  for (let y = 0; y < document.body.scrollHeight; y += 700) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)); }
+  await Promise.all([...document.querySelectorAll('.bm-pic img')].map((i) => i.decode().catch(() => {})));
+  await new Promise((r) => setTimeout(r, 300));
+};
+
+// Every card picture: its kind, ratio, how much of the card its pictures cover at
+// full width (`cover`, from their natural sizes; null with no picture loaded),
+// whether it is cropped, whether it is laid out right for that, and any grey gap.
+const readPictures = () =>
+  [...document.querySelectorAll('.bm-pic')].map((p) => {
+    const b = p.getBoundingClientRect();
+    const kind = (p.className.match(/bm-pic--(\w+)/) || [])[1] || (p.classList.contains('is-missing') ? 'missing' : '?');
+    const imgs = [...p.querySelectorAll('img')].filter((i) => i.complete && i.naturalWidth);
+    const crop = p.classList.contains('is-crop');
+    const cover = imgs.length ? imgs.reduce((h, i) => h + (b.width * i.naturalHeight) / i.naturalWidth, 0) / b.height : null;
+    const frame = p.querySelector('.bm-pic__frame');
+    let ok;
+    if (crop) {
+      // One picture filling the card, centre-cropped, no edge band behind it.
+      const i = imgs[0];
+      const a = i?.getBoundingClientRect();
+      const cs = i && getComputedStyle(i);
+      ok = imgs.length === 1 && Math.abs(a.width - b.width) < 1.5 && Math.abs(a.height - b.height) < 1.5 && Math.abs(a.top - b.top) < 1
+        && cs.objectFit === 'cover' && cs.objectPosition === '50% 50%' && !frame.style.backgroundColor;
+    } else {
+      ok = imgs.every((i, k) => {
+        const a = i.getBoundingClientRect();
+        return Math.abs(a.width - b.width) < 1.5 && (k > 0 || Math.abs(a.top - b.top) < 1) && Math.abs(a.height - (a.width * i.naturalHeight) / i.naturalWidth) < 1.5;
+      });
+    }
+    const covered = imgs.reduce((h, i) => h + i.getBoundingClientRect().height, 0);
+    const gap = !crop && kind !== 'missing' && imgs.length > 0 && covered < b.height - 1 && (!frame || getComputedStyle(frame).backgroundColor === 'rgb(244, 244, 244)');
+    return { kind, ratio: +(b.width / b.height).toFixed(3), cover: cover === null ? null : +cover.toFixed(3), crop, ok, gap, name: p.closest('.bm').querySelector('.bm__name').textContent };
+  });
 
 try {
   // Desktop: pills and the inline panel.
@@ -92,40 +133,49 @@ try {
     const top = await page.evaluate(() => document.querySelectorAll('.bm')[4].querySelector('.bm__acts').getBoundingClientRect().top);
     check(top >= 55.5 && top <= 57, 'action group 8px below the nav', `top ${top}`);
 
-    // Tall cards: every picture is 2:3 and shows the page from its top: each
-    // picture full width at its own height (never zoomed), the first at the top.
-    // Never a grey gap: below a picture shorter than the card, the frame takes the
-    // page's bottom-edge colour.
-    await page.evaluate(async () => {
-      for (let y = 0; y < document.body.scrollHeight; y += 700) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)); }
-      await Promise.all([...document.querySelectorAll('.bm-pic img')].map((i) => i.decode().catch(() => {})));
-      await new Promise((r) => setTimeout(r, 300));
-    });
-    const pics = await page.evaluate(() =>
-      [...document.querySelectorAll('.bm-pic')].map((p) => {
-        const b = p.getBoundingClientRect();
-        const kind = (p.className.match(/bm-pic--(\w+)/) || [])[1] || (p.classList.contains('is-missing') ? 'missing' : '?');
-        const imgs = [...p.querySelectorAll('img')].filter((i) => i.complete && i.naturalWidth);
-        const ok = imgs.every((i, k) => {
-          const a = i.getBoundingClientRect();
-          return Math.abs(a.width - b.width) < 1.5 && (k > 0 || Math.abs(a.top - b.top) < 1) && Math.abs(a.height - (a.width * i.naturalHeight) / i.naturalWidth) < 1.5;
-        });
-        const covered = imgs.reduce((h, i) => h + i.getBoundingClientRect().height, 0);
-        const frame = p.querySelector('.bm-pic__frame');
-        const gap = kind !== 'missing' && imgs.length > 0 && covered < b.height - 1 && (!frame || getComputedStyle(frame).backgroundColor === 'rgb(244, 244, 244)');
-        return { kind, ratio: +(b.width / b.height).toFixed(3), ok, gap, name: p.closest('.bm').querySelector('.bm__name').textContent };
-      }));
+    // Tall cards: every picture is 2:3. One that covers 2/3 of the card's height or
+    // more (at full width, by its natural size) shows the page from its top: full
+    // width at its own height (never zoomed), the first at the top, and never a grey
+    // gap: below it the frame takes the page's bottom-edge colour. A lone picture
+    // that covers less is centre-cropped to fill the whole card, with no edge band.
+    await page.evaluate(loadAllPictures);
+    const pics = await page.evaluate(readPictures);
     const off = pics.filter((p) => Math.abs(p.ratio - 2 / 3) > 0.01 || !p.ok);
     const gaps = pics.filter((p) => p.gap);
     const kinds = [...new Set(pics.map((p) => p.kind))];
-    check(pics.length > 10 && !off.length, `${pics.length} cards are 2:3 and show the page from the top, full width, never zoomed (${kinds.join(', ')})`, JSON.stringify(off.slice(0, 3)));
-    check(!gaps.length, 'no grey gap under a short picture (the page\'s edge colour fills the card)', JSON.stringify(gaps.slice(0, 3)));
+    const crops = pics.filter((p) => p.crop);
+    check(pics.length > 10 && !off.length, `${pics.length} cards are 2:3: ${pics.length - crops.length} show the page from the top, full width, never zoomed; ${crops.length} short ones are centre-cropped to fill (${kinds.join(', ')})`, JSON.stringify(off.slice(0, 3)));
+    check(!gaps.length, 'no grey gap under a picture that covers 2/3 or more (the page\'s edge colour fills the card)', JSON.stringify(gaps.slice(0, 3)));
+    const wrongCrop = pics.filter((p) => p.cover !== null && p.crop !== p.cover < 2 / 3);
+    check(!wrongCrop.length, 'centre crop exactly when a lone picture covers less than 2/3 of its card', JSON.stringify(wrongCrop.slice(0, 3)));
     // Nothing on the picture (no tags, no New badge), and no Save anywhere.
     const extra = await page.evaluate(() => ({
       onPic: document.querySelectorAll('.bm .bm-tag, .bm .card__new').length,
       save: [...document.querySelectorAll('.bm-view button, .bm-view [role="menuitem"]')].filter((b) => /^\s*(Save|Saved)\s*$/.test(b.textContent)).length,
     }));
     check(extra.onPic === 0 && extra.save === 0, 'no tags, New badge or Save on the cards', JSON.stringify(extra));
+    await page.close();
+  }
+
+  // Both cases on stand-in pictures, whatever the data holds: the first card's
+  // picture served as 960 × 600 (covers 0.42 of the card: centre-cropped) and the
+  // second's as 960 × 1000 (covers 0.69: at the top, the edge colour below).
+  {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const stand = async (w, h, rgb) => sharp({ create: { width: w, height: h, channels: 3, background: rgb } }).webp().toBuffer();
+    const short = await stand(960, 600, { r: 200, g: 40, b: 40 });
+    const tallish = await stand(960, 1000, { r: 40, g: 40, b: 200 });
+    await page.goto(`${base}#bookmarks`);
+    await page.waitForSelector('.bm-pic img');
+    const srcs = await page.evaluate(() => [...document.querySelectorAll('.bm-pic')].slice(0, 2).map((p) => p.querySelector('img')?.getAttribute('src')));
+    await page.route((u) => u.pathname === srcs[0], (r) => r.fulfill({ contentType: 'image/webp', body: short }));
+    await page.route((u) => u.pathname === srcs[1], (r) => r.fulfill({ contentType: 'image/webp', body: tallish }));
+    await page.reload();
+    await page.waitForSelector('.bm-pic img');
+    await page.evaluate(loadAllPictures);
+    const [a, b] = (await page.evaluate(readPictures)).slice(0, 2);
+    check(a.crop && a.ok && a.cover < 2 / 3, 'a stand-in picture covering 0.42 of the card is centre-cropped to fill it', JSON.stringify(a));
+    check(!b.crop && b.ok && !b.gap && b.cover >= 2 / 3, 'a stand-in picture covering 0.69 stays at the top with the edge colour below', JSON.stringify(b));
     await page.close();
   }
 

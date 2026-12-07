@@ -10,10 +10,15 @@
 //   2. stack: an older v2 bookmark's top capture and its sections, one under the
 //      other at full width (three 16:10 captures fill a 2:3 card).
 //   3. single: the older single preview (item.image, or /previews/<slug>.webp).
-// Every picture sits at the top at full width, never zoomed. A card is never left
-// with a grey gap: below a picture shorter than the card, the rest is filled with
-// the page's own bottom-edge colour (item.edge, "#rrggbb", or else sampled from
-// the picture's last rows in the browser: edgeColour below).
+// A picture that covers 2/3 of the card's height or more sits at the top at full
+// width, never zoomed. A card is never left with a grey gap: below a picture
+// shorter than the card, the rest is filled with the page's own bottom-edge colour
+// (item.edge, "#rrggbb", or else sampled from the picture's last rows in the
+// browser: edgeColour below). A single picture that would cover less than 2/3
+// (a one-screen capture, 16:10 or so) is centre-cropped to fill the whole card
+// instead (coversLittle below), so the card is not mostly a band of edge colour.
+// This only applies to the grid's cards: the phone sheet and Download keep the
+// full picture.
 // A layout whose first picture fails to load gives way to the next one, so a
 // `tall` entry that arrives before its file does no harm. When all fail, the card
 // shows "Preview not available".
@@ -44,6 +49,15 @@ export function pictureLayouts(item) {
   if (legacy && !out.some((o) => o.srcs[0] === legacy)) out.push({ kind: 'single', srcs: [legacy] });
   return out;
 }
+
+// The card's height over its width (2:3).
+export const CARD_RATIO = 3 / 2;
+// Below this share of the card's height a single picture is centre-cropped.
+export const CROP_BELOW = 2 / 3;
+
+// Would a picture of this natural size, shown at the card's full width, cover less
+// than CROP_BELOW of the card's height? (Less tall than wide, for a 2:3 card.)
+export const coversLittle = (w, h) => w > 0 && h > 0 && h / w / CARD_RATIO < CROP_BELOW;
 
 // The best single picture of the page, for Download and the phone sheet.
 export const bestImageSrc = (item) => pictureLayouts(item)[0]?.srcs[0] || null;
