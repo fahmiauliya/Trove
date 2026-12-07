@@ -1,0 +1,72 @@
+/*
+ * Tailwind for the shadcn/ui components on the Bookmarks tab, and nothing else.
+ * Imported only by BookmarksView.jsx. Kept away from the other tabs like this:
+ *
+ * - No preflight: Tailwind's global reset is never loaded, so Trove's own base
+ *   styles (src/styles.css) stay as they are.
+ * - Everything sits in the `tw` cascade layer. Trove's styles are not in a layer,
+ *   so on any element both touch, Trove's rule wins. The one exception is
+ *   Trove's element reset (button, a, h1-h3...), kept in the lower `trove-base`
+ *   layer so a utility such as bg-primary or px-4 can override it.
+ * - Only src/components/ui and BookmarkTile.jsx are scanned for classes
+ *   (`source(none)` plus @source),
+ *   so a Trove class name such as `grid` or `hidden` elsewhere never turns into
+ *   a utility. Add a folder here when shadcn markup moves into it.
+ * - The theme is `reference inline`: utilities carry the values themselves and no
+ *   variables are written to :root. That matters because shadcn's names collide
+ *   with Trove's (shadcn's --muted is a background, Trove's is a text grey).
+ * - `dark:` only applies under a `.dark` ancestor, which Trove never sets (the
+ *   site is light only), instead of following the system setting.
+ *
+ * shadcn's colour and radius tokens point at Trove's: ink (--text), surface,
+ * line, muted and the radius scale.
+ */
+@layer trove-base, tw.theme, tw.utilities;
+
+@import 'tailwindcss/theme.css' layer(tw.theme) theme(reference inline);
+@import 'tailwindcss/utilities.css' layer(tw.utilities) source(none);
+@import 'tw-animate-css';
+
+@source '../components/ui';
+@source '../components/BookmarkTile.jsx';
+
+@custom-variant dark (&:is(.dark *));
+
+@theme reference inline {
+  --font-sans: var(--font);
+
+  --color-background: var(--bg);
+  --color-foreground: var(--text);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--text);
+  --color-popover: var(--bg);
+  --color-popover-foreground: var(--text);
+  --color-primary: var(--text);
+  --color-primary-foreground: var(--bg);
+  --color-secondary: var(--surface);
+  --color-secondary-foreground: var(--text);
+  --color-muted: var(--surface);
+  --color-muted-foreground: var(--muted);
+  --color-accent: var(--surface-hover);
+  --color-accent-foreground: var(--text);
+  --color-destructive: #d92d20;
+  --color-border: var(--line);
+  --color-input: var(--line);
+  --color-ring: var(--faint);
+
+  --radius-xs: 4px;
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-sm);
+  --radius-lg: var(--radius-md);
+  --radius-xl: var(--radius-lg);
+  --radius-2xl: var(--radius-lg);
+}
+
+/* shadcn's base border and outline colours, given only to shadcn's own parts
+   (each carries data-slot) instead of to every element. */
+@layer tw.theme {
+  [data-slot] {
+    border-color: var(--line);
+    outline-color: var(--faint);
+  }
+}

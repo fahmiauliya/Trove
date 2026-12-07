@@ -215,3 +215,37 @@ kbd { font-family: var(--mono); font-size: var(--text-xs); line-height: 1; paddi
   .progress span { width: 100%; opacity: .4; }
   .button, .disc, .chip, .tag, .name, .card { transition: none; }
 }
+
+/* ---------- Bookmarks v2: page type and the three captures ----------
+   Height budget: 8px between blocks, 12px inside the card, 4px between a label and
+   its row, so the tallest state (long name and address, a failed section, all 13
+   types open) is 556px, 44px under Chrome's 600px popup limit. */
+.popup { gap: var(--space-2); }
+.card { padding: var(--space-3); gap: var(--space-2); }
+.card .badge { top: var(--space-3); right: var(--space-3); }
+.field { gap: var(--space-1); }
+.actions { margin-top: var(--space-1); }
+.name { text-overflow: ellipsis; }
+
+/* The top takes two thirds of the width; the two sections stack on the right, as on the tile in Trove. */
+.card__media--cap { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--space-2); padding: 0; }
+.card__media--cap #shot { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: top; }
+.card__media--cap .card__media--empty { width: 100%; aspect-ratio: 16 / 10; }
+.card__media--cap .shot-hint { left: 6px; right: 6px; bottom: 6px; }
+.cap__secs { display: grid; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-2); min-height: 0; }
+.cap__sec { position: relative; display: flex; align-items: center; justify-content: center; gap: var(--space-1); min-height: 0; overflow: hidden; border-radius: 6px; background: var(--white); box-shadow: 0 1px 2px var(--ink-06), 0 6px 16px var(--ink-08); }
+.cap__tall { grid-row: 1 / -1; }
+.card__media .cap__sec img { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; object-fit: cover; object-position: top; border-radius: 0; box-shadow: none; }
+.cap__sec.is-loading { background: linear-gradient(90deg, var(--surface-hover) 25%, var(--line) 50%, var(--surface-hover) 75%); background-size: 200% 100%; box-shadow: none; animation: cap-shimmer 1.2s linear infinite; }
+@keyframes cap-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.cap__sec.is-failed, .cap__sec.is-same { background: var(--surface-hover); box-shadow: none; font-size: var(--text-xs); color: var(--chip-text); }
+.cap__sec.is-failed { width: 100%; border: 0; font: inherit; font-size: var(--text-xs); cursor: pointer; transition: background-color var(--ease-hover), color var(--ease-hover); }
+.cap__sec.is-failed:hover { background: var(--line); color: var(--text); }
+.cap__sec.is-failed:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.cap__sec.is-failed svg { width: 12px; height: 12px; flex: none; }
+
+/* Page type: three chips and "10 more". */
+.field__label b { font-weight: 400; color: var(--chip-text); }
+.chip--more { background: var(--white); box-shadow: inset 0 0 0 1px var(--line); color: var(--text); }
+.chip--more:hover { background: var(--surface); }
+@media (prefers-reduced-motion: reduce) { .cap__sec.is-loading { animation: none; } }

@@ -25,6 +25,7 @@
       <div class="card__media" id="media">
         <img id="shot" alt="Screenshot of the page being saved" hidden />
         <div class="card__media--empty" id="shot-empty"></div>
+        <span class="cap__secs" id="secs" hidden></span>
         <div class="shot-hint glass" id="shot-hint" hidden>
           <p class="shot-hint__text" role="status">Looks blank, the page may still be loading.</p>
           <button type="button" class="chip shot-hint__retake" id="retake">Retake</button>
@@ -34,6 +35,11 @@
       <div class="name name--static" id="name-static" hidden></div>
       <div class="card__path" id="path"></div>
     </article>
+
+    <div class="field" id="type-field">
+      <span class="field__label" id="type-label">Page type <b id="type-guess">guessed from the page, change it if needed</b></span>
+      <div class="row" id="types" role="radiogroup" aria-labelledby="type-label"></div>
+    </div>
 
     <div class="field" id="folder-field">
       <span class="field__label" id="folder-label">Folder</span>

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { captureSettled, isFlat, retakeShot } from '../lib/image.js';
+import { captureSettled, isFlat, nearlySame, retakeShot } from '../lib/image.js';
 
 const W = 480;
 const H = 300;
@@ -112,4 +112,180 @@ test('retakeShot: still flat takes one capture only and keeps the flag (the note
   assert.equal(res.shot.id, 1);
   assert.equal(f.calls.captures, 1);
   assert.deepEqual(f.calls.waits, []);
+});
+
+// Grey thumbnails (32 × 20) for nearlySame.
+const thumb = (f) => Array.from({ length: 640 }, (_, i) => f(i % 32, Math.floor(i / 32)));
+
+test('nearlySame: the same picture, or one off by a pixel or two of noise, is the same', () => {
+  const a = thumb((x, y) => (x * 7 + y * 11) % 256);
+  assert.equal(nearlySame(a, a), true);
+  assert.equal(nearlySame(a, a.map((v, i) => (i % 3 ? v : Math.min(255, v + 3)))), true);
+});
+
+test('nearlySame: two light, sparse parts of a page are not the same', () => {
+  // White pages with a few grey lines in different places differ by about 4 on average,
+  // like Firecrawl's or Lightfield's lower parts.
+  const page = (rows) => thumb((x, y) => (rows.includes(y) && x > 4 && x < 28 ? 230 : 250));
+  const a = page([3, 4, 9]);
+  const b = page([6, 12, 15]);
+  const avg = a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0) / a.length;
+  assert.ok(avg > 2 && avg < 6, `average difference ${avg}`);
+  assert.equal(nearlySame(a, b), false);
+});
+
+test('nearlySame: missing or mismatched thumbnails are never the same', () => {
+  assert.equal(nearlySame(null, thumb(() => 0)), false);
+  assert.equal(nearlySame([], []), false);
+  assert.equal(nearlySame([1, 2], [1, 2, 3]), false);
+});
+
+test('tallFrames: a long page at 1440 × 900 takes three screens for 2160 px', async () => {
+  const { tallFrames, tallPageHeight } = await import('../lib/image.js');
+  assert.equal(tallPageHeight(1440), 2160);
+  assert.deepEqual(tallFrames(10000, 900, 1440), { targets: [0, 900, 1800], height: 2160 });
+  // A smaller window needs more screens; the picture keeps the 2:3 shape.
+  assert.deepEqual(tallFrames(10000, 700, 1280), { targets: [0, 700, 1400], height: 1920 });
+});
+
+test('tallFrames: a shorter page gives the whole page, the last frame at its end', async () => {
+  const { tallFrames } = await import('../lib/image.js');
+  assert.deepEqual(tallFrames(2000, 900, 1440), { targets: [0, 900, 1100], height: 2000 });
+  assert.deepEqual(tallFrames(900, 900, 1440), { targets: [0], height: 900 });
+});
+
+test('tallLayout: three window frames at 2x stack into 960 × 1440', async () => {
+  const { tallLayout } = await import('../lib/image.js');
+  const L = tallLayout({ frames: [{ y: 0 }, { y: 900 }, { y: 1800 }], viewW: 1440, viewH: 900, dpr: 2, height: 2160 });
+  assert.equal(L.width, 960);
+  assert.equal(L.height, 1440);
+  assert.deepEqual(L.ops.map((o) => [o.sx, o.sy, o.sw, o.sh, o.dx, o.dy, o.dw, o.dh]), [
+    [0, 0, 2880, 1800, 0, 0, 960, 600],
+    [0, 0, 2880, 1800, 0, 600, 960, 600],
+    [0, 0, 2880, 1800, 0, 1200, 960, 600],
+  ]);
+});
+
+test('tallLayout: the last frame stops at the end of a short page', async () => {
+  const { tallLayout } = await import('../lib/image.js');
+  const L = tallLayout({ frames: [{ y: 0 }, { y: 900 }, { y: 1100 }], viewW: 1440, viewH: 900, height: 2000 });
+  assert.equal(L.height, 1333);
+  assert.deepEqual(L.ops.map((o) => o.dy), [0, 600, 733]);
+});
+
+test('tallLayout: with a container, later frames give only its box', async () => {
+  const { tallLayout } = await import('../lib/image.js');
+  const box = { x: 150, y: 70, w: 1140, h: 800 };
+  const L = tallLayout({ frames: [{ y: 0 }, { y: 800 }, { y: 1600 }], viewW: 1440, viewH: 900, dpr: 1, box, height: 2470 });
+  assert.deepEqual(L.ops[0], { k: 0, sx: 0, sy: 0, sw: 1440, sh: 900, dx: 0, dy: 0, dw: 960, dh: 600 });
+  assert.deepEqual(L.ops[1], { k: 1, sx: 150, sy: 70, sw: 1140, sh: 800, dx: 100, dy: 580, dw: 760, dh: 533 });
+  assert.equal(L.ops[2].dy, 1113);
+});
+
+test('emptyBand: a picture with a blank third has an empty band, a busy one does not', async () => {
+  const { emptyBand } = await import('../lib/image.js');
+  const W2 = 96;
+  const H2 = 144;
+  const pic = (blank) => {
+    const d = new Uint8ClampedArray(W2 * H2 * 4);
+    for (let y = 0; y < H2; y += 1) for (let x = 0; x < W2; x += 1) {
+      const i = (y * W2 + x) * 4;
+      const v = blank(y) ? 245 : (x * 13 + y * 7) % 256;
+      d.set([v, v, v, 255], i);
+    }
+    return d;
+  };
+  const gap = emptyBand(pic((y) => y >= 40 && y < 100), W2, H2);
+  assert.deepEqual([gap.start, gap.rows, gap.empty], [40, 60, true]);
+  const fine = emptyBand(pic((y) => y >= 40 && y < 60), W2, H2);
+  assert.equal(fine.empty, false);
+  assert.equal(emptyBand(pic(() => false), W2, H2).rows, 0);
+});
+
+// A test picture: `w` wide, built from bands [{ h, colour, draw? }] where draw(x, yInBand)
+// returns a colour for that pixel (content) or nothing (the band's colour).
+const { flatRows, trimPlan, trimPlanAt, applyTrim, edgeColour } = await import('../lib/image.js');
+function bands(w, list) {
+  const h = list.reduce((n, b) => n + b.h, 0);
+  const px = new Uint8ClampedArray(w * h * 4);
+  let y0 = 0;
+  for (const b of list) {
+    for (let y = 0; y < b.h; y += 1)
+      for (let x = 0; x < w; x += 1) {
+        const c = b.draw?.(x, y) || b.colour;
+        px.set([...c, 255], ((y0 + y) * w + x) * 4);
+      }
+    y0 += b.h;
+  }
+  return { px, h };
+}
+const WHITE = [255, 255, 255];
+const BLACK = [0, 0, 0];
+const busy = (x, y) => ((x * 7 + y * 13) % 5 === 0 ? [20, 40, 60] : undefined); // text-like
+
+test('flatRows: one colour is flat, a row through text, a 1 px line or a lone dot is not', () => {
+  const w = 40;
+  const { px, h } = bands(w, [
+    { h: 2, colour: WHITE },
+    { h: 1, colour: WHITE, draw: busy },
+    { h: 1, colour: WHITE, draw: (x) => (x === 20 ? [200, 200, 200] : undefined) }, // a lone dot
+    { h: 1, colour: [238, 238, 238] }, // a thin grey line, flat on its own
+    { h: 1, colour: [254, 255, 254] }, // within the tolerance of 2
+  ]);
+  const rows = flatRows(px, w, h);
+  assert.deepEqual([...rows].map((r) => (r < 0 ? 'x' : r.toString(16))), ['ffffff', 'ffffff', 'x', 'x', 'eeeeee', 'fefffe']);
+});
+
+test('trimPlan: the first screen is kept even when it is empty', () => {
+  const rows = new Int32Array(2000).fill(0xffffff);
+  const p = trimPlan(rows, { want: 1440, keep: 600, minRun: 300, leave: 40 });
+  assert.deepEqual(p.segments, [[0, 620]]); // the first 600 and 20 rows of the run, then the run ends the source
+  assert.equal(p.cuts, 1);
+});
+
+test('trimPlan: a long flat run below the first screen is cut, leaving 40 rows across the join', () => {
+  const rows = new Int32Array(3000).fill(-1);
+  rows.fill(0x000000, 800, 1600); // 800 rows of black
+  const p = trimPlan(rows, { want: 1440, keep: 600, minRun: 300, leave: 40 });
+  assert.deepEqual(p.segments, [[0, 820], [1580, 2200]]);
+  assert.equal(p.height, 1440);
+  assert.equal(p.cut, 760);
+});
+
+test('trimPlan: a short run, or a run of changing colours, is kept', () => {
+  const rows = new Int32Array(2000).fill(-1);
+  rows.fill(0xffffff, 700, 950); // 250 rows: under minRun
+  for (let y = 1100; y < 1700; y += 1) rows[y] = ((y - 1100) * 0x010101) & 0xffffff; // a gradient
+  const p = trimPlan(rows, { want: 1440, keep: 600, minRun: 300, leave: 40 });
+  assert.deepEqual(p.segments, [[0, 1440]]);
+  assert.equal(p.cuts, 0);
+});
+
+test('trimPlan: a sparse design (a lone line every 100 rows) is never cut', () => {
+  const w = 60;
+  const { px, h } = bands(w, [{ h: 2400, colour: BLACK, draw: (x, y) => (y % 100 === 0 && x > 10 && x < 20 ? [90, 90, 90] : undefined) }]);
+  const p = trimPlanAt(flatRows(px, w, h), 2 / 3, 1440);
+  assert.equal(p.cuts, 0);
+});
+
+test('trimPlanAt: the owner rule in page px, at the picture scale (960 for a 1440 window)', () => {
+  const rows = new Int32Array(1440 * 2).fill(-1);
+  rows.fill(0x123456, 700, 1100); // 400 rows = 600 page px: over 450
+  const p = trimPlanAt(rows, 2 / 3, 1440);
+  assert.deepEqual(p.segments, [[0, 720], [1080, 1800]]);
+  rows.fill(-1);
+  rows.fill(0x123456, 700, 980); // 280 rows = 420 page px: kept
+  assert.equal(trimPlanAt(rows, 2 / 3, 1440).cuts, 0);
+});
+
+test('applyTrim and edgeColour: the kept rows stacked, and the bottom colour', () => {
+  const w = 4;
+  const { px } = bands(w, [{ h: 3, colour: [10, 20, 30] }, { h: 5, colour: WHITE }, { h: 9, colour: [1, 2, 3] }]);
+  const out = applyTrim(px, w, [[0, 3], [8, 17]]);
+  assert.equal(out.height, 12);
+  assert.deepEqual([...out.rgba.subarray(0, 4)], [10, 20, 30, 255]);
+  assert.deepEqual([...out.rgba.subarray(3 * w * 4, 3 * w * 4 + 4)], [1, 2, 3, 255]);
+  assert.equal(edgeColour(out.rgba, w, out.height), '#010203');
+  const { px: mixed, h } = bands(w, [{ h: 8, colour: [250, 0, 0], draw: (x) => (x === 0 ? [0, 0, 255] : undefined) }]);
+  assert.equal(edgeColour(mixed, w, h), '#fa0000'); // the median ignores a stray column
 });

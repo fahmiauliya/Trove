@@ -1,6 +1,7 @@
 // The popup: one card that is the Trove tile you are about to make.
 // Views: loading · ready · already · saving · saved · error · setup · blocked.
-// Saves run in background.js, so Esc can close the popup while one is going.
+// Saves and the tall picture run in background.js, so Esc can close the popup while
+// one is going: Save can be pressed while the tall picture is still coming.
 
 import {
   canonicalTag,
@@ -8,7 +9,12 @@ import {
   findDuplicate,
   folderNames,
   getSlug,
+  guessPageType,
   isSavableUrl,
+  normalizeUrl,
+  PAGE_TYPES,
+  pageTypeLabel,
+  QUICK_TYPES,
   listTags,
   subfolders,
   suggestForPage,
@@ -17,6 +23,7 @@ import {
 } from './lib/core.js';
 import { createClient } from './lib/github.js';
 import { captureSettled, retakeShot, screenshotToWebp } from './lib/image.js';
+import { captureTab as captureWindow, withoutConsent as cleanWhile } from './lib/tall.js';
 import { getSettings } from './lib/settings.js';
 
 // The public site (Vercel deploys it from main).
@@ -33,6 +40,11 @@ const el = {
   cardTags: $('card-tags'),
   shot: $('shot'),
   shotEmpty: $('shot-empty'),
+  media: $('media'),
+  secs: $('secs'),
+  typeField: $('type-field'),
+  types: $('types'),
+  typeGuess: $('type-guess'),
   shotHint: $('shot-hint'),
   retake: $('retake'),
   shotHintText: document.querySelector('#shot-hint .shot-hint__text'),
@@ -63,6 +75,7 @@ const ICON = {
   bookmark: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M4 2.5h8v11l-4-3-4 3z"/></svg>',
   offline: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2 6.5a9 9 0 0 1 12 0M4.3 9a5.5 5.5 0 0 1 7.4 0M2 2l12 12"/></svg>',
   lock: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>',
+  retry: '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M9.8 4.6A4 4 0 1 0 10 7"/><path d="M10 2v2.8H7.2"/></svg>',
   alert: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 4.8v3.6M8 10.8v.4"/></svg>',
 };
 
@@ -93,6 +106,13 @@ const s = {
   shotUrl: '',
   savedShotUrl: '',
   useNewShot: true,
+  shotEdge: '', // the colour along the bottom of the screenshot (#rrggbb)
+  // Bookmarks v2: one tall picture of the top of the page (960 × 1440), taken by
+  // background.js: { status: 'loading' | 'ok' | 'failed', webp, k, n }, frame k of n
+  tall: null,
+  pageType: 'other',
+  typeGuessed: true, // the type is the guess from the address, not picked
+  typesOpen: false, // all 13 types are showing
   // already in Trove
   dup: null, // { node, trail, path }
   original: null, // { name, tags, path }
@@ -144,6 +164,7 @@ function isDirty() {
     s.name.trim() !== s.original.name ||
     s.tags.join('\n') !== s.original.tags.join('\n') ||
     !same(s.folderPath, s.original.path) ||
+    s.pageType !== s.original.pageType ||
     s.newSelected ||
     (s.useNewShot && Boolean(s.webpB64))
   );
@@ -245,9 +266,12 @@ function render() {
   renderCard(editable);
 
   const fields = v === 'ready' || v === 'loading' || (v === 'already' && s.editFields);
+  el.typeField.hidden = !fields;
   el.folderField.hidden = !fields;
-  el.tagsField.hidden = !fields;
+  // While all 13 types are open, the tag suggestions wait until one is picked.
+  el.tagsField.hidden = !fields || s.typesOpen;
   if (fields) {
+    renderTypes();
     renderFolders();
     renderSuggest();
   }
@@ -289,6 +313,7 @@ function renderCard(editable) {
   el.shot.hidden = !src;
   el.shotEmpty.hidden = Boolean(src);
   if (src && el.shot.getAttribute('src') !== src) el.shot.src = src;
+  renderTall(Boolean(src && src === s.shotUrl && s.tall));
   // Still a loading screen after the retries: say so on the screenshot, with Retake.
   showShotHint(Boolean(src && src === s.shotUrl && s.shotFlat && (v === 'ready' || v === 'already' || v === 'loading')));
   const hintText = s.retakeFlat ? 'Still looks blank. Try again in a moment.' : 'Looks blank, the page may still be loading.';
@@ -311,6 +336,64 @@ function renderCard(editable) {
   if (v === 'setup') el.path.textContent = 'Saving writes to your Trove repo on GitHub, so it needs a token.';
   else if (v === 'blocked') el.path.textContent = 'Open a website (http or https) and click the button again.';
   else el.path.textContent = pathLabel();
+  // All 13 types open is the tallest popup; the folder chips below already name the folder.
+  el.path.hidden = s.typesOpen && v !== 'setup' && v !== 'blocked';
+}
+
+// The top capture takes two thirds of the width and the tall picture stands on the
+// right. While it is coming it shimmers; when it failed it offers Try again (Save
+// still works without it).
+let tallKey = '';
+function renderTall(on) {
+  el.media.classList.toggle('card__media--cap', on);
+  el.secs.hidden = !on;
+  const t = s.tall;
+  const key = on ? `${t.status}:${t.webp?.size || 0}` : '';
+  if (key === tallKey) return;
+  tallKey = key;
+  const hadFocus = el.secs.contains(document.activeElement);
+  el.secs.textContent = '';
+  if (!on) return;
+  if (t.status === 'ok') {
+    const span = node('span', { class: 'cap__sec cap__tall' });
+    span.append(node('img', { src: t.webp.dataUrl, alt: 'The page from the top, as one tall picture' }));
+    el.secs.append(span);
+  } else if (t.status === 'failed') {
+    el.secs.append(node('button', { type: 'button', class: 'cap__sec cap__tall is-failed', 'aria-label': 'The tall picture of the page was not captured. Try again, or save without it', onclick: () => retryTall() }, `${ICON.retry}Try again`));
+  } else el.secs.append(node('span', { class: 'cap__sec cap__tall is-loading', 'aria-hidden': 'true' }));
+  if (hadFocus) el.secs.firstChild?.focus?.({ preventScroll: true });
+}
+
+// Page type: three chips (Landing, Portfolio, Blog Post, or the chosen type in the
+// third place) and "10 more", which opens all 13 in place.
+function renderTypes() {
+  const row = el.types;
+  const focusKey = row.contains(document.activeElement) ? document.activeElement.dataset.key : null;
+  row.textContent = '';
+  const ids = s.typesOpen ? PAGE_TYPES.map(([id]) => id) : QUICK_TYPES.includes(s.pageType) ? QUICK_TYPES : [...QUICK_TYPES.slice(0, 2), s.pageType];
+  for (const id of ids) {
+    row.append(node('button', { type: 'button', class: 'chip', role: 'radio', 'aria-checked': String(s.pageType === id), 'data-key': `t:${id}`, onclick: () => pickType(id) }, esc(pageTypeLabel(id))));
+  }
+  if (!s.typesOpen) {
+    row.append(node('button', { type: 'button', class: 'chip chip--more', 'data-key': 'more', 'aria-expanded': 'false', onclick: () => openTypes() }, `${PAGE_TYPES.length - ids.length} more`));
+  }
+  el.typeGuess.hidden = !s.typeGuessed;
+  if (focusKey) (row.querySelector(`[data-key="${CSS.escape(focusKey)}"]`) || row.querySelector('[aria-checked="true"]'))?.focus({ preventScroll: true });
+}
+
+function openTypes() {
+  s.typesOpen = true;
+  render();
+  focusInCode(el.types.querySelector('[aria-checked="true"]') || el.types.querySelector('.chip'));
+}
+
+function pickType(id) {
+  const wasOpen = s.typesOpen;
+  s.pageType = id;
+  s.typeGuessed = false;
+  s.typesOpen = false;
+  render();
+  if (wasOpen) focusInCode(el.types.querySelector(`[data-key="t:${CSS.escape(id)}"]`));
 }
 
 function folderChip(label, checked, onclick, extra = {}) {
@@ -420,13 +503,19 @@ function renderMessages() {
     el.done.textContent =
       s.mode === 'update' && !(s.useNewShot && s.webpB64)
         ? `Saving the changes to ${chosenLabel()}.`
-        : `Uploading the screenshot and adding it to ${chosenLabel()}.`;
+        : tallComing()
+          ? `Finishing the tall picture, then adding it to ${chosenLabel()}.`
+          : `Uploading the screenshot and adding it to ${chosenLabel()}.`;
     el.hint.hidden = false;
     el.hint.textContent = 'Esc closes, saving carries on';
+  } else if ((v === 'ready' || v === 'already') && tallComing()) {
+    // A small progress line: the tall picture is still being taken, Save need not wait.
+    el.hint.hidden = false;
+    el.hint.textContent = s.tall.n ? `Taking the tall picture, ${Math.max(1, s.tall.k)} of ${s.tall.n}` : 'Taking the tall picture';
   } else if (v === 'saved') {
     el.done.hidden = false;
     const where = s.result.newName || folderNames(s.tree, s.result.folderPath).at(-1) || 'Bookmarks';
-    const lead = s.mode === 'update' ? `Changes saved in ${where}` : `Saved to ${where}`;
+    const lead = s.mode === 'update' ? `Changes saved in ${where}` : `Saved to ${where} as ${/^[aeiou]/i.test(pageTypeLabel(s.pageType)) ? 'an' : 'a'} ${pageTypeLabel(s.pageType)} page`;
     if (s.result.branch === 'main') el.done.innerHTML = `<strong>${esc(lead)}.</strong> It shows on the live site in about a minute.`;
     else el.done.innerHTML = `<strong>${esc(lead)}</strong> on the ${esc(s.result.branch)} branch. The live site only shows main.`;
   } else if (v === 'already') {
@@ -545,19 +634,55 @@ async function activeTab() {
 async function capture() {
   try {
     // A flat capture is most likely a loading screen: wait and take it again.
-    const { shot: webp, flat } = await captureSettled(takeShot);
+    const { shot: webp, flat } = await withoutConsent(() => captureSettled(takeShot));
     useShot(webp, flat);
   } catch (err) {
     console.warn('Trove: no screenshot', err?.message);
   }
 }
 
-function takeShot() {
-  return chrome.tabs.captureVisibleTab(s.tab.windowId, { format: 'png' }).then(screenshotToWebp);
+// Cookie and consent banners and scrollbars are hidden (with CSS, nothing is clicked)
+// while the captures are taken, then brought back once the last capture in the page
+// (here or the tall picture in background.js) is done.
+const withoutConsent = (run) => cleanWhile(s.tab.id, run);
+const takeShot = () => captureWindow(s.tab.windowId).then((png) => screenshotToWebp(png));
+
+// The tall picture: background.js takes it (see lib/tall.js) and tells the popup how
+// far it is. It starts as soon as the top screenshot is in.
+const tallComing = () => s.tall?.status === 'loading';
+function useTall(state) {
+  if (!state) return;
+  s.tall = state;
+  render();
+}
+chrome.runtime.onMessage.addListener((msg) => {
+  if (msg?.type === 'tall' && msg.tabId === s.tab?.id && msg.url === normalizeUrl(s.url)) useTall(msg.state);
+});
+
+async function startTall(again = false) {
+  const state = await chrome.runtime.sendMessage({ type: 'tall-start', tab: { id: s.tab.id, windowId: s.tab.windowId }, url: s.url, again }).catch(() => null);
+  useTall(state);
+}
+
+async function retryTall() {
+  if (tallComing()) return;
+  await startTall(true);
+  const b = el.secs.querySelector('button');
+  if (b) focusInCode(b);
+  else if (el.secs.contains(document.activeElement) || document.activeElement === document.body) focusPrimary();
+}
+
+// What a save sends with the preview: background.js adds the tall picture (waiting for
+// it when it is still coming); a failed one is left out. The edge colour is the
+// screenshot's until the tall picture's replaces it.
+function shotsForSave() {
+  const tall = s.tall && s.tall.status !== 'failed' ? { tallTab: s.tab.id } : {};
+  return { ...tall, edge: s.shotEdge || undefined };
 }
 
 function useShot(webp, flat) {
   s.shotFlat = flat;
+  s.shotEdge = webp.edge || '';
   s.webpB64 = webp.base64;
   s.shotUrl = webp.dataUrl;
   el.shot.dataset.bytes = String(webp.size);
@@ -570,7 +695,7 @@ async function retake() {
   s.retaking = true;
   render();
   try {
-    const { shot, flat } = await retakeShot(takeShot);
+    const { shot, flat } = await withoutConsent(() => retakeShot(takeShot));
     if (!flat) crossfadeShot(shot.dataUrl);
     s.retakeFlat = flat;
     useShot(shot, flat);
@@ -612,7 +737,9 @@ async function load() {
     s.tags = [...(dup.node.tags || [])];
     s.folderPath = [...dup.path];
     s.browse = dup.path.slice(0, -1);
-    s.original = { name: dup.node.name, tags: [...s.tags], path: [...dup.path] };
+    s.pageType = dup.node.pageType || guessPageType(s.url);
+    s.typeGuessed = !dup.node.pageType;
+    s.original = { name: dup.node.name, tags: [...s.tags], path: [...dup.path], pageType: s.pageType };
     s.useNewShot = false;
     s.view = 'already';
     render();
@@ -637,7 +764,8 @@ async function load() {
   }
   s.view = 'ready';
   render();
-  focusPrimary();
+  // Not while the owner is already typing in a field (the form shows while loading).
+  if (!document.activeElement || document.activeElement === document.body || document.activeElement === el.primary) focusPrimary();
 }
 
 function focusPrimary() {
@@ -657,6 +785,9 @@ async function save() {
     folderPath: s.folderPath,
     newFolder: s.newSelected && s.newFolder ? s.newFolder.name : '',
     webp: s.mode === 'new' || s.useNewShot ? s.webpB64 : null,
+    // An older bookmark keeps no type until one is picked (no guessed types on old entries).
+    pageType: s.mode === 'new' || !s.typeGuessed ? s.pageType : undefined,
+    ...(s.mode === 'new' || s.useNewShot ? shotsForSave() : {}),
   };
   s.view = 'saving';
   render();
@@ -683,6 +814,14 @@ function finish(res, req) {
   focusInCode(el.primary);
 }
 
+// A save that failed after its popup closed: try it again as it was sent.
+async function resave() {
+  s.view = 'saving';
+  render();
+  const res = await chrome.runtime.sendMessage({ type: 'resave', url: s.url }).catch(() => null);
+  finish(res, null);
+}
+
 function seeInTrove() {
   const r = s.result;
   const id = r ? r.entry.id : s.dup.node.id;
@@ -706,6 +845,7 @@ function primaryAction() {
       break;
     case 'error':
       if (['token', 'access', 'branch', 'notfound'].includes(s.error.kind)) chrome.runtime.openOptionsPage();
+      else if (s.error.action === 'resave') resave();
       else if (s.error.action === 'save') save();
       else load();
       break;
@@ -797,6 +937,7 @@ async function init() {
   }
   s.url = s.tab.url;
   s.name = trimTitle(s.title, s.url) || cleanUrl(s.url);
+  s.pageType = guessPageType(s.url);
   const [settings, stored] = await Promise.all([getSettings(), chrome.storage.local.get({ lastFolder: [] })]);
   s.settings = settings;
   s.lastFolder = Array.isArray(stored.lastFolder) ? stored.lastFolder : [];
@@ -808,6 +949,20 @@ async function init() {
   }
   render();
   await capture();
+  // The tall picture is taken in the background while GitHub loads and the owner picks
+  // the type, tags and folder; Save does not wait for it.
+  startTall();
+  // A save of this page that failed after its popup closed: show its error, with Try again.
+  const lost = await chrome.runtime.sendMessage({ type: 'failed', url: s.url }).catch(() => null);
+  if (lost) {
+    s.mode = lost.mode || 'new';
+    s.name = lost.name || s.name;
+    s.tags = [...(lost.tags || [])];
+    errorState(lost.error, 'resave');
+    render();
+    focusInCode(el.primary);
+    return;
+  }
   // A save of this page may still be running from a popup that was closed.
   const pending = await chrome.runtime.sendMessage({ type: 'pending', url: s.url }).catch(() => false);
   if (pending) {

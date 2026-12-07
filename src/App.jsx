@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { tabs } from './data/references.js';
 import { flattenItems, hashFor, isTree, parseHash, tagLabel, tagSlug } from './lib/references.js';
+import { EMPTY_FILTER, clearFilterParams, isFiltering, popLast, readFilter, writeFilter } from './lib/bookmarkFilters.js';
 import { TagFilterContext } from './components/Card.jsx';
 import { CloseIcon } from './components/Icons.jsx';
 import Header from './components/Header.jsx';
@@ -32,7 +33,22 @@ export default function App() {
   const tabId = route.tabId;
   const [dialog, setDialog] = useState(null); // null | 'random' | 'request'
   // Tag filter for the current tab, mirrored in the URL as ?tag=slug.
-  const [tag, setTagState] = useState(() => new URLSearchParams(window.location.search).get('tag') || null);
+  // (The Bookmarks tab reads ?tag= as one of its own tag filters instead.)
+  const [tag, setTagState] = useState(() => (parseHash(window.location.hash).tabId === 'bookmarks' ? null : new URLSearchParams(window.location.search).get('tag') || null));
+  // Bookmarks filters (page types, tags, sort), mirrored in the URL as
+  // ?type=landing,pricing&tags=grid,3d&sort=oldest.
+  const [bmFilter, setBmFilterState] = useState(() => (parseHash(window.location.hash).tabId === 'bookmarks' ? readFilter(window.location.search) : EMPTY_FILTER));
+  const bmFilterRef = useRef(bmFilter);
+  const setBmFilter = useCallback((next) => {
+    const value = typeof next === 'function' ? next(bmFilterRef.current) : next;
+    bmFilterRef.current = value;
+    setBmFilterState(value);
+    window.history.replaceState(null, '', writeFilter(window.location.href, value));
+  }, []);
+  useEffect(() => {
+    // Rewrite an old ?tag= link to the Bookmarks form once.
+    if (isFiltering(bmFilterRef.current)) window.history.replaceState(null, '', writeFilter(window.location.href, bmFilterRef.current));
+  }, []);
   const setTag = useCallback((slug) => {
     setTagState(slug);
     const url = new URL(window.location.href);
@@ -68,6 +84,9 @@ export default function App() {
     // eslint-disable-next-line no-use-before-define
     const target = tabs.some((t) => t.id === id) ? id : tabs[0].id;
     setTag(null);
+    bmFilterRef.current = EMPTY_FILTER;
+    setBmFilterState(EMPTY_FILTER);
+    window.history.replaceState(null, '', clearFilterParams(window.location.href));
     const next = hashFor(target);
     if (window.location.hash !== next) {
       window.location.hash = next;
@@ -132,6 +151,7 @@ export default function App() {
       }
       if (e.key === 'Escape') {
         if (dialog) setDialog(null);
+        else if (tab.id === 'bookmarks' && isFiltering(bmFilterRef.current) && !document.querySelector('.bsheet-root, .cmenu')) setBmFilter(popLast(bmFilterRef.current));
         else if (tag && !e.target?.closest?.('[data-canvas]')) setTag(null);
         return;
       }
@@ -146,7 +166,7 @@ export default function App() {
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [dialog, selectTab, tag, setTag]);
+  }, [dialog, selectTab, tag, setTag, tab.id, setBmFilter]);
 
   function goHome() {
     selectTab(tabs[0].id);
@@ -203,22 +223,24 @@ export default function App() {
         return;
       }
       setTag(null);
+      if (entry.kind === 'bookmark') setBmFilter((f) => ({ ...EMPTY_FILTER, sort: f.sort }));
       pendingShow.current = entry.item.key;
       const next = entry.kind === 'bookmark' ? hashFor('bookmarks', entry.folderIds) : hashFor(entry.tabId);
       if (window.location.hash !== next) window.location.hash = next;
       else revealPending();
     },
-    [focusCanvas, revealPending, setTag]
+    [focusCanvas, revealPending, setTag, setBmFilter]
   );
   const revealItem = useCallback(
     (item) => {
       setTag(null);
+      if (item.tabId === 'bookmarks') setBmFilter((f) => ({ ...EMPTY_FILTER, sort: f.sort }));
       pendingShow.current = item.key;
       const next = item.tabId === 'bookmarks' ? hashFor('bookmarks', item.folderIds || []) : hashFor(item.tabId);
       if (window.location.hash !== next) window.location.hash = next;
       else revealPending();
     },
-    [revealPending, setTag]
+    [revealPending, setTag, setBmFilter]
   );
   const searchActions = useMemo(() => ({ selectTab, goToFolder, focusCanvas, showItem, openRequest: () => setDialog('request') }), [selectTab, goToFolder, focusCanvas, showItem]);
 
@@ -272,7 +294,7 @@ export default function App() {
         ) : (
           <div className="content container--wide">
             {isTree(tab) ? (
-              <BookmarksView tab={tab} folderIds={route.folderIds} tag={tag} tagLabel={tag ? tagLabel(tag) : ''} onOpenFolder={openFolder} onClearTag={() => setTag(null)} onReveal={revealItem} />
+              <BookmarksView tab={tab} folderIds={route.folderIds} filter={bmFilter} setFilter={setBmFilter} onOpenFolder={openFolder} onReveal={revealItem} />
             ) : tab.id === 'components' ? (
               <ComponentsGrid items={(tab.sections || []).flatMap((section) => itemsBySection.get(section.id) || [])} />
             ) : (
