@@ -296,7 +296,6 @@ function renderCard(editable) {
   el.retake.setAttribute('aria-disabled', String(s.retaking));
   if (s.retaking) el.retake.setAttribute('aria-busy', 'true');
   else el.retake.removeAttribute('aria-busy');
-  el.retake.textContent = s.retaking ? 'Retaking…' : 'Retake';
 
   // name
   const staticName = v === 'saved' || v === 'setup' || v === 'blocked';

@@ -112,6 +112,23 @@ try {
     await cdp.detach();
     return h;
   };
+  // The note's status text as lines of words (each word placed by its own Range).
+  const noteLines = (popup) => popup.evaluate(() => {
+    const p = document.querySelector('#shot-hint [role=status]');
+    const t = p.firstChild;
+    const lines = [];
+    for (const m of t.textContent.matchAll(/\S+/g)) {
+      const r = document.createRange();
+      r.setStart(t, m.index);
+      r.setEnd(t, m.index + m[0].length);
+      const top = Math.round(r.getClientRects()[0].top);
+      const line = lines.find((l) => Math.abs(l.top - top) < 4);
+      if (line) line.words.push(m[0]);
+      else lines.push({ top, words: [m[0]] });
+    }
+    return lines.map((l) => l.words.join(' '));
+  });
+  const twoLinesNoOrphan = (lines) => lines.length === 2 && lines[1].split(' ').length > 1;
   // Is a focus ring drawn on this element right now?
   const ringShown = (popup, sel) => popup.evaluate((q) => {
     const st = getComputedStyle(document.querySelector(q));
@@ -299,6 +316,9 @@ try {
   ok(geo.h === 28 && geo.hit === 'retake', `Retake is 28px tall and still takes a click 5px outside it (hit area via ::before)`);
   ok(geo.gap >= 8, `the focus ring has room inside the note (${geo.gap}px right of Retake)`);
   ok(!/transition:\s*all/.test(readFileSync(join(extDir, 'popup.css'), 'utf8')), 'no transition: all in popup.css');
+  const flatLines = await noteLines(popup);
+  ok(twoLinesNoOrphan(flatLines), `“Looks blank…” fits in 2 lines, no lone last word: ${flatLines.map((l) => `“${l}”`).join(' / ')}`);
+  ok((await popup.$eval('#retake', (b) => b.offsetWidth)) <= 68, `Retake is about 64px wide (${await popup.$eval('#retake', (b) => b.offsetWidth)}px)`);
   const flatH = await shot(popup, '01c-ready-flat-hint');
   ok(flatH <= 600, `the popup with the note fits in 600px (${flatH}px)`);
   const commitsBefore = gh.commits.size;
@@ -307,14 +327,18 @@ try {
     const b = document.querySelector('#retake');
     const w = b.offsetWidth;
     b.click(); // render runs before the capture's first await
-    return { w, wBusy: b.offsetWidth, fits: (() => { const c = b.cloneNode(true); c.style.minWidth = '0'; c.style.position = 'absolute'; b.parentNode.append(c); const r = c.getBoundingClientRect().width; c.remove(); return r <= w; })(), label: b.textContent, busy: b.getAttribute('aria-busy'), disabled: b.getAttribute('aria-disabled') };
+    return { w, wBusy: b.offsetWidth, label: b.textContent, busy: b.getAttribute('aria-busy'), disabled: b.getAttribute('aria-disabled') };
   });
-  ok(busy.label === 'Retaking…' && busy.busy === 'true' && busy.disabled === 'true' && busy.w === busy.wBusy && busy.fits, `while retaking: “Retaking…”, aria-busy, same width that fits the label (${busy.w}px)`);
+  ok(busy.label === 'Retake' && busy.busy === 'true' && busy.disabled === 'true' && busy.w === busy.wBusy, `while retaking: label stays “Retake”, aria-busy and aria-disabled, same width (${busy.w}px)`);
+  const busyFade = await popup.$eval('#retake', (b) => [getComputedStyle(b).transitionProperty, getComputedStyle(b).transitionDuration]);
+  ok(/opacity/.test(busyFade[0]) && busyFade[1].includes('0.12s') && !/\ball\b/.test(busyFade[0]) && /shot-hint__retake\[aria-disabled="true"\][^}]*opacity: \.6/.test(readFileSync(join(extDir, 'popup.css'), 'utf8')), `the busy chip dims to 0.6 with a 120ms opacity transition (${busyFade.join(' / ')})`);
   await popup.waitForFunction(() => document.querySelector('#retake').textContent === 'Retake' && document.querySelector('#retake').getAttribute('aria-disabled') === 'false');
   ok(!(await popup.$eval('#shot-hint', (h) => h.hidden)), 'Retake on a page that is still flat keeps the note');
   ok(!(await popup.$eval('#retake', (b) => b.hasAttribute('aria-busy'))), 'aria-busy is cleared after the retake');
   ok((await text(popup, '#shot-hint [role=status]')) === 'Still looks blank. Try again in a moment.', 'a still-flat Retake changes the note to “Still looks blank. Try again in a moment.”');
   ok((await popup.evaluate(() => document.querySelector('#shot-hint').getBoundingClientRect().height)) <= geo.noteH + 1, 'the note does not grow with the new text');
+  const stillLines = await noteLines(popup);
+  ok(twoLinesNoOrphan(stillLines), `“Still looks blank…” fits in 2 lines, no lone last word: ${stillLines.map((l) => `“${l}”`).join(' / ')}`);
   await shot(popup, '01f-ready-still-blank');
   // Keyboard: the ring shows on Retake once the keyboard moved focus there.
   await popup.keyboard.press('Shift+Tab');

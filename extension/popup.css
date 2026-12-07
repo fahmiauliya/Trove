@@ -81,16 +81,17 @@ button.tag:active { background: var(--surface-hover); }
 .tag svg { width: 10px; height: 10px; opacity: .6; }
 .card__media { position: relative; display: flex; justify-content: center; padding: var(--space-2) 0; }
 /* On the screenshot when it still looks like a loading screen after the retries. */
-.shot-hint { position: absolute; left: calc(12.5% + var(--space-2)); right: calc(12.5% + var(--space-2)); bottom: calc(var(--space-2) * 2); display: flex; align-items: center; gap: var(--space-2); padding: 6px var(--space-2) 6px var(--space-2); border-radius: var(--radius-sm); }
-.shot-hint__text { flex: 1; min-width: 0; margin: 0; font-size: var(--text-xs); line-height: 1.35; color: var(--text); }
+/* 6px in from the image's sides: the text then fits both sentences in two lines. */
+.shot-hint { position: absolute; left: calc(12.5% + 6px); right: calc(12.5% + 6px); bottom: calc(var(--space-2) * 2); display: flex; align-items: center; gap: var(--space-2); padding: 6px var(--space-2) 6px var(--space-2); border-radius: var(--radius-sm); }
+.shot-hint__text { flex: 1; min-width: 0; margin: 0; font-size: var(--text-xs); line-height: 1.35; color: var(--text); text-wrap: pretty; } /* two lines, no lone last word */
 /* A button on the glass: 28px tall with a ~40px hit area (::before) that doesn't grow the note.
-   The note's 8px right padding leaves room for the 2px ring at 2px offset. min-width fits
-   "Retaking…" so the label change doesn't move anything. */
-.shot-hint .shot-hint__retake { position: relative; height: 28px; min-width: 84px; justify-content: center; padding: 0 var(--space-3); background: var(--surface-hover); color: var(--text); font-size: var(--text-xs); transition: background-color var(--ease-hover); }
+   The note's 8px right padding leaves room for the 2px ring at 2px offset. While a retake
+   runs the label stays "Retake" and the chip dims, so its width never changes. */
+.shot-hint .shot-hint__retake { position: relative; height: 28px; padding: 0 var(--space-3); background: var(--surface-hover); color: var(--text); font-size: var(--text-xs); transition: background-color var(--ease-hover), opacity 120ms ease; }
 .shot-hint .shot-hint__retake::before { content: ""; position: absolute; inset: -6px; }
 .shot-hint .shot-hint__retake:hover { background: var(--line); }
 .shot-hint .shot-hint__retake:active { background-color: var(--line); background-image: linear-gradient(var(--ink-05), var(--ink-05)); }
-.shot-hint .shot-hint__retake[aria-disabled="true"] { cursor: default; color: var(--chip-text); background: var(--surface); }
+.shot-hint .shot-hint__retake[aria-disabled="true"] { cursor: default; background: var(--surface); opacity: .6; }
 /* Motion: transform and opacity only. The note rises in, fades out; a retake crossfades the screenshot. */
 .shot-hint--in { animation: shot-hint-in 160ms ease-out both; }
 .shot-hint--out { animation: fade-out 120ms ease both; pointer-events: none; }
