@@ -34,8 +34,18 @@ writeFileSync(join(extDir, 'manifest.json'), JSON.stringify(manifest, null, 2));
 // The real tree, plus one subfolder so stepping into folders can be tested.
 const tree = JSON.parse(fileText);
 tree.find((n) => n.id === 'website-reference').children.unshift({ type: 'folder', id: 'icons', name: 'Icons', children: [] });
-const gh = fakeGitHub({ branch: BRANCH, text: `${JSON.stringify(tree, null, 2)}\n` });
-const net = { offline: false, patchDelay: 0 };
+// Two bookmarks already in Trove with a saved screenshot and no tall picture, like Active
+// Theory, Cartier and Time Re:imagined were: re-saving them must add the tall picture.
+const RESAVE = ['https://resave.test/work', 'https://resave-cut.test/lobby'];
+for (const url of RESAVE) tree.push({ type: 'bookmark', id: new URL(url).hostname.split('.')[0], name: `Old ${new URL(url).hostname}`, url, tags: ['3D'], edge: '#000000' });
+const oldShot = readFileSync(new URL('../icons/icon-16.png', import.meta.url)).toString('base64');
+const gh = fakeGitHub({
+  branch: BRANCH,
+  text: `${JSON.stringify(tree, null, 2)}\n`,
+  files: { 'public/previews/resave-test-work.webp': oldShot, 'public/previews/resave-cut-test-lobby.webp': oldShot },
+});
+// holdPatch: a promise the commit's last step (moving the branch) waits for; abortPatch drops it.
+const net = { offline: false, patchDelay: 0, holdPatch: null, patchSeen: false, abortPatch: false };
 
 let failures = 0;
 const ok = (cond, msg) => {
@@ -59,6 +69,9 @@ try {
   await context.route('https://api.github.com/**', async (route) => {
     const req = route.request();
     if (net.offline) return route.abort('internetdisconnected');
+    if (req.method() === 'PATCH') net.patchSeen = true;
+    if (req.method() === 'PATCH' && net.holdPatch) await net.holdPatch;
+    if (req.method() === 'PATCH' && net.abortPatch) return route.abort('connectionreset').catch(() => {});
     if (req.method() === 'PATCH' && net.patchDelay) await wait(net.patchDelay);
     const auth = req.headers().authorization;
     const res = await gh.fetch(req.url(), { method: req.method(), headers: auth ? { Authorization: auth } : {}, body: req.postData() || undefined });
@@ -572,6 +585,131 @@ try {
     const e = JSON.parse(gh.blobs.get(gh.fileAt(h, BOOKMARKS_PATH)).content).at(-1);
     ok(h !== headBeforeRetry && e.url === 'https://bg-fail.test' && e.pageType === 'portfolio' && e.tall === '/previews/bg-fail-test-tall.webp' && Boolean(gh.fileAt(h, 'public/previews/bg-fail-test-tall.webp')), 'Try again commits the save as it was sent: its type and tall picture');
   }
+  await popup.close();
+
+
+  // ---- Re-saving a bookmark already in Trove, with a new tall picture ----
+  // The owner's case: an old bookmark (saved screenshot, no tall picture), "Use today’s
+  // screenshot", Save changes, and the popup closed at once. Chrome stops the extension's
+  // service worker when it has been idle for about 30 s, and the tall picture it held
+  // went with it, so the save left it out (or, cut off mid-save, nothing reached GitHub
+  // and nothing said so).
+  const stopWorker = async () => {
+    const cdp = await context.newCDPSession(extPage);
+    await cdp.send('ServiceWorker.enable');
+    await cdp.send('ServiceWorker.stopAllWorkers');
+    await cdp.detach();
+  };
+  const entryAt = (h, url) => {
+    const find = (nodes) => { for (const n of nodes) { if (n.url === url) return n; if (n.children) { const f = find(n.children); if (f) return f; } } return null; };
+    return find(JSON.parse(gh.blobs.get(gh.fileAt(h, BOOKMARKS_PATH)).content));
+  };
+  const badgeText = () => extPage.evaluate(() => chrome.action.getBadgeText({}));
+  // The tall picture of that tab is taken (background.js says so), ok or failed.
+  const tallDone = async (t, url) => {
+    for (let i = 0; i < 150; i += 1) {
+      const st = await extPage.evaluate(({ t, url }) => chrome.runtime.sendMessage({ type: 'tall-state', tabId: t, url }), { t, url });
+      if (st && st.status !== 'loading') return st.status;
+      await wait(200);
+    }
+    return 'loading';
+  };
+  await context.route('https://resave.test/**', (route) => route.fulfill({ contentType: 'text/html', body: longPage('Resave') }));
+  await context.route('https://resave-cut.test/**', (route) => route.fulfill({ contentType: 'text/html', body: longPage('Resave cut') }));
+
+  tabId = await visit(RESAVE[0]);
+  popup = await openPopup(tabId);
+  await popup.waitForSelector('#swap-shot', { timeout: 20000 });
+  ok((await tallDone(tabId, RESAVE[0])) === 'ok', 'its tall picture is taken in the background');
+  ok((await text(popup, '#swap-shot')) === 'Use today’s screenshot' && (await popup.getAttribute('#secondary', 'aria-disabled')) === 'true', 'an old bookmark opens as Already saved, with “Use today’s screenshot”');
+  // The owner looks at it for a while: Chrome stops the idle worker.
+  await stopWorker();
+  await popup.click('#swap-shot');
+  ok((await popup.getAttribute('#secondary', 'aria-disabled')) === 'false', '“Use today’s screenshot” wakes Save changes');
+  let headBefore = gh.refs.get(BRANCH);
+  await popup.click('#secondary');
+  await popup.close();
+  for (let i = 0; i < 100 && gh.refs.get(BRANCH) === headBefore; i += 1) await wait(200);
+  {
+    const h = gh.refs.get(BRANCH);
+    const e = entryAt(h, RESAVE[0]);
+    const tf = gh.fileAt(h, 'public/previews/resave-test-work-tall.webp');
+    const tb = tf ? Buffer.from(gh.blobs.get(tf).content, 'base64') : Buffer.alloc(0);
+    const shotFile = gh.fileAt(h, 'public/previews/resave-test-work.webp');
+    ok(h !== headBefore && e.tall === '/previews/resave-test-work-tall.webp' && tb.subarray(8, 12).toString() === 'WEBP' && gh.blobs.get(shotFile).content !== oldShot && gh.commits.get(h).message.startsWith('Bookmark updated: Old resave.test'),
+      `re-saved with the worker stopped first and the popup closed at once: the commit carries the new tall picture (${Math.round(tb.length / 1024)} KB) and today’s screenshot`);
+  }
+
+  // Cut off mid-save, popup open: Chrome stops the worker while GitHub is still answering.
+  // The popup says it was not saved (no endless Saving), and Try again sends it again.
+  tabId = await visit(RESAVE[1]);
+  popup = await openPopup(tabId);
+  await popup.waitForSelector('#swap-shot', { timeout: 20000 });
+  await tallDone(tabId, RESAVE[1]);
+  await popup.click('#swap-shot');
+  let release;
+  net.holdPatch = new Promise((r) => (release = r));
+  net.patchSeen = false;
+  net.abortPatch = true;
+  headBefore = gh.refs.get(BRANCH);
+  await popup.click('#secondary');
+  for (let i = 0; i < 100 && !net.patchSeen; i += 1) await wait(100);
+  await stopWorker();
+  release();
+  net.holdPatch = null;
+  await wait(300);
+  net.abortPatch = false;
+  await popup.waitForSelector('#note.note--alert:not([hidden])', { timeout: 15000 });
+  ok(gh.refs.get(BRANCH) === headBefore && (await text(popup, '#note strong')) === 'Not saved to GitHub.' && (await view(popup)).startsWith('Try again'), `cut off mid-save: “${await text(popup, '#note')}”, with Try again`);
+  ok((await badgeText()) === '!', 'and the toolbar badge shows !');
+  await shot(popup, '05c-error-interrupted');
+  await popup.click('#primary');
+  await popup.waitForFunction(() => document.querySelector('#primary').textContent.includes('See it in Trove'), null, { timeout: 30000 });
+  {
+    const h = gh.refs.get(BRANCH);
+    const e = entryAt(h, RESAVE[1]);
+    ok(h !== headBefore && e.tall === '/previews/resave-cut-test-lobby-tall.webp' && Boolean(gh.fileAt(h, 'public/previews/resave-cut-test-lobby-tall.webp')), 'Try again commits it, tall picture included');
+    ok((await badgeText()) !== '!', 'and the ! goes');
+  }
+  await shot(popup, '03b-saved-update');
+  await popup.close();
+
+  // A background save that fails with the popup closed, then Chrome stops the worker and
+  // the owner opens the popup on another page: the ! used to go and the error with it.
+  tabId = await visit(RESAVE[0]);
+  popup = await openPopup(tabId);
+  await popup.waitForSelector('.badge--quiet:not([hidden])', { timeout: 20000 });
+  await popup.click('#edit-fields');
+  await popup.fill('#name', 'Resave renamed');
+  net.holdPatch = new Promise((r) => (release = r));
+  net.patchSeen = false;
+  await popup.click('#secondary');
+  for (let i = 0; i < 100 && !net.patchSeen; i += 1) await wait(100);
+  await popup.close();
+  await wait(300);
+  net.abortPatch = true;
+  release();
+  net.holdPatch = null;
+  for (let i = 0; i < 100 && (await badgeText()) !== '!'; i += 1) await wait(200);
+  net.abortPatch = false;
+  const notes = await extPage.evaluate(() => new Promise((r) => chrome.notifications.getAll(r)));
+  ok(Object.keys(notes).includes('trove-failed:https://resave.test/work'), `a notification names the failed save (${Object.keys(notes).join(', ')})`);
+  await stopWorker();
+  const other = await visit('https://example.com');
+  popup = await openPopup(other);
+  await popup.waitForFunction(() => document.querySelector('#primary').getAttribute('aria-disabled') === 'false', null, { timeout: 20000 });
+  await wait(500);
+  const title = await extPage.evaluate(() => chrome.action.getTitle({}));
+  ok((await badgeText()) === '!' && /Resave renamed/.test(title), `the ! stays after a popup on another page and a worker restart (“${title}”)`);
+  await popup.close();
+  tabId = await visit(RESAVE[0]); // (the one test tab went to example.com)
+  popup = await openPopup(tabId);
+  await popup.waitForSelector('#note.note--alert:not([hidden])', { timeout: 15000 });
+  ok((await text(popup, '#note strong')) === 'Couldn’t reach GitHub.' && (await view(popup)).startsWith('Try again'), 'the popup on that page still shows the error after the worker restarted');
+  headBefore = gh.refs.get(BRANCH);
+  await popup.click('#primary');
+  await popup.waitForFunction(() => document.querySelector('#primary').textContent.includes('See it in Trove'), null, { timeout: 30000 });
+  ok(gh.refs.get(BRANCH) !== headBefore && entryAt(gh.refs.get(BRANCH), RESAVE[0]).name === 'Resave renamed' && (await badgeText()) !== '!', 'Try again saves it and the ! goes');
   await popup.close();
 
   // Wrong token.

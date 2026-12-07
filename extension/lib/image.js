@@ -89,7 +89,7 @@ export async function stitchTall(frames, { viewW, viewH, box = null, height }) {
     at += to - from;
   }
   const pixels = out.getImageData(0, 0, plan.width, outH).data;
-  const flat = isFlat(pixels);
+  const flat = isFlat(pixels, TALL_FLAT);
   const band = emptyBand(pixels, plan.width, outH);
   const edge = edgeColour(pixels, plan.width, outH);
   const blob = await canvas.convertToBlob({ type: 'image/webp', quality: TALL.quality });
@@ -178,6 +178,11 @@ export function nearlySame(a, b, limit = 2) {
 // public/previews: Immersive Garden's loading screen is 99.9 %, its pale home page
 // 95 %, and the sparsest real page (Time Re:imagined, white type on black) 98.4 %.
 export const FLAT = { share: 0.99, tolerance: 8 };
+// The tall picture is twice as wide, so thin type covers a smaller share of it: Time
+// Re:imagined's dark lobby is 99.2 % one colour at 960 px and was turned away as blank.
+// A loading screen is still well above this (Immersive Garden's: 99.9 %); none of the
+// 88 tall pictures in public/previews comes near it.
+export const TALL_FLAT = { share: 0.997, tolerance: 8 };
 
 export function isFlat(rgba, opts = FLAT) {
   const { share = FLAT.share, tolerance = FLAT.tolerance } = opts;

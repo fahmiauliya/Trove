@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { captureSettled, isFlat, nearlySame, retakeShot } from '../lib/image.js';
+import { captureSettled, isFlat, nearlySame, retakeShot, TALL_FLAT } from '../lib/image.js';
 
 const W = 480;
 const H = 300;
@@ -28,6 +28,23 @@ test('isFlat: a loading screen with a small logo and slight noise is flat', () =
     return (x + y) % 7 === 0 ? [236, 234, 233] : null; // compression noise
   });
   assert.equal(isFlat(data), true);
+});
+
+test('isFlat, tall picture: sparse white type on black (Time Re:imagined, ~0.6 %) is a page, not a blank', () => {
+  // A 480 × 300 stand-in: a title and two thin lines of type, 0.6 % of the pixels.
+  const data = pixels([0, 0, 0], (x, y) => {
+    if (y >= 130 && y < 138 && x >= 150 && x < 300 && x % 2 === 0) return [255, 255, 255]; // title, 600 px
+    if (y >= 160 && y < 162 && x >= 190 && x < 290 && x % 2 === 0) return [180, 180, 180]; // tag line, 100 px
+    if (y >= 260 && y < 264 && x >= 215 && x < 265 && x % 2 === 0) return [255, 255, 255]; // logo, 100 px
+    return null;
+  });
+  assert.equal(isFlat(data), true, 'the screenshot rule (99 %) calls it blank');
+  assert.equal(isFlat(data, TALL_FLAT), false, 'the tall picture rule (99.7 %) keeps it');
+});
+
+test('isFlat, tall picture: a loading screen (a 0.1 % logo on one colour) is still blank', () => {
+  const data = pixels([12, 12, 12], (x, y) => (x >= 230 && x < 250 && y >= 145 && y < 152 ? [255, 255, 255] : null));
+  assert.equal(isFlat(data, TALL_FLAT), true);
 });
 
 test('isFlat: a normal page is not flat', () => {
