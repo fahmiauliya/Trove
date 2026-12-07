@@ -4435,16 +4435,14 @@ body.is-canvas {
   max-width: none;
 }
 
-/* Tall and single pictures fill the card from the top (a short one is zoomed). */
-.bm-pic--tall .bm-pic__frame > img,
-.bm-pic--single .bm-pic__frame > img {
-  height: 100%;
-  object-fit: cover;
-  object-position: top center;
+.bm-pic__frame {
+  background-color: var(--surface);
 }
 
-/* An older bookmark's captures, one under the other at their own height. */
-.bm-pic--stack .bm-pic__frame > img {
+/* Every picture at the top, full width, at its own height (never zoomed); an older
+   bookmark's captures one under the other. Below a short picture the frame shows
+   the page's bottom-edge colour (set inline by BookmarkTile.jsx): never a grey gap. */
+.bm-pic__frame > img {
   height: auto;
 }
 

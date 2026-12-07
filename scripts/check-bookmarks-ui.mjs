@@ -89,12 +89,14 @@ try {
     const top = await page.evaluate(() => document.querySelectorAll('.bm')[4].querySelector('.bm__acts').getBoundingClientRect().top);
     check(top >= 55.5 && top <= 57, 'action group 8px below the nav', `top ${top}`);
 
-    // Tall cards: every picture is 2:3 and shows the page from its top. A tall or
-    // single picture fills the card (cover, from the top); an older bookmark's
-    // stacked captures run the card's full width, one under the other.
+    // Tall cards: every picture is 2:3 and shows the page from its top: each
+    // picture full width at its own height (never zoomed), the first at the top.
+    // Never a grey gap: below a picture shorter than the card, the frame takes the
+    // page's bottom-edge colour.
     await page.evaluate(async () => {
       for (let y = 0; y < document.body.scrollHeight; y += 700) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)); }
       await Promise.all([...document.querySelectorAll('.bm-pic img')].map((i) => i.decode().catch(() => {})));
+      await new Promise((r) => setTimeout(r, 300));
     });
     const pics = await page.evaluate(() =>
       [...document.querySelectorAll('.bm-pic')].map((p) => {
@@ -103,15 +105,18 @@ try {
         const imgs = [...p.querySelectorAll('img')].filter((i) => i.complete && i.naturalWidth);
         const ok = imgs.every((i, k) => {
           const a = i.getBoundingClientRect();
-          const cs = getComputedStyle(i);
-          if (kind === 'stack') return Math.abs(a.width - b.width) < 1.5 && (k > 0 || Math.abs(a.top - b.top) < 1);
-          return Math.abs(a.width - b.width) < 1.5 && Math.abs(a.height - b.height) < 1.5 && cs.objectFit === 'cover' && cs.objectPosition.endsWith(' 0%');
+          return Math.abs(a.width - b.width) < 1.5 && (k > 0 || Math.abs(a.top - b.top) < 1) && Math.abs(a.height - (a.width * i.naturalHeight) / i.naturalWidth) < 1.5;
         });
-        return { kind, ratio: +(b.width / b.height).toFixed(3), ok, n: imgs.length };
+        const covered = imgs.reduce((h, i) => h + i.getBoundingClientRect().height, 0);
+        const frame = p.querySelector('.bm-pic__frame');
+        const gap = kind !== 'missing' && imgs.length > 0 && covered < b.height - 1 && (!frame || getComputedStyle(frame).backgroundColor === 'rgb(244, 244, 244)');
+        return { kind, ratio: +(b.width / b.height).toFixed(3), ok, gap, name: p.closest('.bm').querySelector('.bm__name').textContent };
       }));
     const off = pics.filter((p) => Math.abs(p.ratio - 2 / 3) > 0.01 || !p.ok);
+    const gaps = pics.filter((p) => p.gap);
     const kinds = [...new Set(pics.map((p) => p.kind))];
-    check(pics.length > 10 && !off.length, `${pics.length} cards are 2:3 and show the page from the top (${kinds.join(', ')})`, JSON.stringify(off.slice(0, 3)));
+    check(pics.length > 10 && !off.length, `${pics.length} cards are 2:3 and show the page from the top, full width, never zoomed (${kinds.join(', ')})`, JSON.stringify(off.slice(0, 3)));
+    check(!gaps.length, 'no grey gap under a short picture (the page\'s edge colour fills the card)', JSON.stringify(gaps.slice(0, 3)));
     // Nothing on the picture (no tags, no New badge), and no Save anywhere.
     const extra = await page.evaluate(() => ({
       onPic: document.querySelectorAll('.bm .bm-tag, .bm .card__new').length,

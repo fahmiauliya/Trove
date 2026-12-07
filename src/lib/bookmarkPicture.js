@@ -9,8 +9,11 @@
 //        tall: true          (the file is at the usual path for the slug)
 //   2. stack: an older v2 bookmark's top capture and its sections, one under the
 //      other at full width (three 16:10 captures fill a 2:3 card).
-//   3. single: the older single preview (item.image, or /previews/<slug>.webp),
-//      zoomed to fill the card from the top (the design's rule for short pages).
+//   3. single: the older single preview (item.image, or /previews/<slug>.webp).
+// Every picture sits at the top at full width, never zoomed. A card is never left
+// with a grey gap: below a picture shorter than the card, the rest is filled with
+// the page's own bottom-edge colour (item.edge, "#rrggbb", or else sampled from
+// the picture's last rows in the browser: edgeColour below).
 // A layout whose first picture fails to load gives way to the next one, so a
 // `tall` entry that arrives before its file does no harm. When all fail, the card
 // shows "Preview not available".
@@ -44,3 +47,34 @@ export function pictureLayouts(item) {
 
 // The best single picture of the page, for Download and the phone sheet.
 export const bestImageSrc = (item) => pictureLayouts(item)[0]?.srcs[0] || null;
+
+// The page's bottom-edge colour from the data, if it is a valid hex colour.
+export const dataEdge = (item) => (typeof item?.edge === 'string' && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(item.edge.trim()) ? item.edge.trim() : null);
+
+// The average colour of a loaded picture's last rows, as "#rrggbb" (null if the
+// picture can't be read). Remembered per picture.
+const edges = new Map();
+export function edgeColour(img) {
+  const src = img?.currentSrc || img?.src;
+  if (!src || !img.naturalWidth) return null;
+  if (edges.has(src)) return edges.get(src);
+  let out = null;
+  try {
+    // The picture's last 8 rows, squeezed into 24 × 2 pixels.
+    const rows = Math.min(8, img.naturalHeight);
+    const c = document.createElement('canvas');
+    c.width = 24;
+    c.height = 2;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(img, 0, img.naturalHeight - rows, img.naturalWidth, rows, 0, 0, 24, 2);
+    const { data } = g.getImageData(0, 0, 24, 2);
+    const sum = [0, 0, 0];
+    for (let i = 0; i < data.length; i += 4) for (let k = 0; k < 3; k += 1) sum[k] += data[i + k];
+    const n = data.length / 4;
+    out = `#${sum.map((v) => Math.round(v / n).toString(16).padStart(2, '0')).join('')}`;
+  } catch {
+    out = null;
+  }
+  edges.set(src, out);
+  return out;
+}

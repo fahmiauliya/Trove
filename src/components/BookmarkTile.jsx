@@ -8,7 +8,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { getSlug } from '../lib/references.js';
 import { addRecent } from '../lib/search.js';
 import { pageTypeOf, typeLabel } from '../lib/bookmarkFilters.js';
-import { bestImageSrc, pictureLayouts } from '../lib/bookmarkPicture.js';
+import { bestImageSrc, dataEdge, edgeColour, pictureLayouts } from '../lib/bookmarkPicture.js';
 
 // One bookmark as a tall card (Bookmarks v3, on shadcn/ui's Card).
 //
@@ -75,7 +75,8 @@ export async function downloadImage(item) {
 export const copyLink = (item) => navigator.clipboard?.writeText(item.url).catch(() => {});
 
 // The 2:3 picture. A Skeleton (animate-pulse) while the first picture loads, then
-// a 220ms fade; a picture seen before paints at once. If the first picture of a
+// a 220ms fade; a picture seen before paints at once. Pictures sit at the top at
+// full width; below a short one the card takes the page's bottom-edge colour. If the first picture of a
 // layout fails, the next layout is tried; when none is left: an image icon, the
 // domain set large and "Preview not available", in the same box.
 function Picture({ item, eager = false }) {
@@ -90,6 +91,9 @@ function Picture({ item, eager = false }) {
   const [loaded, setLoaded] = useState(() => Boolean(first) && imageState.get(first) === 'loaded');
   const instant = useRef(loaded);
   const [broken, setBroken] = useState(() => new Set());
+  const [sampled, setSampled] = useState(null);
+  const edge = dataEdge(item) || sampled;
+  const last = layout?.srcs.filter((src) => !broken.has(src)).pop();
 
   useEffect(() => {
     setLoaded(Boolean(first) && imageState.get(first) === 'loaded');
@@ -106,6 +110,7 @@ function Picture({ item, eager = false }) {
   }
 
   const onLoad = (src, k) => (e) => {
+    if (src === last && !dataEdge(item)) setSampled(edgeColour(e.currentTarget));
     if (k !== 0) return;
     const done = () => {
       imageState.set(src, 'loaded');
@@ -125,7 +130,7 @@ function Picture({ item, eager = false }) {
   return (
     <div className={`bm__top bm-pic bm-pic--${layout.kind}${loaded ? ' is-loaded' : ''}${instant.current ? ' is-instant' : ''}`}>
       {!loaded && <Skeleton className="bm-pic__skel" aria-hidden="true" />}
-      <div className="bm-pic__frame">
+      <div className="bm-pic__frame" style={edge ? { backgroundColor: edge } : undefined}>
         {layout.srcs
           .filter((src) => !broken.has(src))
           .map((src, k) => (
