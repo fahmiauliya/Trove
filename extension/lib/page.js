@@ -71,9 +71,11 @@ export function hideConsent() {
     const text = (el.innerText || '').slice(0, 4000);
     if (!text || text.length > 3000) continue;
     // Each button's text and its accessible name: a close button is often just "×".
-    const buttons = [...el.querySelectorAll('button, a, [role="button"], input[type="button"], input[type="submit"]')].flatMap((b) =>
-      [b.innerText || b.value || '', b.getAttribute('aria-label') || '', b.getAttribute('title') || ''].map((t) => t.trim()).filter(Boolean),
-    );
+    // An icon-only button (no text, no label, just an svg) counts as a close button.
+    const buttons = [...el.querySelectorAll('button, a, [role="button"], input[type="button"], input[type="submit"]')].flatMap((b) => {
+      const names = [b.innerText || b.value || '', b.getAttribute('aria-label') || '', b.getAttribute('title') || ''].map((t) => t.trim()).filter(Boolean);
+      return names.length ? names : b.querySelector('svg, img') ? ['×'] : [];
+    });
     const cookie = COOKIE.test(text) && buttons.some((t) => ACTION.test(t));
     const privacy = PRIVACY.test(text) && buttons.some((t) => ACCEPT_REJECT.test(t));
     if (!cookie && !privacy) continue;
@@ -132,6 +134,17 @@ export function findScroller() {
   if (!best || best.scrollHeight <= win.H) return win;
   best.setAttribute('data-trove-scroller', '');
   return { H: best.scrollHeight, h: best.clientHeight, y: best.scrollTop, inner: true };
+}
+
+// Where the container findScroller marked sits in the window, in CSS px
+// ({ x, y, w, h }), or null when the window scrolls. A stitched capture keeps only
+// this box from the frames after the first: what is around it (a fixed frame, a
+// sidebar) stays put while it scrolls.
+export function scrollerBox() {
+  const el = document.querySelector('[data-trove-scroller]');
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(el.clientHeight) };
 }
 
 // Scrolls what findScroller found (the window when it found no container).

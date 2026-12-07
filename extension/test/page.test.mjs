@@ -51,6 +51,12 @@ test('hideConsent: a cookie toast whose only button is a × with an aria-label',
   assert.deepEqual(res.found, ['#toasts']);
 });
 
+test('hideConsent: a cookie toast whose only button is an icon', async () => {
+  await content(`${hero}<ol id="toasts" style="position:fixed;right:16px;bottom:16px;width:390px;height:180px;margin:0"><li>Legally-required cookie banner <button><svg width="16" height="16"><path d="M0 0L16 16"/></svg></button></li></ol>`);
+  const res = await page.evaluate(hideConsent);
+  assert.deepEqual(res.found, ['#toasts']);
+});
+
 test('hideConsent: nothing to hide on a page without a banner, and text in the page is left alone', async () => {
   await content(`${hero}<p id="p">Read our cookie policy. <button>Accept</button></p>`);
   const res = await page.evaluate(hideConsent);
@@ -88,6 +94,17 @@ test('findScroller: a page that scrolls a full-height container', async () => {
   await page.evaluate(scrollPage, 2000);
   assert.equal(await page.$eval('#main', (el) => el.scrollTop), 2000);
   assert.equal(await page.evaluate(() => window.scrollY), 0);
+});
+
+test('scrollerBox: the container inside a fixed frame, or null for the window', async () => {
+  const { scrollerBox } = await import('../lib/page.js');
+  await content(`<style>html,body{height:100%;overflow:hidden;margin:0}</style><nav style="position:fixed;left:0;top:0;width:150px;height:100%"></nav>
+    <main id="main" style="position:absolute;left:150px;top:70px;width:1140px;height:800px;overflow-y:auto"><div style="height:6000px"></div></main>`);
+  await page.evaluate(findScroller);
+  assert.deepEqual(await page.evaluate(scrollerBox), { x: 150, y: 70, w: 1140, h: 800 });
+  await content('<div style="height:4000px"></div>');
+  await page.evaluate(findScroller);
+  assert.equal(await page.evaluate(scrollerBox), null);
 });
 
 test('findScroller: a short page stays the window, and an old mark is cleared', async () => {
