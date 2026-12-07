@@ -157,6 +157,7 @@ try {
   });
   ok(dims[0] === 480 && dims[1] === 300 && bytes > 1000, `screenshot → WebP 480 × 300, ${(bytes / 1024).toFixed(1)} KB`);
   ok((await text(popup, '#path')) === 'Bookmarks', 'folder defaults to the top level');
+  ok(await popup.$eval('#shot-hint', (h) => h.hidden), 'a normal page gets no blank-screenshot hint');
   const suggested = await popup.$$eval('#suggest button', (b) => b.map((x) => x.textContent.trim()));
   ok(suggested.length > 0 && suggested.length <= 4, `up to 4 suggested tags: ${suggested.join(', ')}`);
 
@@ -272,6 +273,21 @@ try {
   popup = await openPopup(tabId);
   await popup.waitForSelector('.badge--quiet:not([hidden])');
   ok((await popup.inputValue('#name')) === 'Phantom', 'phantom.com (already in the file) opens as Already saved');
+  await popup.close();
+
+  // A page that stays on its loading screen: retried, then kept with the hint.
+  await context.route('https://loading-screen.test/**', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<title>Loading</title><body style="margin:0;background:#e6e6e6"><div style="position:absolute;left:120px;top:390px;width:90px;height:18px;background:#333"></div>' }),
+  );
+  tabId = await visit('https://loading-screen.test/');
+  popup = await openPopup(tabId);
+  const started = Date.now();
+  await popup.waitForFunction(() => document.querySelector('#primary').getAttribute('aria-disabled') === 'false', null, { timeout: 20000 });
+  const waited = Date.now() - started;
+  const flatHint = await popup.evaluate(() => { const h = document.querySelector('#shot-hint'); return h.hidden ? '' : h.textContent; });
+  ok(flatHint.includes('Use today’s screenshot') && waited >= 2500, `a flat loading screen is retaken twice (${(waited / 1000).toFixed(1)} s), then kept with the hint`);
+  ok(!(await popup.$eval('#shot', (img) => img.hidden)), 'the last flat capture is still shown');
+  await shot(popup, '01c-ready-flat-hint');
   await popup.close();
 
   // ---- 5. Errors ----

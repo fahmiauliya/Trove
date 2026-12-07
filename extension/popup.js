@@ -16,7 +16,7 @@ import {
   trimTitle,
 } from './lib/core.js';
 import { createClient } from './lib/github.js';
-import { screenshotToWebp } from './lib/image.js';
+import { captureSettled, screenshotToWebp } from './lib/image.js';
 import { getSettings } from './lib/settings.js';
 
 // The public site (Vercel deploys it from main).
@@ -33,6 +33,7 @@ const el = {
   cardTags: $('card-tags'),
   shot: $('shot'),
   shotEmpty: $('shot-empty'),
+  shotHint: $('shot-hint'),
   name: $('name'),
   nameStatic: $('name-static'),
   path: $('path'),
@@ -84,6 +85,7 @@ const s = {
   addingFolder: false,
   // screenshots
   webpB64: null,
+  shotFlat: false, // the capture still looked like a loading screen after the retries
   shotUrl: '',
   savedShotUrl: '',
   useNewShot: true,
@@ -229,6 +231,9 @@ function renderCard(editable) {
   el.shot.hidden = !src;
   el.shotEmpty.hidden = Boolean(src);
   if (src && el.shot.getAttribute('src') !== src) el.shot.src = src;
+  // Still a loading screen after the retries: say so on the screenshot, and how to get a real one.
+  el.shotHint.hidden = !(src && src === s.shotUrl && s.shotFlat && (v === 'ready' || v === 'already' || v === 'loading'));
+  el.shotHint.textContent = 'Looks blank, the page may still be loading. Once it has, reopen Trove and pick “Use today’s screenshot”.';
 
   // name
   const staticName = v === 'saved' || v === 'setup' || v === 'blocked';
@@ -477,8 +482,9 @@ async function activeTab() {
 
 async function capture() {
   try {
-    const png = await chrome.tabs.captureVisibleTab(s.tab.windowId, { format: 'png' });
-    const webp = await screenshotToWebp(png);
+    // A flat capture is most likely a loading screen: wait and take it again.
+    const { shot: webp, flat } = await captureSettled(async () => screenshotToWebp(await chrome.tabs.captureVisibleTab(s.tab.windowId, { format: 'png' })));
+    s.shotFlat = flat;
     s.webpB64 = webp.base64;
     s.shotUrl = webp.dataUrl;
     el.shot.dataset.bytes = String(webp.size);

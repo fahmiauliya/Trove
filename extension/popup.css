@@ -79,7 +79,9 @@ button.disc:disabled { opacity: .5; cursor: default; }
 button.tag:hover { color: var(--text); border-color: var(--line); }
 button.tag:active { background: var(--surface-hover); }
 .tag svg { width: 10px; height: 10px; opacity: .6; }
-.card__media { display: flex; justify-content: center; padding: var(--space-2) 0; }
+.card__media { position: relative; display: flex; justify-content: center; padding: var(--space-2) 0; }
+/* On the screenshot when it still looks like a loading screen after the retries. */
+.shot-hint { position: absolute; left: calc(12.5% + var(--space-2)); right: calc(12.5% + var(--space-2)); bottom: calc(var(--space-2) * 2); margin: 0; padding: 6px var(--space-2); border-radius: 6px; font-size: 11px; line-height: 1.35; color: var(--text); text-align: center; }
 .card__media img { width: 75%; aspect-ratio: 571 / 300; object-fit: cover; object-position: top; border-radius: var(--radius-sm); box-shadow: 0 1px 2px var(--ink-06), 0 8px 24px var(--ink-10); display: block; }
 .card__media--empty { aspect-ratio: 571 / 300; width: 75%; margin: 0 auto; border-radius: var(--radius-sm); background: var(--surface-hover); }
 .name { display: block; height: 28px; margin: 0 calc(var(--space-2) * -1); padding: 0 var(--space-2); width: calc(100% + 16px); border: 1px solid transparent; border-bottom-color: var(--faint); border-radius: 6px; background: transparent; font-size: var(--text-md); font-weight: 500; transition: border-color var(--ease-hover), background-color var(--ease-hover); }
