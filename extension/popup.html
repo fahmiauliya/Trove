@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Save to Trove</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <main class="popup">
+    <header class="top">
+      <img class="top__mark" src="icons/icon-32.png" width="20" height="20" alt="" />
+      <h1 class="top__title">Save to Trove</h1>
+      <button type="button" class="icon-btn" id="open-options" title="Options" aria-label="Options">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+    </header>
+
+    <div class="shot" id="shot" aria-busy="true">
+      <img id="shot-img" alt="Screenshot of this page" hidden />
+      <span class="shot__note" id="shot-note">Taking a screenshot…</span>
+    </div>
+    <p class="url" id="url"></p>
+
+    <form id="form" class="form" autocomplete="off">
+      <label class="field">
+        <span class="field__label">Name</span>
+        <input id="name" class="input" type="text" required maxlength="120" />
+      </label>
+
+      <label class="field">
+        <span class="field__label">Folder</span>
+        <select id="folder" class="input">
+          <option value="">Bookmarks (top level)</option>
+        </select>
+      </label>
+
+      <div class="field">
+        <label class="field__label" for="tag-input">Tags</label>
+        <div class="tags" id="tags">
+          <input id="tag-input" class="tags__input" type="text" placeholder="Add a tag" maxlength="40" />
+        </div>
+        <div class="suggest" id="suggest" aria-label="Suggested tags"></div>
+      </div>
+
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+
+      <div class="actions">
+        <span class="branch" id="branch"></span>
+        <button type="submit" class="btn" id="save" disabled>Save</button>
+      </div>
+    </form>
+  </main>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

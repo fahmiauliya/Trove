@@ -12,7 +12,8 @@
     "logo:export": "node scripts/logo-export.mjs",
     "thumbs": "node scripts/visual-thumbs.mjs",
     "component": "node scripts/capture-component.mjs --gpu",
-    "check-links": "node scripts/check-links.mjs"
+    "check-links": "node scripts/check-links.mjs",
+    "test": "node --test extension/test/*.test.mjs"
   },
   "dependencies": {
     "react": "^19.1.0",
