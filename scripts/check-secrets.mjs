@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 // Real token shapes: fine-grained github_pat_<22>_<59>, classic ghp_<36>, and the
-// other ghX_ kinds. Placeholders such as github_pat_PASTE_… don't match.
+// other ghX_ kinds (gho_ is the `gh auth token` login, then ghu_, ghs_, ghr_). Placeholders such as github_pat_PASTE_… don't match.
 export const TOKEN_PATTERNS = [
   /github_pat_[A-Za-z0-9]{22}_[A-Za-z0-9]{59}/,
   /\bgh[pousr]_[A-Za-z0-9]{36}\b/,

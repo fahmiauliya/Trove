@@ -1,5 +1,6 @@
 import { createClient } from './lib/github.js';
 import { DEFAULTS, getSettings, saveSettings } from './lib/settings.js';
+import { isGitHubToken } from './lib/token.js';
 
 const $ = (id) => document.getElementById(id);
 const token = $('token');
@@ -45,8 +46,8 @@ $('form').addEventListener('submit', async (e) => {
     token.focus();
     return;
   }
-  if (!/^(github_pat_|ghp_)[A-Za-z0-9_]+$/.test(v.token)) {
-    say('alert', 'That doesn’t look like a GitHub token.', 'Fine-grained tokens start with github_pat_.');
+  if (!isGitHubToken(v.token)) {
+    say('alert', 'That doesn’t look like a GitHub token.', 'GitHub tokens start with github_pat_, ghp_ or gho_.');
     return;
   }
   test.disabled = true;

@@ -55,7 +55,7 @@ export function fromBase64(b64) {
 }
 
 export function createClient({ token, repo = 'fahmiauliya/Trove', branch = 'main', fetch: f = globalThis.fetch.bind(globalThis) }) {
-  if (!token) throw new GitHubError('No GitHub token yet. Open Options and paste your fine-grained token.', 0, 'token');
+  if (!token) throw new GitHubError('No GitHub token yet. Put it in extension/config.local.json, or open Options and paste it.', 0, 'token');
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new GitHubError(`"${repo}" is not a repository name like owner/repo.`, 0, 'notfound');
   const ctx = { repo, branch };
 

@@ -80,11 +80,13 @@ A Chrome extension for the owner only. On any website, click its button: the pop
    4. **Repository access:** **Only select repositories**, then pick **fahmiauliya/Trove**. Only that one.
    5. **Permissions → Repository permissions → Contents: Read and write.** Leave everything else as it is (GitHub adds Metadata: Read-only by itself).
    6. Click **Generate token** and copy it (it starts with `github_pat_`). GitHub shows it only once.
+   
+   **Shortcut: the gh login token also works.** If this Mac is signed in to the GitHub CLI, run `gh auth token` in Terminal and use what it prints (it starts with `gho_`) instead of making a fine-grained token. Any GitHub token kind is accepted (`github_pat_`, `ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`). Note that the gh token can reach every repo that login can, not only Trove.
 3. **Give it the token: the easy way, a local file.** In the repo's `extension` folder, create a file named exactly **`config.local.json`** (next to `manifest.json`; `config.local.example.json` shows the shape) with:
 
    ```json
    {
-     "token": "github_pat_…your token…",
+     "token": "…your token (github_pat_…, ghp_… or gho_…)…",
      "repo": "fahmiauliya/Trove",
      "branch": "main"
    }

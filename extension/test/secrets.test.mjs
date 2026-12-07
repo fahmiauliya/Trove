@@ -10,6 +10,7 @@ import { findTokens, scan } from '../../scripts/check-secrets.mjs';
 // Token-shaped strings are built at run time so this file never holds one.
 const fakeFineGrained = ['github', 'pat', `${'A1'.repeat(11)}_${'z9'.repeat(29)}b`].join('_');
 const fakeClassic = `gh${'p'}_${'Q7'.repeat(18)}`;
+const fakeGhLogin = `gh${'o'}_${'R4'.repeat(18)}`; // shape of `gh auth token`
 
 test('no tracked file in the repo holds a GitHub token or the local token file', () => {
   const root = new URL('../../', import.meta.url).pathname;
@@ -22,6 +23,7 @@ test('no tracked file in the repo holds a GitHub token or the local token file',
 test('token shapes are found, placeholders are not', () => {
   assert.deepEqual(findTokens(`const t = "${fakeFineGrained}";`), [1]);
   assert.deepEqual(findTokens(`x\nAuthorization: token ${fakeClassic}`), [2]);
+  assert.deepEqual(findTokens(`a\nb\n{"token": "${fakeGhLogin}"}`), [3]);
   assert.deepEqual(findTokens('"token": "github_pat_PASTE_YOUR_FINE_GRAINED_TOKEN_HERE"'), []);
   assert.deepEqual(findTokens("const TOKEN = 'github_pat_TESTONLY_not_a_real_token';"), []);
 });
@@ -40,6 +42,20 @@ test('the pre-commit check refuses a staged token and a staged config.local.json
     git('add', '-f', 'leak.js', 'extension/config.local.json');
     const problems = scan({ staged: true, cwd: dir }).map((p) => `${p.file}:${p.line || ''}`).sort();
     assert.deepEqual(problems, ['extension/config.local.json:', 'leak.js:2']);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the pre-commit check refuses a staged gh login token (gho_)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'trove-secrets-'));
+  try {
+    const git = (...a) => execFileSync('git', a, { cwd: dir, stdio: 'pipe' });
+    git('init', '-q');
+    writeFileSync(join(dir, 'notes.md'), `token:\n${fakeGhLogin}\n`);
+    git('add', 'notes.md');
+    const problems = scan({ staged: true, cwd: dir }).map((p) => `${p.file}:${p.line || ''}`);
+    assert.deepEqual(problems, ['notes.md:2']);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
