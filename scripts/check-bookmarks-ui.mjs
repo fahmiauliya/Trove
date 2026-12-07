@@ -10,7 +10,13 @@
 //     by at most 1.5x, centred, top at the top, edge colour below, never so far that
 //     its logo and nav leave the card; one covering 2/3 or more stays at the top,
 //     unzoomed, with the edge colour below: on the real data and on stand-ins;
-//   - the page never scrolls sideways at 360 and 390.
+//   - the page never scrolls sideways at 360 and 390;
+//   - the Visuals tab is locked (lock, "Coming soon", a Coming soon page, no board, no search scope)
+//     and all four tabs fit at 360 and 390;
+//   - Open Source: the Thumbnails / List switch is remembered (and survives blocked storage),
+//     a lone card keeps its width, phones get icon-only switch and a tag-free list;
+//   - Components: columns within one tile of each other, chips 12px from the edges;
+//   - the intro and the footer start at the grid's left edge on every tab.
 import { createServer } from 'vite';
 import { chromium, webkit } from 'playwright';
 import { fileURLToPath } from 'node:url';
@@ -435,6 +441,151 @@ try {
     await page.tap('.bp-pin >> nth=1');
     check((await page.textContent('.bp-mcard .bp-card__text')).startsWith('Close pin 2'), `phone: a close pin opens its own note at ${width}`);
     await ctx.close();
+  }
+  // The Visuals tab is locked: greyed with a lock, "Coming soon" on hover, never opens.
+  {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.goto(`${base}#bookmarks`);
+    await page.waitForSelector('.bm-bar');
+    const lock = page.locator('.segment.is-locked');
+    check((await lock.count()) === 1 && (await lock.getAttribute('aria-disabled')) === 'true' && (await lock.textContent()).includes('Visuals'), 'Visuals tab: greyed, with a lock, aria-disabled');
+    await lock.hover({ force: true });
+    await page.waitForSelector('.locked-tip');
+    check((await page.textContent('.locked-tip')) === 'Coming soon', 'Visuals tab: hover shows "Coming soon"');
+    await lock.click({ force: true });
+    await page.keyboard.press('4');
+    await page.waitForTimeout(150);
+    check(page.url().endsWith('#bookmarks') && !(await page.isVisible('[data-canvas]')), 'Visuals tab: a click or the 4 key never opens it', page.url());
+    await page.goto(`${base}#visuals`);
+    await page.waitForSelector('.soon');
+    check((await page.textContent('.soon__title')) === 'Visuals is coming soon' && (await page.locator('[data-canvas]').count()) === 0, 'old #visuals link: a Coming soon page, no board');
+    await page.click('.soon >> text=Components');
+    await page.waitForSelector('.fgrid');
+    check(page.url().endsWith('#components'), 'Coming soon: the Components button goes to Components', page.url());
+    await page.goto(`${base}#visuals`);
+    await page.click('.soon >> text=Browse Bookmarks');
+    await page.waitForSelector('.bm-bar');
+    check(page.url().endsWith('#bookmarks'), 'Coming soon: Browse Bookmarks goes to Bookmarks', page.url());
+    await page.keyboard.press('Meta+k');
+    await page.waitForSelector('.sscopes');
+    const scopes = await page.$$eval('.sscope', (els) => els.map((e) => e.textContent));
+    check(!scopes.some((t) => t.startsWith('Visuals')), 'search: no Visuals scope while it is locked', scopes.join(' | '));
+    await page.close();
+  }
+  for (const width of [360, 390]) {
+    const ctx = await browser.newContext({ viewport: { width, height: 800 }, isMobile: true, hasTouch: true });
+    const page = await ctx.newPage();
+    await page.goto(`${base}#open-source`);
+    await page.waitForSelector('.segment.is-locked');
+    const nav = await page.evaluate(() => {
+      const t = document.querySelector('.segments__track');
+      const label = document.querySelector('.segment.is-locked .segment__label');
+      return { fits: t.scrollWidth <= t.clientWidth, iconOnly: getComputedStyle(label).display === 'none', tabs: document.querySelectorAll('.segment').length };
+    });
+    check(nav.fits && nav.iconOnly && nav.tabs === 4, `phone: all four tabs fit, Visuals as a lock only, at ${width}`, JSON.stringify(nav));
+    await page.tap('.segment.is-locked', { force: true });
+    await page.waitForSelector('.locked-tip');
+    const tip = await page.evaluate(() => { const r = document.querySelector('.locked-tip').getBoundingClientRect(); return { t: document.querySelector('.locked-tip').textContent, in: r.left >= 0 && r.right <= innerWidth }; });
+    check(tip.t === 'Coming soon' && tip.in, `phone: a tap on the lock shows "Coming soon" on screen at ${width}`, JSON.stringify(tip));
+    await ctx.close();
+  }
+
+  // Open Source: the Thumbnails / List switch remembers the choice.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await ctx.newPage();
+    await page.goto(`${base}#open-source`);
+    await page.waitForSelector('.os-grid');
+    check((await page.locator('.os-list').count()) === 0, 'Open Source: Thumbnails by default');
+    // A card alone in its row keeps the column's width, on the left.
+    const lone = await page.evaluate(() => {
+      const cards = [...document.querySelectorAll('.os-section')[0].querySelectorAll('.os-card')].map((c) => c.getBoundingClientRect());
+      const last = cards[cards.length - 1];
+      return { w: Math.abs(last.width - cards[0].width) < 1, left: Math.abs(last.left - cards[0].left) < 1, alone: last.top > cards[0].top };
+    });
+    check(lone.w && lone.left && lone.alone, 'Open Source: a card alone in its row keeps its width, on the left', JSON.stringify(lone));
+    await page.click('.os-switch [aria-label="List"]');
+    await page.waitForSelector('.os-list');
+    check((await page.evaluate(() => localStorage.getItem('trove:os-view'))) === 'list', 'Open Source: List is saved');
+    await page.reload();
+    await page.waitForSelector('.os-section');
+    check((await page.locator('.os-list').count()) > 0 && (await page.getAttribute('.os-switch [aria-label="List"]', 'aria-checked')) === 'true', 'Open Source: List is still on after a reload');
+    await page.click('.os-switch [aria-label="Thumbnails"]');
+    await page.reload();
+    await page.waitForSelector('.os-section');
+    check((await page.locator('.os-grid').count()) > 0, 'Open Source: Thumbnails is remembered too');
+    await page.click('.bm-pill >> text=Icons');
+    check((await page.locator('.os-section').count()) === 1 && (await page.textContent('.os-section h3')) === 'Icons', 'Open Source: a category pill shows only that section');
+    await ctx.close();
+    // Storage that throws: the page still shows, and the switch still works.
+    const ctx2 = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const p2 = await ctx2.newPage();
+    const errors = [];
+    p2.on('pageerror', (e) => errors.push(String(e)));
+    await p2.addInitScript(() => {
+      Storage.prototype.getItem = () => { throw new Error('blocked'); };
+      Storage.prototype.setItem = () => { throw new Error('blocked'); };
+    });
+    await p2.goto(`${base}#open-source`);
+    await p2.waitForSelector('.os-grid');
+    await p2.click('.os-switch [aria-label="List"]');
+    await p2.waitForSelector('.os-list');
+    check(errors.length === 0, 'Open Source: blocked storage breaks nothing', errors.join(' | '));
+    await ctx2.close();
+  }
+  for (const width of [360, 390]) {
+    const ctx = await browser.newContext({ viewport: { width, height: 800 }, isMobile: true, hasTouch: true });
+    const page = await ctx.newPage();
+    await page.addInitScript(() => localStorage.setItem('trove:os-view', 'list'));
+    await page.goto(`${base}#open-source`);
+    await page.waitForSelector('.os-list');
+    const r = await page.evaluate(() => ({
+      labels: [...document.querySelectorAll('.os-switch__label')].every((l) => getComputedStyle(l).display === 'none'),
+      tags: [...document.querySelectorAll('.os-row__tags')].every((l) => getComputedStyle(l).display === 'none'),
+      wide: document.documentElement.scrollWidth <= innerWidth,
+    }));
+    check(r.labels && r.tags && r.wide, `phone: the switch shows icons only and the list drops tags, at ${width}`, JSON.stringify(r));
+    await ctx.close();
+  }
+
+  // Components: balanced columns, chips 12px from the edges, never past the tile.
+  for (const width of [1440, 1024, 768]) {
+    const page = await browser.newPage({ viewport: { width, height: 900 } });
+    await page.goto(`${base}#components`);
+    await page.waitForSelector('.ftile');
+    await page.waitForTimeout(250);
+    const r = await page.evaluate(() => {
+      const tiles = [...document.querySelectorAll('.ftile')];
+      const cols = new Map();
+      let chips = true;
+      for (const t of tiles) {
+        const b = t.getBoundingClientRect();
+        cols.set(Math.round(b.left), Math.max(cols.get(Math.round(b.left)) || 0, b.bottom));
+        const who = t.querySelector('.ftile__who').getBoundingClientRect();
+        const brand = t.querySelector('.ftile__brand').getBoundingClientRect();
+        const ok = (v) => Math.abs(v - 12) < 0.6;
+        if (!ok(who.left - b.left) || !ok(b.right - brand.right) || !ok(b.bottom - who.bottom) || !ok(b.bottom - brand.bottom) || who.right > brand.left) chips = false;
+      }
+      const ends = [...cols.values()];
+      const tallest = Math.max(...tiles.map((t) => t.getBoundingClientRect().height));
+      return { spread: Math.round(Math.max(...ends) - Math.min(...ends)), tallest: Math.round(tallest), chips };
+    });
+    check(r.spread <= r.tallest && r.chips, `Components: columns within one tile of each other, chips 12px in, at ${width}`, JSON.stringify(r));
+    await page.close();
+  }
+
+  // The intro (and the footer) start at the grid's left edge on every tab.
+  for (const [hash, grid] of [['#bookmarks', '.bm-bar'], ['#open-source', '.bm-bar'], ['#components', '.bm-bar']]) {
+    const page = await browser.newPage({ viewport: { width: 1920, height: 900 } });
+    await page.goto(`${base}${hash}`);
+    await page.waitForSelector(grid);
+    const r = await page.evaluate((sel) => ({
+      intro: document.querySelector('.intro__title').getBoundingClientRect().left,
+      footer: document.querySelector('.footer__meta').getBoundingClientRect().left,
+      grid: document.querySelector(sel).getBoundingClientRect().left,
+    }), grid);
+    check(Math.abs(r.intro - r.grid) < 1 && Math.abs(r.footer - r.grid) < 1, `intro and footer line up with the grid on ${hash} at 1920`, JSON.stringify(r));
+    await page.close();
   }
 } finally {
   await browser.close();

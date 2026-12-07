@@ -12,7 +12,10 @@ import { pageTypeOf, typeLabel } from './bookmarkFilters.js';
 export const RECENT_KEY = 'trove:recent';
 const CANVAS_KEY = 'rooted:visuals-canvas:v5';
 export const GROUPS = ['Folders', 'Bookmarks', 'In your notes', 'Components', 'Open Source', 'Visuals', 'Tags'];
-export const SCOPES = [{ id: 'all', label: 'All' }, ...tabs.map((t) => ({ id: t.id, label: t.label }))];
+// A locked tab (Visuals, for now) gets no scope, no "go to" entry and no results.
+const openTabs = tabs.filter((t) => !t.locked);
+const visualsOpen = openTabs.some((t) => t.id === 'visuals');
+export const SCOPES = [{ id: 'all', label: 'All' }, ...openTabs.map((t) => ({ id: t.id, label: t.label }))];
 export const GROUP_SCOPE = { Folders: 'bookmarks', Bookmarks: 'bookmarks', 'In your notes': 'bookmarks', Components: 'components', 'Open Source': 'open-source', Visuals: 'visuals' };
 
 const KIND_OF_TAB = { bookmarks: 'bookmark', components: 'component', 'open-source': 'open-source', visuals: 'visual' };
@@ -202,8 +205,8 @@ function buildBase() {
     }
   };
   if (bookmarks) walk(bookmarks.children, []);
-  const tabEntries = tabs.map((t) => ({ id: `tab:${t.id}`, kind: 'tab', name: t.label, tabId: t.id, path: 'Tab' }));
-  const visuals = tabs.find((t) => t.id === 'visuals');
+  const tabEntries = openTabs.map((t) => ({ id: `tab:${t.id}`, kind: 'tab', name: t.label, tabId: t.id, path: 'Tab' }));
+  const visuals = visualsOpen ? tabs.find((t) => t.id === 'visuals') : null;
   const sectionEntries = (visuals?.sections || []).map((s) => ({ id: `section:section:${s.id}`, kind: 'section', group: 'Visuals', scope: 'visuals', name: s.title, path: 'Visuals', canvasId: `section:${s.id}`, color: '#ffffff', count: s.items.length, fields: [field(s.title, 5)] }));
   const tagEntries = [...tagMap.entries()].map(([slug, t]) => ({ id: `tag:${slug}`, kind: 'tag', group: 'Tags', scope: 'all', name: t.label, slug, count: t.items.length, path: `${t.items.length} item${t.items.length === 1 ? '' : 's'}`, items: t.items, fields: [field(t.label, 5)] }));
   return { entries, tagMap, tabEntries, sectionEntries, tagEntries };
@@ -225,7 +228,7 @@ function readCanvas() {
 // they are now (title, color, count), the text items, and each link card's id.
 export function buildIndex() {
   const b = getBase();
-  const saved = readCanvas();
+  const saved = visualsOpen ? readCanvas() : null;
   const sections = [];
   const texts = [];
   const linkIds = new Map();

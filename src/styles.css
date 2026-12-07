@@ -480,6 +480,13 @@ body.has-filter {
   font-weight: 500;
 }
 
+/* The intro and the footer line up with the grid's left edge (they sit in the
+   wide container) and keep a 560px measure. */
+.intro > *,
+.footer__inner {
+  max-width: 560px;
+}
+
 /* ---------- Tabs (floating pill, same spot on every tab) ---------- */
 
 .content-anchor {
@@ -1880,7 +1887,9 @@ a.card__name:focus-visible {
 
 /* "Show in Trove": a 2px blue ring that fades over 1.2s. */
 .card.is-pulse,
-.ftile.is-pulse {
+.ftile.is-pulse,
+.os-card.is-pulse .os-card__pic,
+.os-row.is-pulse {
   animation: pulse-ring 1.2s ease-out;
 }
 
@@ -3543,66 +3552,59 @@ body.is-canvas {
   color: rgba(255, 255, 255, 0.6);
 }
 
+/* ---------- Tab heads: Components and Open Source, like the Bookmarks toolbar ---------- */
+.tab-head__title {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 400;
+  color: var(--text);
+}
+
+.tab-pills {
+  margin-top: var(--space-3);
+}
+
+@media (max-width: 640px) {
+  .tab-head__count {
+    display: none;
+  }
+
+  /* The category pills: one row that scrolls sideways to the screen's edge. */
+  .tab-pills-row {
+    margin-right: calc(-1 * var(--gutter));
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .tab-pills-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tab-pills-row .tab-pills {
+    flex-wrap: nowrap;
+    width: max-content;
+    padding-right: var(--gutter);
+  }
+}
+
 /* ---------- Components: tag pills + a masonry of component tiles ---------- */
 .components {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
 }
 
-.mpills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-/* Soft pills, the card tags' look (white pill, gray text, no outline) at
-   24px: hover darkens the text, the active tag is black with a ✕. */
-.mpill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 24px;
-  padding: 0 10px;
-  border: 1px solid var(--surface);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  font: inherit;
-  font-size: var(--text-sm);
-  line-height: 1;
-  color: var(--muted);
-  white-space: nowrap;
-  outline: none;
-  transition: background-color var(--ease-hover), color var(--ease-hover), border-color var(--ease-hover), box-shadow var(--ease-hover);
-}
-
-.mpill:hover {
-  border-color: #e3e3e3;
-  color: var(--text);
-}
-
-.mpill.is-active {
-  border-color: var(--text);
-  background: var(--text);
-  color: #fff;
-}
-
-.mpill.is-active:hover {
-  border-color: var(--dark-hover);
-  background: var(--dark-hover);
-}
-
-.mpill:focus-visible {
-  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text);
+.components .fgrid {
+  margin-top: var(--space-5);
 }
 
 /* The masonry: tiles are placed by ComponentsGrid (absolute left/top/width/
-   height from the media proportions plus the frame and foot), so nothing
-   moves while media loads. A tile is a card with a 1px line, 16px corners
-   and 8px padding in the colour its media was captured on (gray without
-   media); the media sits in it with its own 10px corners and the creator and
-   library chips sit in a row under it. A dark colour makes a dark tile:
-   no line, translucent white chips with light text. */
+   height from the media proportions), so nothing moves while media loads.
+   A tile is the media itself, edge to edge, with 16px corners, on the colour
+   it was captured on. Media wider than 1.45:1 sits in a fixed 5:4 tile,
+   centred (a capture with its own margin) or at the top (a screenshot that
+   fills its frame, `anchor: 'top'`), so the chips always land on the tile's
+   colour. The two chips sit 12px from the bottom and side edges on every
+   tile. A dark colour makes a dark tile: translucent dark chips, light text. */
 .fgrid {
   position: relative;
   width: 100%;
@@ -3610,24 +3612,17 @@ body.is-canvas {
 
 .ftile {
   position: absolute;
-  display: flex;
-  flex-direction: column;
-  padding: 8px;
-  border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   background: var(--surface);
   overflow: hidden;
-  transition: border-color var(--ease-hover);
+  isolation: isolate;
 }
 
 .ftile__frame {
-  position: relative;
+  position: absolute;
+  inset: 0;
   display: block;
-  flex: 1;
-  min-height: 0;
-  border-radius: 10px;
-  background: var(--surface-hover);
-  overflow: hidden;
+  border-radius: inherit;
 }
 
 .ftile__media {
@@ -3639,6 +3634,20 @@ body.is-canvas {
   object-fit: cover;
 }
 
+/* Wide media keeps its whole picture inside the 5:4 tile. */
+.ftile.is-wide .ftile__media {
+  object-fit: contain;
+}
+
+.ftile.is-wide.is-top .ftile__media {
+  object-position: top;
+}
+
+/* Captured on white: the white takes the tile's grey. */
+.ftile.is-blend .ftile__media {
+  mix-blend-mode: multiply;
+}
+
 /* The poster image sits under the video; the video shows once it plays. */
 .ftile__video {
   opacity: 0;
@@ -3648,7 +3657,7 @@ body.is-canvas {
   opacity: 1;
 }
 
-/* Without captured media: the 16:10 screenshot fills the media box. */
+/* Without captured media: the 16:10 screenshot fills the tile. */
 .ftile__shot {
   position: absolute;
   inset: 0;
@@ -3672,42 +3681,47 @@ body.is-canvas {
   pointer-events: none;
 }
 
-/* The foot row: 8px under the media, 32px chips, on the tile's gray, so the
-   chips read like the card tags: white, gray regular text, a white 1px
-   border that turns gray on hover with the text darkening. */
+/* The chips: who made it on the left, the library's logo and the component's
+   name on the right, each cut with an ellipsis when the tile is narrow. */
 .ftile__foot {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
   display: flex;
-  flex: none;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  height: 40px;
-  padding-top: 8px;
+  gap: 8px;
+  pointer-events: none;
 }
 
 .ftile__chip {
   display: inline-flex;
   flex: 0 1 auto;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   min-width: 0;
+  max-width: 62%;
   height: 32px;
-  padding: 0 13px 0 6px;
-  border: 1px solid #fff;
+  padding: 0 12px 0 6px;
   border-radius: var(--radius-pill);
-  background: #fff;
-  color: var(--muted);
+  background: rgba(255, 255, 255, 0.88);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06);
+  color: var(--text);
   font-size: var(--text-sm);
+  font-weight: 500;
   line-height: 1;
   text-decoration: none;
   white-space: nowrap;
-  transition: color var(--ease-hover), border-color var(--ease-hover);
+  pointer-events: auto;
+  transition: background-color var(--ease-hover), box-shadow var(--ease-hover);
 }
 
-.ftile__chip:hover,
-.ftile__chip:focus-visible {
-  border-color: #e3e3e3;
-  color: var(--text);
+.ftile__chip:hover {
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12);
 }
 
 .ftile__chip:focus-visible {
@@ -3715,14 +3729,13 @@ body.is-canvas {
   outline-offset: 2px;
 }
 
-/* The library chip keeps its name; the creator chip gives way first. */
 .ftile__brand {
-  flex: none;
-  max-width: 62%;
+  flex-shrink: 0;
   margin-left: auto;
 }
 
 .ftile__chip-text {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -3734,6 +3747,15 @@ body.is-canvas {
   border-radius: 50%;
   object-fit: cover;
   background: var(--surface-hover);
+}
+
+/* A creator without a picture: their initial. */
+.ftile__initial {
+  display: inline-grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
 }
 
 .ftile__logo,
@@ -3750,43 +3772,17 @@ body.is-canvas {
   outline-offset: -2px;
 }
 
-@media (hover: hover) {
-  .ftile:hover {
-    border-color: #d4d4d4;
-  }
-
-  .ftile.is-dark:hover {
-    border-color: rgba(255, 255, 255, 0.18);
-  }
-}
-
-/* Light tiles: the chips keep a hairline so they show on a white picture. */
-.ftile:not(.is-dark) .ftile__chip {
-  border-color: var(--line);
-}
-
-.ftile:not(.is-dark) .ftile__chip:hover,
-.ftile:not(.is-dark) .ftile__chip:focus-visible {
-  border-color: #d4d4d4;
-}
-
 /* Dark tiles. */
-.ftile.is-dark {
-  border-color: transparent;
-}
-
 .ftile.is-dark .ftile__chip,
 .ftile.is-dark .ftile__new {
-  border-color: transparent;
-  background: rgba(255, 255, 255, 0.1);
-  box-shadow: none;
-  color: rgba(255, 255, 255, 0.72);
+  background: rgba(30, 30, 30, 0.72);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+  color: #fff;
 }
 
-.ftile.is-dark .ftile__chip:hover,
-.ftile.is-dark .ftile__chip:focus-visible {
-  background: rgba(255, 255, 255, 0.16);
-  color: #fff;
+.ftile.is-dark .ftile__chip:hover {
+  background: rgba(50, 50, 50, 0.82);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16);
 }
 
 .ftile.is-dark .ftile__chip:focus-visible,
@@ -3795,7 +3791,484 @@ body.is-canvas {
 }
 
 .ftile.is-dark .ftile__avatar {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.72);
+}
+
+/* ---------- Open Source: a Thumbnails / List switch, category pills, sections ---------- */
+.os-switch {
+  display: inline-flex;
+  height: 32px;
+  padding: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+}
+
+.os-switch__opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--muted);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--ease-hover), background-color var(--ease-hover);
+}
+
+.os-switch__opt:hover {
+  color: var(--text);
+}
+
+.os-switch__opt[aria-checked='true'] {
+  background: #fff;
+  color: var(--text);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.os-switch__opt:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.os-section {
+  margin-top: var(--space-5);
+}
+
+.os-section + .os-section {
+  margin-top: 44px;
+}
+
+.os-section__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.os-section__head h3 {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+
+.os-section__count {
+  font-size: var(--text-sm);
+  color: var(--faint);
+}
+
+/* Thumbnails: 4 per row above 1024px, 2 on tablets, 1 on phones. A card alone
+   in its row keeps the column's width, on the left. */
+.os-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-6) var(--space-4);
+}
+
+.os-card {
+  display: block;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.os-card__pic {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 10;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.os-card__pic img,
+.os-row__pic img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+
+/* A hairline inside the edge, so a white page still has a card edge. */
+.os-card__pic::after,
+.os-row__pic::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+  pointer-events: none;
+}
+
+.os-new {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.os-card__meta {
+  display: block;
+  padding: var(--space-3) 4px 0;
+}
+
+.os-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.os-card__name {
+  min-width: 0;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.os-card__host {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--text-xs);
+  color: var(--faint);
+}
+
+.os-card__desc,
+.os-row__desc {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.os-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.os-tag {
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  font-size: var(--text-xs);
+  line-height: 18px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.os-card:focus-visible {
+  outline: none;
+}
+
+.os-card:focus-visible .os-card__pic {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .os-card__pic img {
+    transition: transform 300ms var(--ease-out);
+  }
+
+  .os-card:hover .os-card__pic img {
+    transform: scale(1.015);
+  }
+}
+
+/* List: one row per project in a bordered box. */
+.os-list {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.os-row {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1.3fr) minmax(0, 1fr) 120px 28px;
+  align-items: center;
+  gap: 20px;
+  padding: 12px 16px 12px 12px;
+  border-top: 1px solid var(--line);
+  color: inherit;
+  text-decoration: none;
+  transition: background-color var(--ease-hover);
+}
+
+.os-row:first-child {
+  border-top: 0;
+}
+
+.os-row:hover {
+  background: #fafafa;
+}
+
+.os-row:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+
+.os-row__pic {
+  position: relative;
+  display: block;
+  width: 88px;
+  height: 55px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.os-row__text {
+  min-width: 0;
+}
+
+.os-row__name {
+  display: block;
+  font-weight: 500;
+}
+
+.os-row__desc {
+  margin-top: 2px;
+}
+
+.os-row__tags {
+  flex-wrap: nowrap;
+  margin: 0;
+  overflow: hidden;
+}
+
+.os-row__host {
+  font-size: var(--text-sm);
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.os-row__go {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--muted);
+  transition: background-color var(--ease-hover), color var(--ease-hover);
+}
+
+.os-row:hover .os-row__go,
+.os-row:focus-visible .os-row__go {
+  background: var(--text);
+  color: #fff;
+}
+
+@media (min-width: 641px) and (max-width: 1024px) {
+  .os-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .os-row {
+    grid-template-columns: 88px minmax(0, 1.4fr) minmax(0, 1fr) 28px;
+  }
+
+  .os-row__host {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .os-switch__label {
+    display: none;
+  }
+
+  .os-switch__opt {
+    padding: 0 10px;
+  }
+
+  .os-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+  }
+
+  .os-row {
+    grid-template-columns: 72px minmax(0, 1fr) 24px;
+    gap: 12px;
+    padding: 10px 12px 10px 10px;
+  }
+
+  .os-row__pic {
+    width: 72px;
+    height: 45px;
+  }
+
+  .os-row__tags,
+  .os-row__host {
+    display: none;
+  }
+
+  .os-row__go {
+    width: 24px;
+    height: 24px;
+  }
+}
+
+/* ---------- A locked tab: the greyed tab, its tooltip and its Coming soon page ---------- */
+.segment.is-locked {
+  gap: 5px;
+  color: var(--faint);
+  cursor: default;
+}
+
+.segment.is-locked:hover {
+  color: var(--muted);
+}
+
+.segment.is-locked:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+
+.locked-tip {
+  position: fixed;
+  z-index: 60;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--text);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+  color: #fff;
+  font-size: var(--text-xs);
+  line-height: 1.3;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+  animation: locked-tip-in var(--dur-short) var(--ease-out) both;
+}
+
+@keyframes locked-tip-in {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-4px);
+  }
+}
+
+.locked-tip::before {
+  content: '';
+  position: absolute;
+  top: -4px;
+  left: calc(50% - 4px);
+  border: 4px solid transparent;
+  border-top: 0;
+  border-bottom-color: var(--text);
+}
+
+@media (max-width: 640px) {
+  .segment.is-locked .segment__label {
+    display: none;
+  }
+
+  .segment.is-locked {
+    padding: 0 10px;
+  }
+}
+
+/* Narrow phones: the three tabs and the lock need about 240px of text, more than
+   the pill gets beside the mark and the search icon. The mark steps aside (the
+   Bookmarks tab also goes home) so every tab fits without scrolling down to 360px. */
+@media (max-width: 460px) {
+  .header .nav-mark {
+    display: none;
+  }
+
+  .header {
+    width: calc(100% - 12px);
+  }
+
+  .segment {
+    padding: 0 6px;
+  }
+
+  .segment.is-locked {
+    padding: 0 8px;
+  }
+}
+
+/* At 360 and a little above, a half-pixel smaller label leaves a few pixels to spare. */
+@media (max-width: 380px) {
+  .segment {
+    font-size: 12.5px;
+  }
+}
+
+/* The lock tab is narrower than its 44px touch area: keep that area inside the
+   track (anchored to the tab's right edge) so the track never scrolls. */
+@media (hover: none) {
+  .segments__track .segment:last-child::before {
+    left: auto;
+    right: 0;
+    transform: translateY(-50%);
+  }
+}
+
+.soon {
+  display: grid;
+  min-height: 70vh;
+  place-items: center;
+  text-align: center;
+}
+
+.soon__icon {
+  display: grid;
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 18px;
+  place-items: center;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.soon__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.soon__text {
+  max-width: 340px;
+  margin: 8px auto 20px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.soon__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
 }
 
 /* =====================================================================

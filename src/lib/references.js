@@ -48,6 +48,7 @@ export const itemForNode = (node) => nodeItems.get(node);
 export function flattenItems() {
   const out = [];
   for (const tab of tabs) {
+    if (tab.locked) continue; // a locked tab (Visuals for now) is out of search and random
     if (isTree(tab)) {
       for (const { node, path } of walkBookmarks(tab.children)) {
         const folderIds = path.map((f) => f.id);

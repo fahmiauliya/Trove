@@ -19,7 +19,7 @@ const SearchCtx = createContext(null);
 export const useSearch = () => useContext(SearchCtx);
 const phoneQuery = () => window.matchMedia('(max-width: 640px)');
 const touchQuery = () => window.matchMedia('(hover: none)');
-const SCOPED_TABS = ['components', 'open-source', 'visuals'];
+const SCOPED_TABS = ['components', 'open-source', 'visuals'].filter((id) => SCOPES.some((s) => s.id === id));
 const PER_GROUP = 5;
 
 function openSite(url) {

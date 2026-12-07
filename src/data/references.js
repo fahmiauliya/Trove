@@ -23,6 +23,8 @@
 //   Either drop a 16:10 image in public/previews/ with the same file name the
 //   script would use (e.g. awwwards-com.webp), or add `image` to the item:
 //     { name: 'Awwwards', url: 'https://www.awwwards.com', description: '...', image: '/previews/my-image.jpg' },
+//   Open Source projects use a screenshot of their site or demo (the GitHub page only when there is
+//   none): 960 × 600 WebP in public/open-source/, set as `image`.
 //
 // The Bookmarks tab is a tree instead of sections (it works like Chrome bookmarks).
 // It lives in src/data/bookmarks.json (same shape, in JSON):
@@ -39,6 +41,9 @@
 //     media: { video: '/components/orbkit.mp4', poster: '/components/orbkit.webp', w: 800, h: 800, bg: '#000000' }
 //     media: { image: '/components/my-still.webp', w: 800, h: 600, bg: '#ffffff' }
 //   w/h set the tile's proportions, bg shows behind it while it loads. Without media the 16:10 screenshot is used.
+//   `blend: true` on media captured on plain white lets the card's grey show through the white (multiply).
+//   `anchor: 'top'` on a screenshot that fills its frame keeps it at the top of a wide tile (the chips go below it).
+//   `site: 'MetalForge'` names where it comes from; the left chip shows it when there is no creator.
 //
 // How to add a social link (footer icons):
 //   Add to `socials` below. Allowed ids: x | linkedin | instagram | threads | website
@@ -64,16 +69,16 @@ export const tabs = [
         description: 'Components and interactions worth a closer look.',
         items: [
           { name: 'OrbKit', url: 'https://orbkit.zzzzshawn.cloud', description: 'WebGL shader orbs for AI and voice agent states, as shadcn components.', tags: ['Orb'], logo: '/logos/orbkit.png', creator: { name: 'Shawn', url: 'https://x.com/zzzzshawn', avatar: '/creators/zzzzshawn.webp' }, added: '2026-10-21', media: { video: '/components/orbkit.mp4', poster: '/components/orbkit.webp', w: 800, h: 800, bg: '#000000' } },
-          { name: 'Highlight search', url: 'https://bencho.dev/finds/sucodeee-highlight-search', description: 'A component search whose highlight slides from row to row under the pointer.', tags: ['Search', 'Clean'], logo: '/logos/bencho.png', creator: { name: 'sucodee', url: 'https://x.com/sucodeee', avatar: '/creators/sucodeee.webp' }, added: '2026-10-21', media: { video: '/components/highlight-search.mp4', poster: '/components/highlight-search.webp', w: 800, h: 566, bg: '#f7f5f1' } },
+          { name: 'Highlight search', url: 'https://bencho.dev/finds/sucodeee-highlight-search', description: 'A component search whose highlight slides from row to row under the pointer.', tags: ['Search', 'Clean'], logo: '/logos/bencho.png', creator: { name: 'sucodee', url: 'https://x.com/sucodeee', avatar: '/creators/sucodeee.webp' }, added: '2026-10-21', media: { video: '/components/highlight-search.mp4', poster: '/components/highlight-search-still.webp', w: 800, h: 566, bg: '#f7f5f1' } },
           { name: 'Border beam', url: 'https://libraries.dev/beam', description: 'An animated glow that rides the border of any card, button or input.', tags: ['Search', 'Beam', 'Clean'], logo: '/logos/libraries-dev.png', creator: { name: 'Jakub Antalik', url: 'https://x.com/jakubantalik', avatar: '/creators/jakubantalik.webp' }, added: '2026-10-21', media: { video: '/components/border-beam.mp4', poster: '/components/border-beam.webp', w: 800, h: 400, bg: '#171717' } },
           { name: 'Card swap', url: 'https://bencho.dev/?c=card-swap&theme=light', description: 'A stack of photo cards in depth: every few seconds the front one goes to the back.', tags: ['Card', 'Stacked'], logo: '/logos/bencho.png', creator: { name: 'Lorenzo Cabra', url: 'https://x.com/cabralorenzo', avatar: '/creators/cabralorenzo.webp' }, added: '2026-10-21', media: { video: '/components/card-swap.mp4', poster: '/components/card-swap.webp', w: 800, h: 800, bg: '#f1f1f2' } },
           { name: 'Rolling counter', url: 'https://bencho.dev/?c=rolling-counter&theme=light', description: 'A number whose digits roll like an odometer, column by column.', tags: ['Stepper', 'Clean'], logo: '/logos/bencho.png', creator: { name: 'Lorenzo Cabra', url: 'https://x.com/cabralorenzo', avatar: '/creators/cabralorenzo.webp' }, added: '2026-10-21', media: { video: '/components/rolling-counter.mp4', poster: '/components/rolling-counter.webp', w: 800, h: 500, bg: '#f1f1f2' } },
-          { name: 'Paper texture', url: 'https://shaders.paper.design/paper-texture', description: 'Paper grain, folds and wrinkles over any image, as a shader.', tags: ['Shader', 'Paper'], logo: '/logos/paper-shaders.png', creator: { name: 'Paper', url: 'https://paper.design', avatar: '/creators/paper-design.webp' }, added: '2026-10-21', media: { image: '/components/paper-texture.webp', w: 800, h: 450, bg: '#ffffff' } },
+          { name: 'Paper texture', url: 'https://shaders.paper.design/paper-texture', description: 'Paper grain, folds and wrinkles over any image, as a shader.', tags: ['Shader', 'Paper'], logo: '/logos/paper-shaders.png', creator: { name: 'Paper', url: 'https://paper.design', avatar: '/creators/paper-design.webp' }, added: '2026-10-21', media: { image: '/components/paper-texture.webp', w: 800, h: 450, bg: '#ffffff', blend: true } },
           { name: 'Image FX', url: 'https://libraries.dev/image', description: 'A churning pixel mosaic that dissolves into the finished image.', tags: ['Load', 'Pixel'], logo: '/logos/libraries-dev.png', creator: { name: 'Jakub Antalik', url: 'https://x.com/jakubantalik', avatar: '/creators/jakubantalik.webp' }, added: '2026-10-21', media: { video: '/components/image-fx.mp4', poster: '/components/image-fx.webp', w: 800, h: 800, bg: '#121212' } },
-          { name: 'Holo sticker', url: 'https://metalforge.xyz/holo', description: 'A holographic foil sticker that shifts under the pointer.', tags: ['Holo', 'Sticker'], logo: '/logos/metalforge.png', added: '2026-10-21', media: { video: '/components/holo-sticker.mp4', poster: '/components/holo-sticker.webp', w: 800, h: 800, bg: '#000000' } },
-          { name: 'Particle Object', url: 'https://canvasui.dev/docs/components/particle-object', description: 'Any model, SVG or image rebuilt as particles that scatter under the cursor.', tags: ['Particle', 'Object'], logo: '/logos/canvas-ui.png', creator: { name: 'David Haz', url: 'https://x.com/davidhaz', avatar: '/creators/davidhdev.webp' }, added: '2026-10-21', media: { video: '/components/particle-object.mp4', poster: '/components/particle-object.webp', w: 800, h: 534, bg: '#ffffff' } },
-          { name: 'Gradient border button', url: 'https://framer.university/resources/gradient-border-button', description: 'A button whose border is a moving gradient, as a Framer component.', tags: ['Button', 'Gradient'], added: '2026-10-24' },
-          { name: 'Conic animation', url: 'https://www.framer.com/marketplace/components/conic-animation/', description: 'A conic-gradient light that sweeps around a button.', tags: ['Button', 'Gradient'], added: '2026-10-24' },
+          { name: 'Holo sticker', url: 'https://metalforge.xyz/holo', description: 'A holographic foil sticker that shifts under the pointer.', tags: ['Holo', 'Sticker'], logo: '/logos/metalforge.png', site: 'MetalForge', added: '2026-10-21', media: { video: '/components/holo-sticker.mp4', poster: '/components/holo-sticker.webp', w: 800, h: 800, bg: '#000000' } },
+          { name: 'Particle Object', url: 'https://canvasui.dev/docs/components/particle-object', description: 'Any model, SVG or image rebuilt as particles that scatter under the cursor.', tags: ['Particle', 'Object'], logo: '/logos/canvas-ui.png', creator: { name: 'David Haz', url: 'https://x.com/davidhaz', avatar: '/creators/davidhdev.webp' }, added: '2026-10-21', media: { video: '/components/particle-object.mp4', poster: '/components/particle-object.webp', w: 800, h: 534, bg: '#ffffff', blend: true } },
+          { name: 'Gradient border button', url: 'https://framer.university/resources/gradient-border-button', description: 'A button whose border is a moving gradient, as a Framer component.', tags: ['Button', 'Gradient'], logo: '/logos/framer-university.png', site: 'Framer University', creator: { name: 'Nandi', url: 'https://framer.university/resources/gradient-border-button' }, added: '2026-10-24', media: { image: '/previews/framer-university-resources-gradient-border-button.webp', w: 480, h: 300, bg: '#0d0e0f', anchor: 'top' } },
+          { name: 'Conic animation', url: 'https://www.framer.com/marketplace/components/conic-animation/', description: 'A conic-gradient light that sweeps around a button.', tags: ['Button', 'Gradient'], logo: '/logos/framer.png', site: 'Framer Marketplace', creator: { name: 'Christopher Adjei-Frimpong', url: 'https://www.framer.com/marketplace/components/conic-animation/' }, added: '2026-10-24', media: { image: '/previews/framer-com-marketplace-components-conic-animation.webp', w: 480, h: 300, bg: '#111111', anchor: 'top' } },
         ],
       },
     ],
@@ -87,11 +92,11 @@ export const tabs = [
         title: 'UI building blocks',
         description: 'Open-source React components on GitHub.',
         items: [
-          { name: 'Radix Primitives', url: 'https://github.com/radix-ui/primitives', description: 'Accessible, unstyled React primitives.', tags: ['React', 'Accessible', 'GitHub'] },
-          { name: 'shadcn/ui', url: 'https://github.com/shadcn-ui/ui', description: 'Source for the shadcn/ui components.', tags: ['React', 'Components', 'GitHub'] },
-          { name: 'cmdk', url: 'https://github.com/pacocoursey/cmdk', description: 'Fast command menu for React.', tags: ['Command menu', 'React', 'GitHub'] },
-          { name: 'Sonner', url: 'https://github.com/emilkowalski/sonner', description: 'Toast component for React.', tags: ['Toast', 'React', 'GitHub'] },
-          { name: 'Vaul', url: 'https://github.com/emilkowalski/vaul', description: 'Drawer component for React.', tags: ['Drawer', 'React', 'GitHub'] },
+          { name: 'Radix Primitives', url: 'https://github.com/radix-ui/primitives', description: 'Accessible, unstyled React primitives.', tags: ['React', 'Accessible', 'GitHub'], image: '/open-source/radix-primitives.webp' },
+          { name: 'shadcn/ui', url: 'https://github.com/shadcn-ui/ui', description: 'Source for the shadcn/ui components.', tags: ['React', 'Components', 'GitHub'], image: '/open-source/shadcn-ui.webp' },
+          { name: 'cmdk', url: 'https://github.com/pacocoursey/cmdk', description: 'Fast command menu for React.', tags: ['Command menu', 'React', 'GitHub'], image: '/previews/github-com-pacocoursey-cmdk.webp' },
+          { name: 'Sonner', url: 'https://github.com/emilkowalski/sonner', description: 'Toast component for React.', tags: ['Toast', 'React', 'GitHub'], image: '/open-source/sonner.webp' },
+          { name: 'Vaul', url: 'https://github.com/emilkowalski/vaul', description: 'Drawer component for React.', tags: ['Drawer', 'React', 'GitHub'], image: '/open-source/vaul.webp' },
         ],
       },
       {
@@ -99,9 +104,9 @@ export const tabs = [
         title: 'Icons',
         description: 'Free icon sets you can use anywhere.',
         items: [
-          { name: 'Lucide', url: 'https://github.com/lucide-icons/lucide', description: 'Clean, consistent open-source icons.', tags: ['Icons', 'SVG', 'Open source'] },
-          { name: 'Phosphor', url: 'https://github.com/phosphor-icons', description: 'Flexible icon family in six weights.', tags: ['Icons', 'Six weights', 'Open source'] },
-          { name: 'Tabler Icons', url: 'https://github.com/tabler/tabler-icons', description: 'Large set of free MIT-licensed SVG icons.', tags: ['Icons', 'MIT', 'SVG'] },
+          { name: 'Lucide', url: 'https://github.com/lucide-icons/lucide', description: 'Clean, consistent open-source icons.', tags: ['Icons', 'SVG', 'Open source'], image: '/open-source/lucide.webp' },
+          { name: 'Phosphor', url: 'https://github.com/phosphor-icons', description: 'Flexible icon family in six weights.', tags: ['Icons', 'Six weights', 'Open source'], image: '/open-source/phosphor.webp' },
+          { name: 'Tabler Icons', url: 'https://github.com/tabler/tabler-icons', description: 'Large set of free MIT-licensed SVG icons.', tags: ['Icons', 'MIT', 'SVG'], image: '/open-source/tabler-icons.webp' },
         ],
       },
       {
@@ -109,10 +114,10 @@ export const tabs = [
         title: 'Tools',
         description: 'Open-source design and drawing tools.',
         items: [
-          { name: 'Penpot', url: 'https://github.com/penpot/penpot', description: 'Open-source design and prototyping.', tags: ['Design tool', 'Prototyping', 'Open source'] },
-          { name: 'Excalidraw', url: 'https://github.com/excalidraw/excalidraw', description: 'Hand-drawn style whiteboard.', tags: ['Whiteboard', 'Drawing', 'Open source'] },
-          { name: 'tldraw', url: 'https://github.com/tldraw/tldraw', description: 'Infinite canvas SDK for React.', tags: ['Canvas', 'SDK', 'React'] },
-          { name: 'Crafting Apps', url: 'https://getartcraft.com/apps', description: 'Fourteen free creative apps built in Rust, from image editing to CAD.', tags: ['Design tool', 'Video', 'Rust'], added: '2026-11-01' },
+          { name: 'Penpot', url: 'https://github.com/penpot/penpot', description: 'Open-source design and prototyping.', tags: ['Design tool', 'Prototyping', 'Open source'], image: '/open-source/penpot.webp' },
+          { name: 'Excalidraw', url: 'https://github.com/excalidraw/excalidraw', description: 'Hand-drawn style whiteboard.', tags: ['Whiteboard', 'Drawing', 'Open source'], image: '/open-source/excalidraw.webp' },
+          { name: 'tldraw', url: 'https://github.com/tldraw/tldraw', description: 'Infinite canvas SDK for React.', tags: ['Canvas', 'SDK', 'React'], image: '/open-source/tldraw.webp' },
+          { name: 'Crafting Apps', url: 'https://getartcraft.com/apps', description: 'Fourteen free creative apps built in Rust, from image editing to CAD.', tags: ['Design tool', 'Video', 'Rust'], added: '2026-11-01', image: '/open-source/crafting-apps.webp' },
         ],
       },
       {
@@ -120,10 +125,10 @@ export const tabs = [
         title: 'AI & agents',
         description: 'Open-source AI tools, agents and coding skills.',
         items: [
-          { name: 'Karpathy skills', url: 'https://github.com/multica-ai/andrej-karpathy-skills', description: 'One CLAUDE.md that steers Claude Code away from common LLM coding mistakes.', tags: ['Claude Code', 'Skills', 'GitHub'], added: '2026-11-01' },
-          { name: 'Superpowers', url: 'https://github.com/obra/superpowers', description: 'A skills library and working method for coding agents.', tags: ['Claude Code', 'Skills', 'Agents'], added: '2026-11-01' },
-          { name: 'MoneyPrinterTurbo', url: 'https://github.com/harry0703/MoneyPrinterTurbo/blob/main/README-en.md', description: 'Makes short HD videos from a topic, with script, voice and subtitles.', tags: ['Video', 'AI', 'GitHub'], added: '2026-11-01' },
-          { name: 'MiroFish', url: 'https://github.com/666ghj/MiroFish', description: 'A swarm of AI agents that simulates people to forecast outcomes.', tags: ['Agents', 'Simulation', 'GitHub'], added: '2026-11-01' },
+          { name: 'Karpathy skills', url: 'https://github.com/multica-ai/andrej-karpathy-skills', description: 'One CLAUDE.md that steers Claude Code away from common LLM coding mistakes.', tags: ['Claude Code', 'Skills', 'GitHub'], added: '2026-11-01', image: '/open-source/karpathy-skills.webp' },
+          { name: 'Superpowers', url: 'https://github.com/obra/superpowers', description: 'A skills library and working method for coding agents.', tags: ['Claude Code', 'Skills', 'Agents'], added: '2026-11-01', image: '/open-source/superpowers.webp' },
+          { name: 'MoneyPrinterTurbo', url: 'https://github.com/harry0703/MoneyPrinterTurbo/blob/main/README-en.md', description: 'Makes short HD videos from a topic, with script, voice and subtitles.', tags: ['Video', 'AI', 'GitHub'], added: '2026-11-01', image: '/open-source/moneyprinterturbo.webp' },
+          { name: 'MiroFish', url: 'https://github.com/666ghj/MiroFish', description: 'A swarm of AI agents that simulates people to forecast outcomes.', tags: ['Agents', 'Simulation', 'GitHub'], added: '2026-11-01', image: '/open-source/mirofish.webp' },
         ],
       },
     ],
@@ -131,6 +136,9 @@ export const tabs = [
   {
     id: 'visuals',
     label: 'Visuals',
+    // Locked: the tab shows greyed with a lock and "Coming soon", and #visuals shows a
+    // Coming soon page. The board and its data stay here; remove this line to open it again.
+    locked: true,
     // The board's sections. Each holds pictures (files in public/visuals/, `url` = the source pin);
     // `items` can hold links too. The starting layout is src/data/visuals-board.json.
     sections: [
