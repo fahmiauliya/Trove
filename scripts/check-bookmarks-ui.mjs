@@ -4,6 +4,8 @@
 //     colour passes 4.5:1 on its own background, on desktop and in the phone sheet;
 //   - an older ?tag= link becomes ?tags= and Esc turns off the filter added last;
 //   - the hover action group stays 8px below the floating nav;
+//   - the tall cards: 2:3, the page from its top, nothing on the picture, no Save,
+//     and 4, 3, 2 or 1 per row by width;
 //   - the page never scrolls sideways at 360 and 390.
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
@@ -87,21 +89,45 @@ try {
     const top = await page.evaluate(() => document.querySelectorAll('.bm')[4].querySelector('.bm__acts').getBoundingClientRect().top);
     check(top >= 55.5 && top <= 57, 'action group 8px below the nav', `top ${top}`);
 
-    // Every loaded capture fills its slot, cropped from the top, whatever its own ratio.
+    // Tall cards: every picture is 2:3 and shows the page from its top. A tall or
+    // single picture fills the card (cover, from the top); an older bookmark's
+    // stacked captures run the card's full width, one under the other.
     await page.evaluate(async () => {
       for (let y = 0; y < document.body.scrollHeight; y += 700) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)); }
-      await Promise.all([...document.querySelectorAll('.bm-shot img')].map((i) => i.decode().catch(() => {})));
+      await Promise.all([...document.querySelectorAll('.bm-pic img')].map((i) => i.decode().catch(() => {})));
     });
-    const fills = await page.evaluate(() =>
-      [...document.querySelectorAll('.bm-shot img')].filter((i) => i.complete && i.naturalWidth).map((i) => {
-        const a = i.getBoundingClientRect();
-        const b = i.closest('.bm-shot').getBoundingClientRect();
-        const cs = getComputedStyle(i);
-        return { src: i.getAttribute('src'), ratio: +(i.naturalWidth / i.naturalHeight).toFixed(2), fills: Math.abs(a.width - b.width) < 1.5 && Math.abs(a.height - b.height) < 1.5, fit: cs.objectFit, pos: cs.objectPosition };
+    const pics = await page.evaluate(() =>
+      [...document.querySelectorAll('.bm-pic')].map((p) => {
+        const b = p.getBoundingClientRect();
+        const kind = (p.className.match(/bm-pic--(\w+)/) || [])[1] || (p.classList.contains('is-missing') ? 'missing' : '?');
+        const imgs = [...p.querySelectorAll('img')].filter((i) => i.complete && i.naturalWidth);
+        const ok = imgs.every((i, k) => {
+          const a = i.getBoundingClientRect();
+          const cs = getComputedStyle(i);
+          if (kind === 'stack') return Math.abs(a.width - b.width) < 1.5 && (k > 0 || Math.abs(a.top - b.top) < 1);
+          return Math.abs(a.width - b.width) < 1.5 && Math.abs(a.height - b.height) < 1.5 && cs.objectFit === 'cover' && cs.objectPosition.endsWith(' 0%');
+        });
+        return { kind, ratio: +(b.width / b.height).toFixed(3), ok, n: imgs.length };
       }));
-    const bad = fills.filter((f) => !f.fills || f.fit !== 'cover' || !f.pos.endsWith(' 0%'));
-    const odd = new Set(fills.filter((f) => Math.abs(f.ratio - 1.6) > 0.02).map((f) => f.ratio));
-    check(fills.length > 10 && odd.size > 0 && !bad.length, `${fills.length} tile captures fill their slots with cover from the top (ratios other than 16:10 among them: ${[...odd].join(', ')})`, JSON.stringify(bad.slice(0, 3)));
+    const off = pics.filter((p) => Math.abs(p.ratio - 2 / 3) > 0.01 || !p.ok);
+    const kinds = [...new Set(pics.map((p) => p.kind))];
+    check(pics.length > 10 && !off.length, `${pics.length} cards are 2:3 and show the page from the top (${kinds.join(', ')})`, JSON.stringify(off.slice(0, 3)));
+    // Nothing on the picture (no tags, no New badge), and no Save anywhere.
+    const extra = await page.evaluate(() => ({
+      onPic: document.querySelectorAll('.bm .bm-tag, .bm .card__new').length,
+      save: [...document.querySelectorAll('.bm-view button, .bm-view [role="menuitem"]')].filter((b) => /^\s*(Save|Saved)\s*$/.test(b.textContent)).length,
+    }));
+    check(extra.onPic === 0 && extra.save === 0, 'no tags, New badge or Save on the cards', JSON.stringify(extra));
+    await page.close();
+  }
+
+  // Columns: 4 from 1680px, 3 from 1025px, 2 on tablets, 1 on phones.
+  for (const [width, cols] of [[1920, 4], [1440, 3], [1100, 3], [768, 2], [390, 1]]) {
+    const page = await browser.newPage({ viewport: { width, height: 900 } });
+    await page.goto(`${base}#bookmarks`);
+    await page.waitForSelector('.bm-grid');
+    const n = await page.evaluate(() => getComputedStyle(document.querySelector('.bm-grid')).gridTemplateColumns.split(' ').length);
+    check(n === cols, `${cols} card${cols > 1 ? 's' : ''} per row at ${width}`, `${n}`);
     await page.close();
   }
 

@@ -8,7 +8,8 @@
  *   so on any element both touch, Trove's rule wins. The one exception is
  *   Trove's element reset (button, a, h1-h3...), kept in the lower `trove-base`
  *   layer so a utility such as bg-primary or px-4 can override it.
- * - Only src/components/ui is scanned for classes (`source(none)` plus @source),
+ * - Only src/components/ui and BookmarkTile.jsx are scanned for classes
+ *   (`source(none)` plus @source),
  *   so a Trove class name such as `grid` or `hidden` elsewhere never turns into
  *   a utility. Add a folder here when shadcn markup moves into it.
  * - The theme is `reference inline`: utilities carry the values themselves and no
@@ -27,6 +28,7 @@
 @import 'tw-animate-css';
 
 @source '../components/ui';
+@source '../components/BookmarkTile.jsx';
 
 @custom-variant dark (&:is(.dark *));
 

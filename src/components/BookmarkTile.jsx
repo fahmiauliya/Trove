@@ -1,141 +1,163 @@
 import { useEffect, useRef, useState } from 'react';
-import PreviewImage, { imageState } from './PreviewImage.jsx';
+import { imageState } from './PreviewImage.jsx';
 import { useLongPress } from './CardMenu.jsx';
-import { CheckIcon16, DownloadIcon, ImgIcon, LinkIcon, MoreIcon, OpenIcon } from './BookmarkIcons.jsx';
-import { getSlug, tagSlug } from '../lib/references.js';
+import { DownloadIcon, ImgIcon, LinkIcon, MoreIcon, OpenIcon } from './BookmarkIcons.jsx';
+import { Card, CardFooter } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { getSlug } from '../lib/references.js';
 import { addRecent } from '../lib/search.js';
 import { pageTypeOf, typeLabel } from '../lib/bookmarkFilters.js';
+import { bestImageSrc, pictureLayouts } from '../lib/bookmarkPicture.js';
 
-// One bookmark as a grey tile (Bookmarks v2).
+// One bookmark as a tall card (Bookmarks v3, on shadcn/ui's Card).
 //
-// A bookmark with sections (top capture plus two sections, saved by the extension)
-// shows the top full width and the two sections side by side under it. An older
-// bookmark with one picture keeps the centred single-picture tile. Then the name
-// (the link, stretched over the tile) and the page type.
+// The picture is 2:3, edge to edge with 12px corners, always showing the page from
+// its top (see lib/bookmarkPicture.js for which picture). Nothing sits on it: no
+// tags, no New badge. Under it, 12px down, the name (16px, one line, the link,
+// stretched over the whole card) and the page type in grey.
 //
-// Desktop: hover or keyboard focus shows a glass group in the top capture's
-// corners (Copy, Download, and Open in a disc). The group never
-// hides under the floating nav: see placeActs. Phones: no tags on the tile and a ⋯
-// button (or a long press) that opens the action sheet.
+// Desktop: hover or keyboard focus shades the picture from the top, underlines the
+// name and shows a glass group in the picture's top corners: Copy link and
+// Download (icon, with a Tooltip) on the left, Open in a disc on the right. The
+// group never hides under the floating nav: see placeActs. Phones: a ⋯ button next
+// to the name (or a long press) opens the action sheet.
 
 // The nav floats 12px from the top and is 36px tall; the group keeps 8px below it.
 const NAV_CLEAR = 56;
 const GROUP_H = 32;
 
-// Put the action group in the top picture's corners, and slide it down while the
-// tile's top is under the nav: its top is max(8px, 56px − the media's top in the
-// window), never past the media's bottom minus 48px.
+// Put the action group in the picture's top corners, and slide it down while the
+// card's top is under the nav: its top is max(8px, 56px − the picture's top in
+// the window), never past the picture's bottom minus 48px.
 export function placeActs(tile) {
   const acts = tile?.querySelector('.bm__acts');
-  const top = tile?.querySelector('.bm__top');
-  const media = tile?.querySelector('.bm__media');
-  if (!acts || !top || !media) return;
+  const pic = tile?.querySelector('.bm__top');
+  if (!acts || !pic) return;
   const t = tile.getBoundingClientRect();
-  const s = top.getBoundingClientRect();
-  // A single-picture tile's media is the centred picture itself.
-  const m = tile.classList.contains('bm--single') ? s : media.getBoundingClientRect();
-  // While the tile is still rising in, its 8px offset is not where it will rest.
+  const m = pic.getBoundingClientRect();
+  // While the card is still rising in, its 8px offset is not where it will rest.
   const rising = parseFloat(getComputedStyle(tile).translate.split(' ')[1]) || 0;
   const y = Math.max(8, Math.min(NAV_CLEAR - (m.top - rising), m.height - GROUP_H - 16));
   acts.style.top = `${Math.round(m.top - t.top + y)}px`;
-  acts.style.left = `${Math.round(s.left - t.left + 8)}px`;
-  acts.style.width = `${Math.round(s.width - 16)}px`;
+  acts.style.left = `${Math.round(m.left - t.left + 8)}px`;
+  acts.style.width = `${Math.round(m.width - 16)}px`;
 }
 
-// The full-size top picture, for Download.
-export const topImageSrc = (item) => item.sections?.[0]?.src || item.image || `/previews/${getSlug(item.url)}.webp`;
+// The best picture of the page, for the phone sheet's thumbnail.
+export const topImageSrc = (item) => bestImageSrc(item);
 
+// Download the best picture that exists (the tall one, else the older ones).
 export async function downloadImage(item) {
-  const src = topImageSrc(item);
-  try {
-    const res = await fetch(src);
-    if (!res.ok) throw new Error(String(res.status));
-    const blob = await res.blob();
-    const ext = (blob.type.split('/')[1] || 'webp').replace('jpeg', 'jpg');
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `${getSlug(item.url)}.${ext}`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  } catch {
-    window.open(src, '_blank', 'noopener,noreferrer');
+  const srcs = pictureLayouts(item).map((l) => l.srcs[0]);
+  for (const src of srcs) {
+    try {
+      const res = await fetch(src);
+      if (!res.ok) continue;
+      const blob = await res.blob();
+      if (!blob.type.startsWith('image/')) continue;
+      const ext = (blob.type.split('/')[1] || 'webp').replace('jpeg', 'jpg');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${getSlug(item.url)}.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      return;
+    } catch {
+      /* try the next one */
+    }
   }
+  if (srcs[0]) window.open(srcs[0], '_blank', 'noopener,noreferrer');
 }
 
 export const copyLink = (item) => navigator.clipboard?.writeText(item.url).catch(() => {});
 
-// One capture (top or section) in its fixed 16:10 (or 16:9) box: a shimmer while
-// it loads, then a 220ms fade; a picture seen before paints at once. A missing or
-// failed one keeps its box and shows an icon (and the domain, for the top).
-function Capture({ src, item, top = false, eager = false, className = '' }) {
-  const [state, setState] = useState(() => (src ? imageState.get(src) || 'loading' : 'error'));
-  const instant = useRef(state === 'loaded');
+// The 2:3 picture. A Skeleton (animate-pulse) while the first picture loads, then
+// a 220ms fade; a picture seen before paints at once. If the first picture of a
+// layout fails, the next layout is tried; when none is left: an image icon, the
+// domain set large and "Preview not available", in the same box.
+function Picture({ item, eager = false }) {
+  const layouts = pictureLayouts(item);
+  const firstOk = () => {
+    const k = layouts.findIndex((l) => imageState.get(l.srcs[0]) !== 'error');
+    return k < 0 ? layouts.length : k;
+  };
+  const [step, setStep] = useState(firstOk);
+  const layout = layouts[step];
+  const first = layout?.srcs[0];
+  const [loaded, setLoaded] = useState(() => Boolean(first) && imageState.get(first) === 'loaded');
+  const instant = useRef(loaded);
+  const [broken, setBroken] = useState(() => new Set());
+
   useEffect(() => {
-    setState(src ? imageState.get(src) || 'loading' : 'error');
-  }, [src]);
-  if (state === 'error') {
+    setLoaded(Boolean(first) && imageState.get(first) === 'loaded');
+  }, [first]);
+
+  if (!layout) {
     return (
-      <span className={`bm-shot is-missing ${className}`} role="img" aria-label={top ? `Screenshot of ${item.domain} not available` : 'Section not available'}>
-        <ImgIcon width={16} height={16} />
-        {top && <span className="bm-shot__domain">{item.domain}</span>}
-      </span>
+      <div className="bm__top bm-pic is-missing" role="img" aria-label={`Preview of ${item.domain} not available`}>
+        <ImgIcon width={20} height={20} />
+        <span className="bm-pic__domain">{item.domain}</span>
+        <span className="bm-pic__note">Preview not available</span>
+      </div>
     );
   }
+
+  const onLoad = (src, k) => (e) => {
+    if (k !== 0) return;
+    const done = () => {
+      imageState.set(src, 'loaded');
+      setLoaded(true);
+    };
+    if (e.currentTarget.decode) e.currentTarget.decode().then(done, done);
+    else done();
+  };
+  const onError = (src, k) => () => {
+    imageState.set(src, 'error');
+    if (k === 0) {
+      instant.current = false;
+      setStep((s) => s + 1);
+    } else setBroken((b) => new Set(b).add(src));
+  };
+
   return (
-    <span className={`bm-shot ${className}${state === 'loaded' ? ' is-loaded' : ''}${instant.current ? ' is-instant' : ''}`}>
-      <img
-        src={src}
-        alt=""
-        width={720}
-        height={450}
-        loading={eager ? 'eager' : 'lazy'}
-        fetchPriority={eager && top ? 'high' : undefined}
-        decoding="async"
-        onLoad={(e) => {
-          const done = () => {
-            imageState.set(src, 'loaded');
-            setState('loaded');
-          };
-          if (e.currentTarget.decode) e.currentTarget.decode().then(done, done);
-          else done();
-        }}
-        onError={() => {
-          imageState.set(src, 'error');
-          setState('error');
-        }}
-      />
-    </span>
+    <div className={`bm__top bm-pic bm-pic--${layout.kind}${loaded ? ' is-loaded' : ''}${instant.current ? ' is-instant' : ''}`}>
+      {!loaded && <Skeleton className="bm-pic__skel" aria-hidden="true" />}
+      <div className="bm-pic__frame">
+        {layout.srcs
+          .filter((src) => !broken.has(src))
+          .map((src, k) => (
+            <img
+              key={src}
+              src={src}
+              alt=""
+              width={layout.kind === 'tall' ? 960 : 720}
+              height={layout.kind === 'tall' ? 1440 : 450}
+              loading={eager ? 'eager' : 'lazy'}
+              fetchPriority={eager && k === 0 ? 'high' : undefined}
+              decoding="async"
+              onLoad={onLoad(src, k)}
+              onError={onError(src, k)}
+            />
+          ))}
+      </div>
+    </div>
   );
 }
 
-export default function BookmarkTile({ item, index = 0, fresh = false, where = null, activeTags = [], onToggleTag, onMoreTags, onSheet, onMenu }) {
+export default function BookmarkTile({ item, index = 0, where = null, onCopy, onSheet, onMenu }) {
   const ref = useRef(null);
-  const sections = Array.isArray(item.sections) ? item.sections : [];
-  const multi = sections.length > 1;
-  const eager = index < 8;
-  const tags = item.tags || [];
-  const shown = tags.slice(0, 3);
-  const rest = tags.slice(3);
+  const eager = index < 6;
   const type = typeLabel(pageTypeOf(item));
-  const [copied, setCopied] = useState(false);
-  const copyTimer = useRef(null);
-  useEffect(() => () => clearTimeout(copyTimer.current), []);
   const press = useLongPress(() => onSheet?.(item));
-
-  const copy = () => {
-    copyLink(item);
-    setCopied(true);
-    clearTimeout(copyTimer.current);
-    copyTimer.current = setTimeout(() => setCopied(false), 2500);
-  };
   const place = () => placeActs(ref.current);
 
   return (
-    <article
+    <Card
       ref={ref}
-      className={`bm${multi ? '' : ' bm--single'}`}
+      className="bm gap-0 rounded-none border-0 bg-transparent py-0 shadow-none"
       data-key={item.key}
       onPointerEnter={place}
       onFocus={place}
@@ -143,43 +165,9 @@ export default function BookmarkTile({ item, index = 0, fresh = false, where = n
       onContextMenu={onMenu ? (e) => onMenu(e, item) : undefined}
       {...press}
     >
-      <div className="bm__head">
-        <div className="bm__tags">
-          {shown.map((tag) => {
-            const slug = tagSlug(tag);
-            const on = activeTags.includes(slug);
-            return (
-              <button key={tag} type="button" className="bm-tag" aria-pressed={on} onClick={() => onToggleTag?.(slug)} title={on ? 'Remove this filter' : `Show only "${tag}"`}>
-                {tag}
-              </button>
-            );
-          })}
-          {rest.length > 0 && (
-            <button type="button" className="bm-tag bm-tag--more" aria-label={`${rest.length} more tags: ${rest.join(', ')}`} title={rest.join(', ')} onClick={(e) => onMoreTags?.(e, rest)}>
-              +{rest.length}
-            </button>
-          )}
-        </div>
-        {fresh && <span className="card__new">New</span>}
-      </div>
+      <Picture item={item} eager={eager} />
 
-      <div className="bm__media">
-        {multi ? (
-          <>
-            <Capture src={sections[0]?.src} item={item} top eager={eager} className="bm__top" />
-            <span className="bm__secs">
-              <Capture src={sections[1]?.src} item={item} eager={eager} />
-              <Capture src={sections[2]?.src} item={item} eager={eager} />
-            </span>
-          </>
-        ) : (
-          <span className="bm-shot bm__top bm-shot--legacy">
-            <PreviewImage item={item} className="bm__img" priority={eager} lazy={!eager} iconSize={24} />
-          </span>
-        )}
-      </div>
-
-      <div className="bm__foot">
+      <CardFooter className="bm__foot px-0">
         <div className="bm__text">
           <a className="bm__name" href={item.url} target="_blank" rel="noopener noreferrer" title={item.name} onClick={() => addRecent(`item:${item.key}`)}>
             {item.name}
@@ -190,30 +178,31 @@ export default function BookmarkTile({ item, index = 0, fresh = false, where = n
           </span>
         </div>
         <button type="button" className="bm__more" aria-label={`Actions for ${item.name}`} aria-haspopup="dialog" onClick={() => onSheet?.(item)}>
-          <MoreIcon />
+          <MoreIcon width={18} height={18} />
         </button>
-      </div>
+      </CardFooter>
 
       <div className="bm__acts">
         <span className="bm__group glass">
-          <button type="button" className={`bm-act${copied ? ' is-done' : ''}`} onClick={copy} aria-label={copied ? 'Link copied' : `Copy link to ${item.name}`}>
-            {copied ? <CheckIcon16 /> : <LinkIcon />}
-            <span className="bm-act__label" aria-hidden="true">
-              <span>Copy</span>
-              <span>Copied</span>
-            </span>
+          <button type="button" className="bm-act" onClick={() => onCopy?.(item)} aria-label={`Copy link to ${item.name}`}>
+            <LinkIcon />
+            <span aria-hidden="true">Copy link</span>
           </button>
-          <button type="button" className="bm-act bm-act--icon" aria-label="Download image" onClick={() => downloadImage(item)}>
-            <DownloadIcon />
-            <span className="bm-tip" aria-hidden="true">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button type="button" className="bm-act bm-act--icon" aria-label="Download image" onClick={() => downloadImage(item)}>
+                <DownloadIcon />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" sideOffset={6} className="bm-tipc">
               Download image
-            </span>
-          </button>
+            </TooltipContent>
+          </Tooltip>
         </span>
         <a className="bm__open glass" href={item.url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${item.name} in a new tab`} onClick={() => addRecent(`item:${item.key}`)}>
           <OpenIcon />
         </a>
       </div>
-    </article>
+    </Card>
   );
 }

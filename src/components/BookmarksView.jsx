@@ -1,18 +1,22 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import BookmarkTile, { copyLink, downloadImage, placeActs, topImageSrc } from './BookmarkTile.jsx';
+import BookmarkTile, { copyLink, downloadImage, placeActs } from './BookmarkTile.jsx';
+import { pictureLayouts } from '../lib/bookmarkPicture.js';
 import BottomSheet from './BottomSheet.jsx';
 import { FolderArt } from './FolderCard.jsx';
 import { preloadItems } from './PreviewImage.jsx';
 import { ActiveTags, EmptyResult, FiltersButton, FiltersPanel, FiltersSheetBody, PhoneTypeRow, SortMenu, TypePills } from './BookmarkFilters.jsx';
-import { CheckIcon16, DownloadIcon, LinkIcon, OpenIcon } from './BookmarkIcons.jsx';
+import { CheckIcon16, DownloadIcon, LinkIcon, OpenIcon, XIcon16 } from './BookmarkIcons.jsx';
 import { linkEntries, useCardMenu } from './CardMenu.jsx';
-import { countItems, isNew, folderBookmarks, folderChildren, folderCountLabel, folderPath, isFolder, itemForNode, tagLabel, tagSlug as slugOf, walkBookmarks } from '../lib/references.js';
+import { countItems, folderBookmarks, folderChildren, folderCountLabel, folderPath, isFolder, itemForNode, tagLabel, walkBookmarks } from '../lib/references.js';
 import { activeCount, bookmarksUnder, clearAll, clearTypes, indexOrder, isFiltering, matches, pageTypeOf, sortItems, tagCounts, toggle, typeCounts, typeLabel } from '../lib/bookmarkFilters.js';
 import { useRowHeightCheck } from '../lib/layoutChecks.js';
+import { toast } from 'sonner';
+import { Toaster } from '@/components/ui/sonner';
+import { TooltipProvider } from '@/components/ui/tooltip';
 // Tailwind for the shadcn/ui components (src/components/ui): this tab only.
 import '../styles/bookmarks.css';
 
-// The Bookmarks tab (v2).
+// The Bookmarks tab (v3: tall cards on shadcn/ui).
 //
 // Row 1: the breadcrumb (Bookmarks / Galleries / Awards, every part clickable) on
 // the left; the count, Filters and Sort on the right. Row 2: All plus 13 page-type
@@ -21,7 +25,7 @@ import '../styles/bookmarks.css';
 //
 // Without filters the current folder shows its subfolders as compact tiles, then its
 // own bookmarks. With any filter on, every bookmark in the folder at any depth that
-// matches is listed in one grid and each tile says which folder it is in. Filters
+// matches is listed in one grid and each card says which folder it is in. Filters
 // live in the URL (?type=…&tags=…&sort=oldest), the folder in the hash.
 
 const phoneQuery = '(max-width: 640px)';
@@ -100,38 +104,29 @@ function FolderTile({ folder, onOpen }) {
   );
 }
 
-// Phones: the ⋯ sheet for one bookmark: the site, its type and address, its tags
-// (tap to filter) and the actions.
-function ActionSheetBody({ item, filter, onToggleTag, onCopy, onClose }) {
+// The sheet's small picture: the best one, else the next that loads.
+function SheetThumb({ item }) {
+  const srcs = pictureLayouts(item).map((l) => l.srcs[0]);
+  const [k, setK] = useState(0);
+  if (k >= srcs.length) return <span className="bm-sheet-site__none" aria-hidden="true" />;
+  return <img src={srcs[k]} alt="" width={64} height={40} onError={() => setK(k + 1)} />;
+}
+
+// Phones: the ⋯ sheet for one bookmark: the site (its picture from the top, name
+// and address) with a close button, then Copy link, Download image and Open site.
+function ActionSheetBody({ item, onCopy, onClose }) {
   return (
     <>
       <div className="bm-sheet-site">
-        <img src={topImageSrc(item)} alt="" width={64} height={40} />
+        <SheetThumb item={item} />
         <div>
           <strong>{item.name}</strong>
-          <span>
-            {typeLabel(pageTypeOf(item))}, {item.domain}
-          </span>
+          <span>{item.domain}</span>
         </div>
+        <button type="button" className="bsheet__close" onClick={onClose} aria-label="Close">
+          <XIcon16 width={16} height={16} />
+        </button>
       </div>
-      {(item.tags || []).length > 0 && (
-        <div className="bm-sheet-tags" role="group" aria-label="Tags, tap to filter">
-          {item.tags.map((t) => (
-            <button
-              key={t}
-              type="button"
-              className="bm-pill"
-              aria-pressed={filter.tags.includes(slugOf(t))}
-              onClick={() => {
-                onToggleTag(slugOf(t));
-                onClose();
-              }}
-            >
-              {t}
-            </button>
-          ))}
-        </div>
-      )}
       <div className="bm-alist" role="menu" aria-label={`Actions for ${item.name}`}>
         <button type="button" className="bm-menu__item" role="menuitem" onClick={onCopy} data-autofocus>
           <LinkIcon />
@@ -163,8 +158,7 @@ export default function BookmarksView({ tab, folderIds, filter, setFilter, onOpe
   const { openMenu, element: menuEl } = useCardMenu();
   const [panel, setPanel] = useState(false);
   const [sheet, setSheet] = useState(null); // null | 'filters' | { item }
-  const [toast, setToast] = useState(false);
-  const toastTimer = useRef(null);
+  const [phone, setPhone] = useState(isPhone);
 
   useMemo(() => indexOrder(tab.children), [tab]);
   const path = folderPath(tab, folderIds);
@@ -176,9 +170,6 @@ export default function BookmarksView({ tab, folderIds, filter, setFilter, onOpe
   const items = filtering
     ? sortItems(scope.filter((it) => matches(it, filter)), filter.sort)
     : sortItems(folderBookmarks(current).map(itemForNode).filter(Boolean), filter.sort);
-  // "New": added in the last 7 days, and never on every tile at once.
-  const fresh = new Set(items.filter((it) => isNew(it.added, Date.now(), 7)).map((it) => it.key));
-  if (fresh.size === items.length) fresh.clear();
   const total = current === tab ? countItems(tab) : scope.length;
   const countText = filtering ? `${items.length} of ${total} bookmark${total === 1 ? '' : 's'}` : current === tab ? `${total} bookmarks` : folderCountLabel(current);
   const tagsInScope = useMemo(() => tagCounts(scope), [scope]);
@@ -206,13 +197,13 @@ export default function BookmarksView({ tab, folderIds, filter, setFilter, onOpe
     if (typeof matchMedia === 'undefined') return undefined;
     const mq = matchMedia(phoneQuery);
     const on = () => {
+      setPhone(mq.matches);
       if (mq.matches) setPanel(false);
       else setSheet((s) => (s === 'filters' ? null : s));
     };
     mq.addEventListener('change', on);
     return () => mq.removeEventListener('change', on);
   }, []);
-  useEffect(() => () => clearTimeout(toastTimer.current), []);
 
   const viewKey = JSON.stringify([folderIds, filter.types, filter.tags, filter.sort]);
   const folderKey = folderIds.join('/');
@@ -235,20 +226,13 @@ export default function BookmarksView({ tab, folderIds, filter, setFilter, onOpe
   };
   const openSheet = useCallback((item) => setSheet({ item }), []);
   const menuFor = useCallback((e, it) => openMenu(e, linkEntries(it, filtering ? { onOpenFolder: () => onReveal(it) } : {}), it.name), [openMenu, filtering, onReveal]);
-  const moreTags = useCallback(
-    (e, rest) => {
-      const r = e.currentTarget.getBoundingClientRect();
-      openMenu({ clientX: r.left, clientY: r.bottom + 4, preventDefault() {}, stopPropagation() {} }, rest.map((t) => ({ label: t, onSelect: () => on.toggleTag(slugOf(t)) })), 'More tags');
-    },
-    [openMenu, on]
-  );
-  const phoneCopy = (item) => {
+  // Copy link: the link goes on the clipboard and a Sonner toast says so, with the
+  // domain under it. On phones the sheet closes first.
+  const copy = useCallback((item) => {
     copyLink(item);
     setSheet(null);
-    setToast(true);
-    clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(false), 2500);
-  };
+    toast('Link copied', { description: item.domain, icon: <CheckIcon16 />, duration: 2500 });
+  }, []);
 
   // Filter change: the old grid fades out (120ms), then the new tiles rise in.
   // Moving between folders swaps at once.
@@ -292,11 +276,8 @@ export default function BookmarksView({ tab, folderIds, filter, setFilter, onOpe
               key={it.key}
               item={it}
               index={k}
-              fresh={fresh.has(it.key)}
               where={filtering && it.folderNames.length ? `in ${it.folderNames.join(' / ')}` : null}
-              activeTags={filter.tags}
-              onToggleTag={on.toggleTag}
-              onMoreTags={moreTags}
+              onCopy={copy}
               onSheet={openSheet}
               onMenu={menuFor}
             />
@@ -314,6 +295,7 @@ export default function BookmarksView({ tab, folderIds, filter, setFilter, onOpe
   const sheetItem = sheet && sheet !== 'filters' ? sheet.item : null;
 
   return (
+    <TooltipProvider delayDuration={300}>
     <div className="bookmarks bm-view">
       <div className="bm-bar">
         <nav className="bm-crumbs" aria-label="Folder path">
@@ -390,15 +372,11 @@ export default function BookmarksView({ tab, folderIds, filter, setFilter, onOpe
         <FiltersSheetBody filter={filter} tags={tagsInScope} typeCounts={typeCountsNow} folders={folderList} currentIds={folderIds} rootCount={countItems(tab)} on={on} />
       </BottomSheet>
       <BottomSheet open={Boolean(sheetItem)} onClose={() => setSheet(null)} label={sheetItem ? sheetItem.name : 'Bookmark'} className="bsheet--actions">
-        {sheetItem && <ActionSheetBody item={sheetItem} filter={filter} onToggleTag={on.toggleTag} onCopy={() => phoneCopy(sheetItem)} onClose={() => setSheet(null)} />}
+        {sheetItem && <ActionSheetBody item={sheetItem} onCopy={() => copy(sheetItem)} onClose={() => setSheet(null)} />}
       </BottomSheet>
-      {toast && (
-        <div className="bm-toast glass" role="status">
-          <CheckIcon16 />
-          Link copied
-        </div>
-      )}
+      <Toaster position={phone ? 'bottom-center' : 'bottom-right'} offset={24} mobileOffset={{ bottom: 'calc(16px + env(safe-area-inset-bottom, 0px))' }} />
       {menuEl}
     </div>
+    </TooltipProvider>
   );
 }
