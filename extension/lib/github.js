@@ -161,21 +161,21 @@ export function createClient({ token, repo = 'fahmiauliya/Trove', branch = 'main
       }
     },
 
-    // plan(tree) returns { entry, folderPath, json, previewPath, sectionPaths? } (it throws on a duplicate).
-    // webp is the preview's bytes, or null to keep the image as it is. `sections` (Bookmarks v2) are
-    // the captures' bytes, in the order of plan's sectionPaths. One commit carries every file; if the
+    // plan(tree) returns { entry, folderPath, json, previewPath, tallPath? } (it throws on a duplicate).
+    // webp is the preview's bytes, or null to keep the image as it is. `tall` (Bookmarks v2) is the
+    // tall picture's bytes, written to plan's tallPath. One commit carries every file; if the
     // branch moved in between, everything is read again and planned once more.
-    async save({ plan, webp, sections = [], message, base }) {
+    async save({ plan, webp, tall = null, message, base }) {
       const b64 = (x) => (!x ? null : typeof x === 'string' ? x : toBase64(x));
       const webpB64 = b64(webp);
-      const sectionB64 = (sections || []).map(b64);
+      const tallB64 = b64(tall);
       let current = base || (await this.load());
       for (let attempt = 0; attempt < 3; attempt += 1) {
         const p = plan(current.tree);
-        const [jsonBlob, imgBlob, ...sectionBlobs] = await Promise.all([
+        const [jsonBlob, imgBlob, tallBlob] = await Promise.all([
           call('POST', '/git/blobs', { content: p.json, encoding: 'utf-8' }, BOOKMARKS_PATH),
           webpB64 ? call('POST', '/git/blobs', { content: webpB64, encoding: 'base64' }, 'the preview image') : null,
-          ...(p.sectionPaths || []).map((_, k) => (sectionB64[k] ? call('POST', '/git/blobs', { content: sectionB64[k], encoding: 'base64' }, 'a section image') : null)),
+          p.tallPath && tallB64 ? call('POST', '/git/blobs', { content: tallB64, encoding: 'base64' }, 'the tall picture') : null,
         ]);
         const tree = await call(
           'POST',
@@ -184,7 +184,7 @@ export function createClient({ token, repo = 'fahmiauliya/Trove', branch = 'main
             base_tree: current.treeSha,
             tree: [
               ...(imgBlob ? [{ path: p.previewPath, mode: '100644', type: 'blob', sha: imgBlob.sha }] : []),
-              ...(p.sectionPaths || []).flatMap((path, k) => (sectionBlobs[k] ? [{ path, mode: '100644', type: 'blob', sha: sectionBlobs[k].sha }] : [])),
+              ...(tallBlob ? [{ path: p.tallPath, mode: '100644', type: 'blob', sha: tallBlob.sha }] : []),
               { path: BOOKMARKS_PATH, mode: '100644', type: 'blob', sha: jsonBlob.sha },
             ],
           },

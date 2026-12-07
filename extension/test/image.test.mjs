@@ -140,16 +140,64 @@ test('nearlySame: missing or mismatched thumbnails are never the same', () => {
   assert.equal(nearlySame([1, 2], [1, 2, 3]), false);
 });
 
-test('tallFrames: a long page at 1440 × 900 takes three screens for 2700 px', async () => {
+test('tallFrames: a long page at 1440 × 900 takes three screens for 2160 px', async () => {
   const { tallFrames, tallPageHeight } = await import('../lib/image.js');
-  assert.equal(tallPageHeight(1440), 2700);
-  assert.deepEqual(tallFrames(10000, 900, 1440), { targets: [0, 900, 1800], height: 2700 });
-  // A smaller window needs more screens; the picture keeps the 960 × 1800 shape.
-  assert.deepEqual(tallFrames(10000, 700, 1280), { targets: [0, 700, 1400, 2100], height: 2400 });
+  assert.equal(tallPageHeight(1440), 2160);
+  assert.deepEqual(tallFrames(10000, 900, 1440), { targets: [0, 900, 1800], height: 2160 });
+  // A smaller window needs more screens; the picture keeps the 2:3 shape.
+  assert.deepEqual(tallFrames(10000, 700, 1280), { targets: [0, 700, 1400], height: 1920 });
 });
 
 test('tallFrames: a shorter page gives the whole page, the last frame at its end', async () => {
   const { tallFrames } = await import('../lib/image.js');
   assert.deepEqual(tallFrames(2000, 900, 1440), { targets: [0, 900, 1100], height: 2000 });
   assert.deepEqual(tallFrames(900, 900, 1440), { targets: [0], height: 900 });
+});
+
+test('tallLayout: three window frames at 2x stack into 960 × 1440', async () => {
+  const { tallLayout } = await import('../lib/image.js');
+  const L = tallLayout({ frames: [{ y: 0 }, { y: 900 }, { y: 1800 }], viewW: 1440, viewH: 900, dpr: 2, height: 2160 });
+  assert.equal(L.width, 960);
+  assert.equal(L.height, 1440);
+  assert.deepEqual(L.ops.map((o) => [o.sx, o.sy, o.sw, o.sh, o.dx, o.dy, o.dw, o.dh]), [
+    [0, 0, 2880, 1800, 0, 0, 960, 600],
+    [0, 0, 2880, 1800, 0, 600, 960, 600],
+    [0, 0, 2880, 1800, 0, 1200, 960, 600],
+  ]);
+});
+
+test('tallLayout: the last frame stops at the end of a short page', async () => {
+  const { tallLayout } = await import('../lib/image.js');
+  const L = tallLayout({ frames: [{ y: 0 }, { y: 900 }, { y: 1100 }], viewW: 1440, viewH: 900, height: 2000 });
+  assert.equal(L.height, 1333);
+  assert.deepEqual(L.ops.map((o) => o.dy), [0, 600, 733]);
+});
+
+test('tallLayout: with a container, later frames give only its box', async () => {
+  const { tallLayout } = await import('../lib/image.js');
+  const box = { x: 150, y: 70, w: 1140, h: 800 };
+  const L = tallLayout({ frames: [{ y: 0 }, { y: 800 }, { y: 1600 }], viewW: 1440, viewH: 900, dpr: 1, box, height: 2470 });
+  assert.deepEqual(L.ops[0], { k: 0, sx: 0, sy: 0, sw: 1440, sh: 900, dx: 0, dy: 0, dw: 960, dh: 600 });
+  assert.deepEqual(L.ops[1], { k: 1, sx: 150, sy: 70, sw: 1140, sh: 800, dx: 100, dy: 580, dw: 760, dh: 533 });
+  assert.equal(L.ops[2].dy, 1113);
+});
+
+test('emptyBand: a picture with a blank third has an empty band, a busy one does not', async () => {
+  const { emptyBand } = await import('../lib/image.js');
+  const W2 = 96;
+  const H2 = 144;
+  const pic = (blank) => {
+    const d = new Uint8ClampedArray(W2 * H2 * 4);
+    for (let y = 0; y < H2; y += 1) for (let x = 0; x < W2; x += 1) {
+      const i = (y * W2 + x) * 4;
+      const v = blank(y) ? 245 : (x * 13 + y * 7) % 256;
+      d.set([v, v, v, 255], i);
+    }
+    return d;
+  };
+  const gap = emptyBand(pic((y) => y >= 40 && y < 100), W2, H2);
+  assert.deepEqual([gap.start, gap.rows, gap.empty], [40, 60, true]);
+  const fine = emptyBand(pic((y) => y >= 40 && y < 60), W2, H2);
+  assert.equal(fine.empty, false);
+  assert.equal(emptyBand(pic(() => false), W2, H2).rows, 0);
 });

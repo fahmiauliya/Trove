@@ -134,3 +134,15 @@ test('wakePage: scrolls down and comes back to the top', async () => {
   assert.equal(await page.evaluate(() => scrollY), 0);
   assert.ok((await page.evaluate(() => window.maxY)) >= 2600);
 });
+
+test('hideScrollbars: a style that hides them, removed by showScrollbars', async () => {
+  const { hideScrollbars, showScrollbars } = await import('../lib/page.js');
+  await content('<div style="height:4000px"></div>');
+  const sbw = () => page.evaluate(() => window.innerWidth - document.documentElement.clientWidth);
+  await page.evaluate(hideScrollbars);
+  await page.evaluate(hideScrollbars);
+  assert.equal(await page.$$eval('#trove-hide-scrollbars', (e) => e.length), 1);
+  assert.equal(await sbw(), 0);
+  await page.evaluate(showScrollbars);
+  assert.equal(await page.$$eval('#trove-hide-scrollbars', (e) => e.length), 0);
+});

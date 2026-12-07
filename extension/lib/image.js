@@ -3,15 +3,10 @@
 // top (the first screen of the page), centred sideways, then scaled down.
 
 export const PREVIEW = { width: 480, height: 300, quality: 0.7 };
-// Bookmarks v2 captures (the top and two sections): 720 × 450, half of a 1440 × 900 screen.
-export const SECTION = { width: 720, height: 450, quality: 0.7 };
-// Where the two sections are taken, as a share of the page's scrollable height.
-export const SECTION_AT = [0.38, 0.68];
-
-// The tall capture: the top of the page as one continuous picture, 960 × 1800 WebP
-// (two thirds of a 1440 px wide window, 2700 px of page). A shorter page gives the
-// whole page, as tall as it is.
-export const TALL = { width: 960, height: 1800, quality: 0.7 };
+// The tall capture: the top of the page as one continuous picture in the card's 2:3
+// shape, 1440 × 2160 CSS px of page stored as 960 × 1440 WebP at quality 0.75. A
+// shorter page gives the whole page, as tall as it is.
+export const TALL = { width: 960, height: 1440, quality: 0.75 };
 // How much of the page the tall picture holds, in CSS px, for a window `viewW` wide.
 export const tallPageHeight = (viewW) => Math.round((viewW * TALL.height) / TALL.width);
 
@@ -27,10 +22,65 @@ export function tallFrames(pageH, viewH, viewW) {
   return { targets: [...new Set(targets)], height };
 }
 
-// The scroll position for a section: `at` of the way down, never above the second screen.
-export const sectionScroll = (at, pageH, viewH) => Math.max(viewH, Math.round((pageH - viewH) * at));
-// Pages shorter than about two screens get no sections (the tile keeps one picture).
-export const hasRoomForSections = (pageH, viewH) => pageH >= viewH * 2.1;
+// Where each frame goes in the tall picture. `frames` are [{ y }]: how far the page
+// (or its container) was scrolled for that frame, in CSS px; the frames' pixels are
+// `dpr` times the window's `viewW` × `viewH`. The first frame is drawn whole, fixed
+// headers and all. With a `box` (the scrolling container's place in the window, see
+// scrollerBox in page.js) the later frames give only that box, since what is around it
+// doesn't move; without one they are drawn whole, one under the other. A later frame
+// drawn over an earlier one (the last screen stops at the end of the page) has the
+// same page under it. Returns { width, height, ops: [{ k, sx, sy, sw, sh, dx, dy, dw, dh }] }
+// for drawImage(frame k, …).
+export function tallLayout({ frames, viewW, viewH, dpr = 1, box = null, height }) {
+  const s = TALL.width / viewW;
+  const y0 = frames[0]?.y || 0;
+  const ops = frames.map((f, k) => {
+    const r = k === 0 || !box ? { x: 0, y: 0, w: viewW, h: viewH } : box;
+    const shift = k === 0 ? 0 : f.y - y0;
+    return {
+      k,
+      sx: Math.round(r.x * dpr),
+      sy: Math.round(r.y * dpr),
+      sw: Math.round(r.w * dpr),
+      sh: Math.round(r.h * dpr),
+      dx: Math.round(r.x * s),
+      dy: Math.round((r.y + shift) * s),
+      dw: Math.round(r.w * s),
+      dh: Math.round(r.h * s),
+    };
+  });
+  return { width: TALL.width, height: Math.round(height * s), ops };
+}
+
+// The frames (PNG data URLs from captureVisibleTab) stitched into the tall picture on an
+// OffscreenCanvas: { base64, dataUrl, size, flat, w, h }. Around a container, the
+// rows under the first screen take the colour of the first frame's bottom-left corner.
+export async function stitchTall(frames, { viewW, viewH, box = null, height }) {
+  const bitmaps = await Promise.all(frames.map(async (f) => createImageBitmap(await (await fetch(f.png)).blob())));
+  const dpr = bitmaps[0].width / viewW;
+  const plan = tallLayout({ frames, viewW, viewH, dpr, box, height });
+  const canvas = new OffscreenCanvas(plan.width, plan.height);
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  if (box) {
+    ctx.drawImage(bitmaps[0], 1, bitmaps[0].height - 2, 1, 1, 0, 0, 1, 1);
+    const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+    ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+  } else ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, plan.width, plan.height);
+  for (const op of plan.ops) ctx.drawImage(bitmaps[op.k], op.sx, op.sy, op.sw, op.sh, op.dx, op.dy, op.dw, op.dh);
+  for (const b of bitmaps) b.close();
+  const pixels = ctx.getImageData(0, 0, plan.width, plan.height).data;
+  const flat = isFlat(pixels);
+  const band = emptyBand(pixels, plan.width, plan.height);
+  const blob = await canvas.convertToBlob({ type: 'image/webp', quality: TALL.quality });
+  if (blob.type !== 'image/webp') throw new Error('This browser could not encode WebP.');
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return { base64: btoa(bin), dataUrl: URL.createObjectURL(blob), size: blob.size, flat, band, w: plan.width, h: plan.height };
+}
 
 export function coverCrop(srcW, srcH, outW = PREVIEW.width, outH = PREVIEW.height) {
   const want = outW / outH;
@@ -139,4 +189,32 @@ export async function captureSettled(capture, { tries = 3, delay = 1500, wait = 
     if (!shot.flat) return { shot, flat: false, tries: i };
   }
   return { shot, flat: true, tries };
+}
+
+// The longest run of near-flat rows in a picture (RGBA pixels, `width` × `height`): a
+// part of the page that had not drawn yet (scroll-triggered content, lazy images).
+// A row is flat when nearly all of it is within `tolerance` of its middle pixel.
+// Returns { start, rows, share, empty }: where the run starts, how many rows, its share
+// of the picture's height, and whether that is more than `limit`.
+export function emptyBand(rgba, width, height, { tolerance = 10, limit = 0.25 } = {}) {
+  let best = { start: 0, rows: 0 };
+  let run = 0;
+  const step = Math.max(1, Math.floor(width / 120));
+  for (let y = 0; y < height; y += 1) {
+    const row = y * width * 4;
+    const m = row + Math.floor(width / 2) * 4;
+    let off = 0;
+    let n = 0;
+    for (let x = 0; x < width; x += step) {
+      const i = row + x * 4;
+      n += 1;
+      if (Math.abs(rgba[i] - rgba[m]) > tolerance || Math.abs(rgba[i + 1] - rgba[m + 1]) > tolerance || Math.abs(rgba[i + 2] - rgba[m + 2]) > tolerance) off += 1;
+    }
+    if (off / n <= 0.02) {
+      run += 1;
+      if (run > best.rows) best = { start: y - run + 1, rows: run };
+    } else run = 0;
+  }
+  const share = height ? best.rows / height : 0;
+  return { ...best, share, empty: share > limit };
 }

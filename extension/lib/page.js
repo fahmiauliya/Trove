@@ -155,26 +155,43 @@ export function scrollPage(top) {
 }
 
 // Scrolls slowly down to `to` px and back to the top, so lazy images load and
-// scroll-in animations play before the tall capture. Uses the container that
-// findScroller marked, or the window. Resolves when back at the top.
-export function wakePage(to) {
+// scroll-in animations play before the tall capture: half a screen every 250 ms
+// (`pace` stretches that), then it waits for the images above `to` to decode and for
+// running animations that end to finish (each at most a few seconds). Uses the
+// container that findScroller marked, or the window. Resolves when back at the top.
+export function wakePage(to, pace = 1) {
   const el = document.querySelector('[data-trove-scroller]');
   const go = (top) => (el ? el.scrollTo({ top, behavior: 'instant' }) : window.scrollTo({ top, behavior: 'instant' }));
-  const step = Math.max(300, Math.round(window.innerHeight * 0.6));
-  return new Promise((resolve) => {
-    let y = 0;
-    const tick = () => {
-      y += step;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const within = (ms, p) => Promise.race([p, sleep(ms)]);
+  const step = Math.max(300, Math.round(window.innerHeight * 0.5));
+  return (async () => {
+    for (let y = step; ; y += step) {
       go(Math.min(y, to));
-      if (y < to) setTimeout(tick, 120);
-      else
-        setTimeout(() => {
-          go(0);
-          setTimeout(resolve, 400);
-        }, 300);
-    };
-    tick();
-  });
+      await sleep(250 * pace);
+      if (y >= to) break;
+    }
+    const images = [...document.images].filter((img) => !img.complete && img.getBoundingClientRect().top < to);
+    await within(3000 * pace, Promise.all(images.map((img) => img.decode().catch(() => {}))));
+    const running = document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().endTime !== Infinity);
+    await within(2000 * pace, Promise.all(running.map((a) => a.finished.catch(() => {}))));
+    go(0);
+    await sleep(500 * pace);
+  })();
+}
+
+// Hides scrollbars (the window's and any container's) while capturing, so none shows
+// as a strip down the side. showScrollbars() brings them back.
+export function hideScrollbars() {
+  if (document.getElementById('trove-hide-scrollbars')) return;
+  const style = document.createElement('style');
+  style.id = 'trove-hide-scrollbars';
+  style.textContent = 'html,body,*{scrollbar-width:none!important}::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}';
+  (document.head || document.documentElement).append(style);
+}
+
+export function showScrollbars() {
+  document.getElementById('trove-hide-scrollbars')?.remove();
 }
 
 // After the first frame of a stitched tall capture: hides every fixed or sticky
