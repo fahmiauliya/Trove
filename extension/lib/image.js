@@ -8,6 +8,25 @@ export const SECTION = { width: 720, height: 450, quality: 0.7 };
 // Where the two sections are taken, as a share of the page's scrollable height.
 export const SECTION_AT = [0.38, 0.68];
 
+// The tall capture: the top of the page as one continuous picture, 960 × 1800 WebP
+// (two thirds of a 1440 px wide window, 2700 px of page). A shorter page gives the
+// whole page, as tall as it is.
+export const TALL = { width: 960, height: 1800, quality: 0.7 };
+// How much of the page the tall picture holds, in CSS px, for a window `viewW` wide.
+export const tallPageHeight = (viewW) => Math.round((viewW * TALL.height) / TALL.width);
+
+// Where to scroll for each frame of a stitched tall capture: one screen at a time from
+// the top until `tallPageHeight` (or the end of the page) is covered. The last frame
+// stops at the end of the page, so frames can overlap there. Returns { targets, height }
+// with `height` the CSS px of page the picture will hold.
+export function tallFrames(pageH, viewH, viewW) {
+  const height = Math.min(pageH, tallPageHeight(viewW));
+  const maxScroll = Math.max(0, pageH - viewH);
+  const targets = [];
+  for (let y = 0; y < height; y += viewH) targets.push(Math.min(y, maxScroll));
+  return { targets: [...new Set(targets)], height };
+}
+
 // The scroll position for a section: `at` of the way down, never above the second screen.
 export const sectionScroll = (at, pageH, viewH) => Math.max(viewH, Math.round((pageH - viewH) * at));
 // Pages shorter than about two screens get no sections (the tile keeps one picture).

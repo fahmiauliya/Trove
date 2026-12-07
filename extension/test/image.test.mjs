@@ -139,3 +139,17 @@ test('nearlySame: missing or mismatched thumbnails are never the same', () => {
   assert.equal(nearlySame([], []), false);
   assert.equal(nearlySame([1, 2], [1, 2, 3]), false);
 });
+
+test('tallFrames: a long page at 1440 × 900 takes three screens for 2700 px', async () => {
+  const { tallFrames, tallPageHeight } = await import('../lib/image.js');
+  assert.equal(tallPageHeight(1440), 2700);
+  assert.deepEqual(tallFrames(10000, 900, 1440), { targets: [0, 900, 1800], height: 2700 });
+  // A smaller window needs more screens; the picture keeps the 960 × 1800 shape.
+  assert.deepEqual(tallFrames(10000, 700, 1280), { targets: [0, 700, 1400, 2100], height: 2400 });
+});
+
+test('tallFrames: a shorter page gives the whole page, the last frame at its end', async () => {
+  const { tallFrames } = await import('../lib/image.js');
+  assert.deepEqual(tallFrames(2000, 900, 1440), { targets: [0, 900, 1100], height: 2000 });
+  assert.deepEqual(tallFrames(900, 900, 1440), { targets: [0], height: 900 });
+});

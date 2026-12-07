@@ -44,6 +44,13 @@ test('hideConsent: a consent modal and a corner box are hidden', async () => {
   assert.equal(res.hidden, 2);
 });
 
+test('hideConsent: a cookie toast whose only button is a × with an aria-label', async () => {
+  await content(`${hero}<ol id="toasts" style="position:fixed;right:16px;bottom:16px;width:390px;height:180px;margin:0"><li>Legally-required cookie banner. This site doesn't use third-party cookies. <button aria-label="Close">×</button></li></ol>`);
+  const res = await page.evaluate(hideConsent);
+  assert.equal(await visible('#toasts'), false);
+  assert.deepEqual(res.found, ['#toasts']);
+});
+
 test('hideConsent: nothing to hide on a page without a banner, and text in the page is left alone', async () => {
   await content(`${hero}<p id="p">Read our cookie policy. <button>Accept</button></p>`);
   const res = await page.evaluate(hideConsent);
@@ -88,4 +95,25 @@ test('findScroller: a short page stays the window, and an old mark is cleared', 
   const res = await page.evaluate(findScroller);
   assert.equal(res.inner, false);
   assert.equal(await page.$$eval('[data-trove-scroller]', (els) => els.length), 0);
+});
+
+test('hideFixed: fixed and sticky elements are hidden once, and showFixed brings them back', async () => {
+  const { hideFixed, showFixed } = await import('../lib/page.js');
+  await content(`<header id="h" style="position:sticky;top:0;height:60px;background:#000"></header><div id="chat" style="position:fixed;right:0;bottom:0;width:60px;height:60px;visibility:visible"></div><main id="m" style="height:3000px"></main>`);
+  assert.equal(await page.evaluate(hideFixed), 2);
+  assert.equal(await page.evaluate(hideFixed), 0);
+  const vis = () => page.$$eval('#h, #chat, #m', (els) => els.map((e) => getComputedStyle(e).visibility));
+  assert.deepEqual(await vis(), ['hidden', 'hidden', 'visible']);
+  await page.evaluate(showFixed);
+  assert.deepEqual(await vis(), ['visible', 'visible', 'visible']);
+  assert.equal(await page.$eval('#chat', (e) => e.style.visibility), 'visible');
+});
+
+test('wakePage: scrolls down and comes back to the top', async () => {
+  const { wakePage } = await import('../lib/page.js');
+  await content('<div style="height:6000px"></div>');
+  await page.evaluate(() => { window.maxY = 0; addEventListener('scroll', () => { window.maxY = Math.max(window.maxY, scrollY); }); });
+  await page.evaluate(wakePage, 2700);
+  assert.equal(await page.evaluate(() => scrollY), 0);
+  assert.ok((await page.evaluate(() => window.maxY)) >= 2600);
 });

@@ -57,7 +57,7 @@ export function hideConsent() {
 
   const COOKIE = /cookie|consent|gdpr|ccpa|tracking technolog/i;
   const PRIVACY = /privacy/i;
-  const ACTION = /^(accept|agree|allow|reject|decline|deny|refuse|ok|okay|got it|i understand|understood|dismiss|close|manage|preferences|settings|customi[sz]e|necessary|only necessary|essential|continue without)/i;
+  const ACTION = /^(accept|agree|allow|reject|decline|deny|refuse|ok|okay|got it|i understand|understood|dismiss|close|manage|preferences|settings|customi[sz]e|necessary|only necessary|essential|continue without|[×✕✖x]$)/i;
   const ACCEPT_REJECT = /^(accept|agree|allow|reject|decline|deny|refuse)/i;
   const vw = window.innerWidth;
   const vh = window.innerHeight;
@@ -70,8 +70,9 @@ export function hideConsent() {
     if (r.width < 120 || r.height < 30) continue;
     const text = (el.innerText || '').slice(0, 4000);
     if (!text || text.length > 3000) continue;
-    const buttons = [...el.querySelectorAll('button, a, [role="button"], input[type="button"], input[type="submit"]')].map((b) =>
-      (b.innerText || b.value || b.getAttribute('aria-label') || '').trim(),
+    // Each button's text and its accessible name: a close button is often just "×".
+    const buttons = [...el.querySelectorAll('button, a, [role="button"], input[type="button"], input[type="submit"]')].flatMap((b) =>
+      [b.innerText || b.value || '', b.getAttribute('aria-label') || '', b.getAttribute('title') || ''].map((t) => t.trim()).filter(Boolean),
     );
     const cookie = COOKIE.test(text) && buttons.some((t) => ACTION.test(t));
     const privacy = PRIVACY.test(text) && buttons.some((t) => ACCEPT_REJECT.test(t));
@@ -138,4 +139,53 @@ export function scrollPage(top) {
   const el = document.querySelector('[data-trove-scroller]');
   if (el) el.scrollTo({ top, behavior: 'instant' });
   else window.scrollTo({ top, behavior: 'instant' });
+}
+
+// Scrolls slowly down to `to` px and back to the top, so lazy images load and
+// scroll-in animations play before the tall capture. Uses the container that
+// findScroller marked, or the window. Resolves when back at the top.
+export function wakePage(to) {
+  const el = document.querySelector('[data-trove-scroller]');
+  const go = (top) => (el ? el.scrollTo({ top, behavior: 'instant' }) : window.scrollTo({ top, behavior: 'instant' }));
+  const step = Math.max(300, Math.round(window.innerHeight * 0.6));
+  return new Promise((resolve) => {
+    let y = 0;
+    const tick = () => {
+      y += step;
+      go(Math.min(y, to));
+      if (y < to) setTimeout(tick, 120);
+      else
+        setTimeout(() => {
+          go(0);
+          setTimeout(resolve, 400);
+        }, 300);
+    };
+    tick();
+  });
+}
+
+// After the first frame of a stitched tall capture: hides every fixed or sticky
+// element (headers, chat buttons, cookie bars) so it appears only once, at the top.
+// visibility keeps the layout as it was. showFixed() brings them back.
+export function hideFixed() {
+  let n = 0;
+  for (const el of document.querySelectorAll('body *')) {
+    if (el.hasAttribute('data-trove-fixed')) continue;
+    const cs = getComputedStyle(el);
+    if (cs.position !== 'fixed' && cs.position !== 'sticky') continue;
+    if (cs.visibility === 'hidden' || cs.display === 'none') continue;
+    el.setAttribute('data-trove-fixed', el.style.getPropertyValue('visibility') || '');
+    el.style.setProperty('visibility', 'hidden', 'important');
+    n += 1;
+  }
+  return n;
+}
+
+export function showFixed() {
+  for (const el of document.querySelectorAll('[data-trove-fixed]')) {
+    const was = el.getAttribute('data-trove-fixed');
+    if (was) el.style.setProperty('visibility', was);
+    else el.style.removeProperty('visibility');
+    el.removeAttribute('data-trove-fixed');
+  }
 }
