@@ -4,7 +4,7 @@ import { pictureLayouts, dataEdge } from '../lib/bookmarkPicture.js';
 import { pageTypeOf, typeLabel } from '../lib/bookmarkFilters.js';
 import { tagSlug } from '../lib/references.js';
 import { backToGrid, bookmarkPath, findBookmark } from '../lib/bookmarkRoute.js';
-import { NOTE_MAX, displayNotes, longDate, newNoteId, notesWithPending, rememberPending, roundPct, sendNoteChange, shortDate, todayIso, watchOwner } from '../lib/notes.js';
+import { NOTE_MAX, displayNotes, layoutPins, longDate, newNoteId, notesWithPending, rememberPending, roundPct, sendNoteChange, shortDate, todayIso, watchOwner } from '../lib/notes.js';
 import '../styles/bookmark-page.css';
 
 // The bookmark page (round 4, the floating layout). One centred column: Back, the
@@ -172,23 +172,24 @@ function NoteMenu({ note, onEdit, onDelete, onPlace }) {
 }
 
 // ---- one note in a floating card (desktop next to the pin, phone above the bar) ----
-function NoteCard({ note, placed, owner, onClose, onStep, menu }) {
-  const i = placed.findIndex((n) => n.id === note.id);
+// "x of y" counts every note, as the Notes button does (the extension's note too).
+function NoteCard({ note, all, owner, onClose, onStep, menu }) {
+  const i = all.findIndex((n) => n.id === note.id);
   return (
     <>
       <div className="bp-card__head">
         <Num note={note} />
-        <small>{shortDate(note.date)}</small>
+        <small>{note.num == null ? `From the extension · ${shortDate(note.date)}` : shortDate(note.date)}</small>
         {owner && menu}
         <button type="button" className="bp-ib" aria-label="Close note" onClick={onClose}>
           {I.x}
         </button>
       </div>
       <p className="bp-card__text">{note.text}</p>
-      {i >= 0 && placed.length > 1 && (
+      {i >= 0 && all.length > 1 && (
         <div className="bp-card__nav">
           <span className="num">
-            {i + 1} of {placed.length}
+            {i + 1} of {all.length}
           </span>
           <span>
             <button type="button" className="bp-ib" aria-label="Previous note" onClick={() => onStep(-1)}>
@@ -263,6 +264,22 @@ export default function BookmarkPage({ id, onNavigate }) {
   const noteParam = useRef(new URLSearchParams(window.location.search).get('note'));
   const isNew = new URLSearchParams(window.location.search).get('new') === '1';
   const loaded = pic.state === 'loaded';
+  // The picture's size on screen, for laying out the pins in px (they keep clear of each other).
+  const [box, setBox] = useState(null);
+  useLayoutEffect(() => {
+    const el = shotRef.current;
+    if (!el || !loaded || typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(() => setBox({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el);
+    setBox({ w: el.clientWidth, h: el.clientHeight });
+    return () => ro.disconnect();
+  }, [loaded]);
+  const PIN = 28;
+  const pinAt = useMemo(() => layoutPins(placed, box?.w, box?.h, PIN), [placed, box]);
+  const pinStyle = (id) => {
+    const p = pinAt.get(id);
+    return p ? { left: `${p.left}px`, top: `${p.top}px` } : { visibility: 'hidden' };
+  };
   const failed = pic.state === 'failed';
   const selNote = notes.find((n) => n.id === sel) || null;
 
@@ -312,14 +329,16 @@ export default function BookmarkPage({ id, onNavigate }) {
     (note, { open = true } = {}) => {
       setSel(note.id);
       setCompose(null);
-      if (note.num == null) {
-        setCardOpen(false);
-        return;
-      }
       setCardOpen(open);
       requestAnimationFrame(() => {
-        const pin = shotRef.current?.querySelector(`[data-note="${CSS.escape(note.id)}"]`);
+        // A note from the extension has no pin: its card sits at the picture's top right.
+        const pin = note.num == null ? shotRef.current : shotRef.current?.querySelector(`[data-note="${CSS.escape(note.id)}"]`);
         if (!pin) return;
+        if (note.num == null) {
+          const r = pin.getBoundingClientRect();
+          if (r.top < 64 || r.top > window.innerHeight * 0.6) window.scrollTo({ top: Math.max(0, window.scrollY + r.top - 96), behavior: reduced() ? 'auto' : 'smooth' });
+          return;
+        }
         const r = pin.getBoundingClientRect();
         const top = window.scrollY + r.top - window.innerHeight / 3;
         const smooth = !reduced();
@@ -337,11 +356,7 @@ export default function BookmarkPage({ id, onNavigate }) {
     const note = notes.find((n) => String(n.num) === p || n.id === p);
     if (!note) return;
     jumpTo(note);
-    if (note.num == null) {
-      if (phone) setSheet('notes');
-      else setListOpen(true);
-    }
-  }, [loaded, notes, jumpTo, phone]);
+  }, [loaded, notes, jumpTo]);
   // The selected note scrolls into the middle of the list.
   useEffect(() => {
     if (!sel) return;
@@ -349,9 +364,10 @@ export default function BookmarkPage({ id, onNavigate }) {
     row?.scrollIntoView?.({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' });
   }, [sel, listOpen, sheet]);
 
+  // Previous / next go through every note in list order, as "x of y" counts them.
   const step = (d) => {
-    const i = placed.findIndex((n) => n.id === sel);
-    const next = placed[(i + d + placed.length) % placed.length];
+    const i = notes.findIndex((n) => n.id === sel);
+    const next = notes[(i + d + notes.length) % notes.length];
     if (next) jumpTo(next);
   };
   const closeCard = () => {
@@ -607,11 +623,19 @@ export default function BookmarkPage({ id, onNavigate }) {
   let pop = null;
   if (!phone && loaded) {
     const at = compose && (compose.mode === 'add' ? compose : null);
-    const n = editing && editing.num != null ? editing : cardOpen && selNote && selNote.num != null ? selNote : null;
-    const spot = at || n;
-    if (spot) {
-      const right = spot.x < 62;
-      const style = { [right ? 'left' : 'right']: right ? `calc(${spot.x}% + 24px)` : `calc(${100 - spot.x}% + 8px)`, top: `max(0px, calc(${spot.y}% - 30px))` };
+    const n = editing && editing.num != null ? editing : cardOpen && selNote ? selNote : null;
+    let style = null;
+    if (at) {
+      const right = at.x < 62;
+      style = { [right ? 'left' : 'right']: right ? `calc(${at.x}% + 24px)` : `calc(${100 - at.x}% + 8px)`, top: `max(0px, calc(${at.y}% - 30px))` };
+    } else if (n && n.num == null) {
+      style = { right: '16px', top: '16px' }; // the extension's note: no pin, top right (clear of the usual nav pins)
+    } else if (n && pinAt.get(n.id) && box) {
+      const p = pinAt.get(n.id);
+      const right = p.left < box.w * 0.62;
+      style = { [right ? 'left' : 'right']: right ? `${p.left + PIN + 4}px` : `${box.w - p.left + 8}px`, top: `${Math.max(0, p.top - PIN - 2)}px` };
+    }
+    if (style) {
       pop = (
         <div className="bp-pop" style={style} onClick={(e) => e.stopPropagation()}>
           {at ? (
@@ -619,7 +643,7 @@ export default function BookmarkPage({ id, onNavigate }) {
           ) : editing ? (
             <Composer note={n} initial={n.text} title="Edit note" onCancel={() => setCompose(null)} onSave={saveCompose} />
           ) : (
-            <NoteCard note={n} placed={placed} owner={owner} onClose={closeCard} onStep={step} menu={<NoteMenu note={n} onEdit={() => editNote(n)} onDelete={() => deleteNote(n)} />} />
+            <NoteCard note={n} all={notes} owner={owner} onClose={closeCard} onStep={step} menu={<NoteMenu note={n} onEdit={() => editNote(n)} onDelete={() => deleteNote(n)} />} />
           )}
         </div>
       );
@@ -704,7 +728,7 @@ export default function BookmarkPage({ id, onNavigate }) {
                       type="button"
                       data-note={n.id}
                       className={`bp-pin${sel === n.id ? ' is-sel' : ''}`}
-                      style={{ left: `min(${n.x}%, calc(100% - var(--pin)))`, top: `max(${n.y}%, var(--pin))` }}
+                      style={pinStyle(n.id)}
                       aria-label={`Note ${n.num}: ${n.text}`}
                       onClick={(e) => {
                         e.stopPropagation();
@@ -722,7 +746,7 @@ export default function BookmarkPage({ id, onNavigate }) {
                     </button>
                   ))}
                 {loaded && halo && placed.some((n) => n.id === halo.id) && (
-                  <span key={halo.key} className="bp-halo" style={(() => { const n = placed.find((x) => x.id === halo.id); return { left: `min(${n.x}%, calc(100% - var(--pin)))`, top: `max(${n.y}%, var(--pin))` }; })()} onAnimationEnd={() => setHalo(null)} aria-hidden="true" />
+                  <span key={halo.key} className="bp-halo" style={pinStyle(halo.id)} onAnimationEnd={() => setHalo(null)} aria-hidden="true" />
                 )}
                 {loaded && ghost && (
                   <span
@@ -761,9 +785,9 @@ export default function BookmarkPage({ id, onNavigate }) {
       )}
 
       {/* Phone: the selected pin's note floats above the bar. */}
-      {phone && cardOpen && selNote && selNote.num != null && !sheet && (
+      {phone && cardOpen && selNote && !sheet && (
         <div className="bp-mcard" role="dialog" aria-label={`Note ${selNote.num}`}>
-          <NoteCard note={selNote} placed={placed} owner={owner} onClose={closeCard} onStep={step} menu={<NoteMenu note={selNote} onEdit={() => editNote(selNote)} onDelete={() => deleteNote(selNote)} />} />
+          <NoteCard note={selNote} all={notes} owner={owner} onClose={closeCard} onStep={step} menu={<NoteMenu note={selNote} onEdit={() => editNote(selNote)} onDelete={() => deleteNote(selNote)} />} />
         </div>
       )}
 

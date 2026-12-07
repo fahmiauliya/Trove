@@ -111,6 +111,9 @@ body.bp-list-open .bp-col {
 /* ---- the picture ---- */
 .bp-pic {
   position: relative;
+  /* Never wider than the stored 960 px picture, so it stays sharp; centred. */
+  max-width: 960px;
+  margin-inline: auto;
   aspect-ratio: 2 / 3;
   border-radius: var(--radius-md);
   background: var(--surface);
@@ -724,7 +727,7 @@ body.bp-list-open .bp-col {
   .bp-col,
   .bp-mcard,
   .bp-sheet-root {
-    --pin: 26px;
+    --pin: 28px;
   }
   .bp-col {
     width: auto;
@@ -801,13 +804,11 @@ body.bp-list-open .bp-col {
   .bp-pic {
     margin: 0 16px;
   }
-  .bp-pin {
-    font-size: 11px;
-  }
+  /* A bigger tap area that still leaves close pins (6 px apart) each their own. */
   .bp-pin::before {
     content: '';
     position: absolute;
-    inset: -9px;
+    inset: -4px;
   }
   .bp-dock {
     left: 12px;

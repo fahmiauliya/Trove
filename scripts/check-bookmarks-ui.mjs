@@ -213,6 +213,13 @@ try {
     check((await page.locator('.bp-pop [aria-label="Note actions"]').count()) === 0, 'visitor: no edit menu on the note');
     await page.click('[aria-label="Next note"]');
     check((await page.textContent('.bp-pop .bp-card__text')).startsWith('Product screenshot'), 'next goes to the following pin');
+    const of = await page.textContent('.bp-pop .bp-card__nav .num');
+    check(of.replace(/\s+/g, ' ').trim() === `3 of ${v.count}`, '"x of y" counts every note, as the Notes button does', of);
+    await page.click('[aria-label="Next note"]');
+    await page.click('[aria-label="Next note"]');
+    check((await page.textContent('.bp-pop .bp-card__text')).startsWith('Saved from the popup') && (await page.textContent('.bp-pop .bp-card__nav .num')).replace(/\s+/g, ' ').trim() === `1 of ${v.count}`, 'next after the last pin goes to the extension\'s note (1 of 4)');
+    await page.click('[aria-label="Next note"]');
+    check((await page.textContent('.bp-pop .bp-card__text')).startsWith('Headline') && (await page.textContent('.bp-pop .bp-card__nav .num')).replace(/\s+/g, ' ').trim() === `2 of ${v.count}`, 'and on to pin 1 (2 of 4)');
     await page.keyboard.press('Escape');
     await page.click('text=Notes');
     const rows = await page.locator('.bp-list .bp-row').allTextContents();
@@ -256,6 +263,18 @@ try {
     check((await page.textContent('.bp-missing__box')).includes('Adding this bookmark'), 'a page opened before it is live says "Adding this bookmark…"');
     await page.close();
   }
+  for (const width of [1440, 1920, 2560]) {
+    const page = await browser.newPage({ viewport: { width, height: 1000 } });
+    await page.goto(`${base}bookmarks/linear`);
+    await page.waitForSelector('.bp-shot img.is-loaded');
+    const r = await page.evaluate(() => {
+      const b = document.querySelector('.bp-pic').getBoundingClientRect();
+      return { w: b.width, mid: b.left + b.width / 2 - document.body.getBoundingClientRect().width / 2 };
+    });
+    check(r.w <= 960 && Math.abs(r.mid) < 2, `the picture is at most 960px wide and centred at ${width}`, JSON.stringify(r));
+    await page.close();
+  }
+  const TEN = [NOTES[0], ...Array.from({ length: 10 }, (_, i) => ({ id: `c${i}`, text: `Close pin ${i + 1}`, date: '2026-12-07', x: 30 + (i % 4) * 1.5, y: 18 + Math.floor(i / 4) * 1.2 }))];
   for (const width of [360, 390]) {
     const ctx = await browser.newContext({ viewport: { width, height: 800 }, isMobile: true, hasTouch: true });
     const page = await ctx.newPage();
@@ -272,6 +291,30 @@ try {
     await page.tap('.bp-sheet .bp-row >> nth=1');
     await page.waitForTimeout(700);
     check(await page.isVisible('.bp-mcard'), `phone: a note in the sheet jumps to its pin and shows it above the bar at ${width}`);
+    await ctx.close();
+  }
+  for (const width of [360, 390]) {
+    // Ten pins on nearly the same spot: about 28px each, none covering another.
+    const ctx = await browser.newContext({ viewport: { width, height: 800 }, isMobile: true, hasTouch: true });
+    const page = await ctx.newPage();
+    await page.addInitScript(seed(), TEN);
+    await page.goto(`${base}bookmarks/linear`);
+    await page.waitForSelector('.bp-pin');
+    await page.waitForTimeout(300);
+    const r = await page.evaluate(() => {
+      const rs = [...document.querySelectorAll('.bp-pin')].map((p) => p.getBoundingClientRect());
+      let hit = 0;
+      for (let i = 0; i < rs.length; i += 1)
+        for (let j = i + 1; j < rs.length; j += 1) {
+          const a = rs[i];
+          const b = rs[j];
+          if (a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5) hit += 1;
+        }
+      return { n: rs.length, size: Math.round(rs[0].width), hit };
+    });
+    check(r.n === 10 && r.size === 28 && r.hit === 0, `phone: ten close pins are 28px and none covers another at ${width}`, JSON.stringify(r));
+    await page.tap('.bp-pin >> nth=1');
+    check((await page.textContent('.bp-mcard .bp-card__text')).startsWith('Close pin 2'), `phone: a close pin opens its own note at ${width}`);
     await ctx.close();
   }
 } finally {
