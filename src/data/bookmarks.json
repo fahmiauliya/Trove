@@ -928,5 +928,17 @@
     "name": "Otaku Desu",
     "url": "https://otakudesu.blog",
     "added": "2026-12-07"
+  },
+  {
+    "type": "bookmark",
+    "id": "immersive-garden",
+    "name": "Immersive Garden",
+    "url": "https://immersive-g.com",
+    "tags": [
+      "Grid",
+      "Scroll trigger",
+      "Studio"
+    ],
+    "added": "2026-12-07"
   }
 ]
