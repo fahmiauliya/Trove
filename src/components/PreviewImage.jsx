@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { getSlug, githubPreview } from '../lib/references.js';
 import SiteIcon from './SiteIcon.jsx';
+import { useNearView } from '../lib/nearView.js';
 
 // ------------------------------------------------------------
 // Screenshot for one reference. Sources are tried in this order:
@@ -89,9 +90,12 @@ export function PreviewPlaceholder({ item, iconSize = 32 }) {
   );
 }
 
-// `priority`: the first cards of a grid load eagerly with a high fetch priority;
-// the rest are lazy. The box keeps its size whatever happens inside it.
-export default function PreviewImage({ item, className = '', lazy = true, priority = false, iconSize = 32 }) {
+// `priority`: the first cards of a grid load eagerly, with a high fetch priority
+// unless `high` is false;
+// the rest are lazy: the <img> is only rendered once the box comes near the
+// screen (and keeps loading="lazy"). Until then the box shows the same shimmer
+// as a loading image. The box keeps its size whatever happens inside it.
+export default function PreviewImage({ item, className = '', lazy = true, priority = false, high = priority, iconSize = 32 }) {
   const manifest = useManifest();
   const candidates = candidatesFor(item, manifest);
   const [step, setStep] = useState(() => stepCache.get(item.key) ?? 0);
@@ -99,6 +103,8 @@ export default function PreviewImage({ item, className = '', lazy = true, priori
   const seen = Boolean(current) && loadedMap.get(current.src) === 'loaded';
   const [loaded, setLoaded] = useState(seen);
   const instant = useRef(seen); // seen before: no fade on this mount
+  const box = useRef(null);
+  const near = useNearView(box, lazy && !priority && !seen);
   useEffect(() => {
     const ok = Boolean(current) && loadedMap.get(current.src) === 'loaded';
     setLoaded(ok);
@@ -110,8 +116,8 @@ export default function PreviewImage({ item, className = '', lazy = true, priori
   // First load: shimmer in the fixed box, then the image fades in once it is
   // decoded, so it never paints half-way.
   return (
-    <span className={`shot shot--${fit}${loaded ? ' is-loaded' : ''}${instant.current ? ' is-instant' : ''}`}>
-      <img
+    <span ref={box} className={`shot shot--${fit}${loaded ? ' is-loaded' : ''}${instant.current ? ' is-instant' : ''}`}>
+      {near && <img
         key={src}
         className={className}
         src={src}
@@ -119,7 +125,7 @@ export default function PreviewImage({ item, className = '', lazy = true, priori
         width={640}
         height={400}
         loading={priority || !lazy ? 'eager' : 'lazy'}
-        fetchPriority={priority ? 'high' : undefined}
+        fetchPriority={priority && high ? 'high' : undefined}
         decoding="async"
         onLoad={(e) => {
           const img = e.currentTarget;
@@ -137,7 +143,7 @@ export default function PreviewImage({ item, className = '', lazy = true, priori
           stepCache.set(item.key, next);
           setStep(next);
         }}
-      />
+      />}
     </span>
   );
 }

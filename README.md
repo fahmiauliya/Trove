@@ -63,6 +63,8 @@ If a local image is missing, the card falls back to the thum.io screenshot servi
 
 Commit the generated images so the live site serves them as normal files.
 
+**Loading.** Only the first cards of a grid load at once; every other picture (and each Components clip) is requested when its card comes within 400px of the screen (`src/lib/nearView.js`), and its box keeps its size until then, so nothing moves. On phones only the first card asks for a high fetch priority. Phones with a 2× screen (or less) get a 720px-wide copy of the tall Bookmarks pictures, the Open Source screenshots and the Components posters: `npm run build` writes them to `dist/sm/<folder>/<name>.webp` (the dev server makes them on request), nothing to commit (`src/lib/phoneImage.js`, `scripts/lib/phone-images.mjs`). Desktops, tablets and 3× phones load the full files as before.
+
 ## A bookmark's page (/bookmarks/&lt;id&gt;)
 
 Clicking a card opens the bookmark's own page (`/bookmarks/<id>`; `vercel.json` sends these paths to the app). Back (the button, the browser's back or Esc) returns to the grid at the same scroll spot and filters, with a brief ring on the card. One centred column: the name, page type, site, folder and saved date, About (`description`, when the bookmark has one), the tags (each opens Bookmarks filtered by it), then the tall picture (the 960 × 1440 capture) with the note pins. A short picture sits at the top with the page's edge colour below; a failed one shows the cards' "Preview not available".
@@ -209,11 +211,14 @@ trove/
     data/bookmarks.json     the Bookmarks tree (written by the extension)
     lib/references.js       helpers (slug, search, random, counts)
     lib/platform.js         ⌘ vs Ctrl labels
+    lib/nearView.js         loads a picture when its card comes near the screen
+    lib/phoneImage.js       the smaller copies phones load
     components/             header, intro, tabs, cards, preview image, dialogs, footer
     components/canvas/      the Visuals board: canvas, sections, text, images, ribbons, menus, snapping, storage, backup
   extension/                Save to Trove, the Chrome extension (Manifest V3)
   scripts/capture-previews.mjs   screenshot script
   scripts/capture-component.mjs  one component as a looping video or still (npm run component)
+  scripts/lib/phone-images.mjs   build step: the phone-sized picture copies
   public/previews/          generated screenshots
   public/components/        component videos and posters
   public/visuals/           pictures shown on the Visuals board

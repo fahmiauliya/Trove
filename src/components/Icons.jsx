@@ -22,18 +22,6 @@ export function SearchIcon(props) {
   );
 }
 
-export function ShuffleIcon(props) {
-  return (
-    <svg {...base} {...props}>
-      <path d="M16 3h5v5" />
-      <path d="M4 20 21 3" />
-      <path d="M21 16v5h-5" />
-      <path d="m15 15 6 6" />
-      <path d="m4 4 5 5" />
-    </svg>
-  );
-}
-
 export function CloseIcon(props) {
   return (
     <svg {...base} {...props}>
@@ -508,73 +496,6 @@ export function ListIcon(props) {
       <path d="M4 6h.01" />
       <path d="M4 12h.01" />
       <path d="M4 18h.01" />
-    </svg>
-  );
-}
-
-export function ArrowUpToLineIcon(props) {
-  return (
-    <svg {...base} {...props}>
-      <path d="M5 4h14" />
-      <path d="M12 20V8" />
-      <path d="m7 13 5-5 5 5" />
-    </svg>
-  );
-}
-
-export function ArrowDownToLineIcon(props) {
-  return (
-    <svg {...base} {...props}>
-      <path d="M5 20h14" />
-      <path d="M12 4v12" />
-      <path d="m7 11 5 5 5-5" />
-    </svg>
-  );
-}
-
-export function PanelLeftIcon(props) {
-  return (
-    <svg {...base} {...props}>
-      <rect x="3" y="4" width="18" height="16" rx="2" />
-      <path d="M9 4v16" />
-    </svg>
-  );
-}
-
-export function PanelRightIcon(props) {
-  return (
-    <svg {...base} {...props}>
-      <rect x="3" y="4" width="18" height="16" rx="2" />
-      <path d="M15 4v16" />
-    </svg>
-  );
-}
-
-export function ChevronsUpIcon(props) {
-  return (
-    <svg {...base} {...props}>
-      <path d="m7 15 5-5 5 5" />
-      <path d="m7 20 5-5 5 5" />
-    </svg>
-  );
-}
-
-export function ChevronsDownIcon(props) {
-  return (
-    <svg {...base} {...props}>
-      <path d="m7 4 5 5 5-5" />
-      <path d="m7 9 5 5 5-5" />
-    </svg>
-  );
-}
-
-export function ScanIcon(props) {
-  return (
-    <svg {...base} {...props}>
-      <path d="M3 7V5a2 2 0 0 1 2-2h2" />
-      <path d="M17 3h2a2 2 0 0 1 2 2v2" />
-      <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
-      <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
     </svg>
   );
 }

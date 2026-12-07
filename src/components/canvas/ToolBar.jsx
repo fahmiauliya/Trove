@@ -7,8 +7,6 @@ import SheetMenu from './SheetMenu.jsx';
 import { alignEntries } from './alignEntries.jsx';
 import { LABEL_PRESETS_COLORS, LABEL_SIZES, labelColors } from './labelColors.js';
 
-export const LABEL_PRESETS = ['Font', 'Color', 'Image style', 'Illustration style', 'Texture', 'Icon'];
-
 // Bottom-center bar. Shows the add tools, or the selection tools while
 // something is selected. On phones the menus open as bottom sheets.
 export default function ToolBar({ selectionCount, canEdit, allLocked, labelColor, labelSize, sectionColor, sectionEntries, ribbonEntries, textProps, onText, onRibbonMenu, phone, onPickColor, onPickSize, onAddText, onAddSection, onUploadFiles, onEdit, onAlign, onToggleLock, onDelete, onClearSelection }) {

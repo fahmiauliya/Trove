@@ -8,7 +8,9 @@ import { getSlug } from '../lib/references.js';
 import { addRecent } from '../lib/search.js';
 import { bookmarkPath, openBookmark } from '../lib/bookmarkRoute.js';
 import { pageTypeOf, typeLabel } from '../lib/bookmarkFilters.js';
-import { bestImageSrc, dataEdge, edgeColour, pictureLayouts, sideRoom, zoomFor } from '../lib/bookmarkPicture.js';
+import { dataEdge, edgeColour, pictureLayouts, sideRoom, zoomFor } from '../lib/bookmarkPicture.js';
+import { useNearView } from '../lib/nearView.js';
+import { fetchHigh, phoneSrc } from '../lib/phoneImage.js';
 
 // One bookmark as a tall card (Bookmarks v3, on shadcn/ui's Card).
 //
@@ -49,9 +51,6 @@ export function placeActs(tile) {
   acts.style.width = `${Math.round(m.width - 16)}px`;
 }
 
-// The best picture of the page, for the phone sheet's thumbnail.
-export const topImageSrc = (item) => bestImageSrc(item);
-
 // Download the best picture that exists (the tall one, else the older ones).
 export async function downloadImage(item) {
   const srcs = pictureLayouts(item).map((l) => l.srcs[0]);
@@ -88,8 +87,11 @@ const zooms = new Map();
 // lone picture that covers less than 2/3 of the card is zoomed by at most 1.5x,
 // centred, its top at the top and the edge colour below (zoomFor). If the first picture of a
 // layout fails, the next layout is tried; when none is left: an image icon, the
-// domain set large and "Preview not available", in the same box.
-function Picture({ item, eager = false }) {
+// domain set large and "Preview not available", in the same box. A picture that is
+// not eager is only requested once its card comes near the screen (lib/nearView.js);
+// until then the card shows the same Skeleton as while loading. A tall picture
+// offers phones its smaller copy (lib/phoneImage.js).
+function Picture({ item, eager = false, high = eager }) {
   const layouts = pictureLayouts(item);
   const firstOk = () => {
     const k = layouts.findIndex((l) => imageState.get(l.srcs[0]) !== 'error');
@@ -107,6 +109,8 @@ function Picture({ item, eager = false }) {
   const last = shown.at(-1);
   const zoom = shown.length === 1 ? zooms.get(shown[0]) || 1 : 1;
   const [, setMeasured] = useState(0);
+  const box = useRef(null);
+  const near = useNearView(box, !eager && !loaded);
 
   useEffect(() => {
     setLoaded(Boolean(first) && imageState.get(first) === 'loaded');
@@ -147,18 +151,18 @@ function Picture({ item, eager = false }) {
   };
 
   return (
-    <div className={`bm__top bm-pic bm-pic--${layout.kind}${zoom > 1 ? ' is-zoom' : ''}${loaded ? ' is-loaded' : ''}${instant.current ? ' is-instant' : ''}`}>
+    <div ref={box} className={`bm__top bm-pic bm-pic--${layout.kind}${zoom > 1 ? ' is-zoom' : ''}${loaded ? ' is-loaded' : ''}${instant.current ? ' is-instant' : ''}`}>
       {!loaded && <Skeleton className="bm-pic__skel" aria-hidden="true" />}
       <div className="bm-pic__frame" style={{ backgroundColor: edge || undefined, '--pic-zoom': zoom > 1 ? zoom.toFixed(4) : undefined }}>
-        {shown.map((src, k) => (
+        {near && shown.map((src, k) => (
           <img
             key={src}
-            src={src}
+            src={layout.kind === 'tall' ? phoneSrc(src, 960) : src}
             alt=""
             width={layout.kind === 'tall' ? 960 : 720}
             height={layout.kind === 'tall' ? 1440 : 450}
             loading={eager ? 'eager' : 'lazy'}
-            fetchPriority={eager && k === 0 ? 'high' : undefined}
+            fetchPriority={eager && high && k === 0 ? 'high' : undefined}
             decoding="async"
             onLoad={onLoad(src, k)}
             onError={onError(src, k)}
@@ -187,7 +191,7 @@ export default function BookmarkTile({ item, index = 0, where = null, onCopy, on
       onContextMenu={onMenu ? (e) => onMenu(e, item) : undefined}
       {...press}
     >
-      <Picture item={item} eager={eager} />
+      <Picture item={item} eager={eager} high={fetchHigh(index)} />
 
       <CardFooter className="bm__foot px-0">
         <div className="bm__text">
