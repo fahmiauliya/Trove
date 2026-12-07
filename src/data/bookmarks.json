@@ -13,27 +13,7 @@
           "Website"
         ],
         "pageType": "landing",
-        "typeGuessed": true,
-        "sections": [
-          {
-            "src": "/previews/saaspo-com.webp",
-            "at": 0,
-            "w": 480,
-            "h": 300
-          },
-          {
-            "src": "/previews/sections/saaspo-com-1.webp",
-            "at": 0.38,
-            "w": 720,
-            "h": 450
-          },
-          {
-            "src": "/previews/sections/saaspo-com-2.webp",
-            "at": 0.68,
-            "w": 720,
-            "h": 450
-          }
-        ]
+        "typeGuessed": true
       },
       {
         "type": "bookmark",
@@ -43,26 +23,6 @@
         "tags": [
           "Icon",
           "Website"
-        ],
-        "sections": [
-          {
-            "src": "/previews/toools-design-free-open-source-icon-libraries.webp",
-            "at": 0,
-            "w": 480,
-            "h": 300
-          },
-          {
-            "src": "/previews/sections/toools-design-free-open-source-icon-libraries-1.webp",
-            "at": 0.38,
-            "w": 720,
-            "h": 450
-          },
-          {
-            "src": "/previews/sections/toools-design-free-open-source-icon-libraries-2.webp",
-            "at": 0.68,
-            "w": 720,
-            "h": 450
-          }
         ]
       },
       {
@@ -74,27 +34,7 @@
           "Motion"
         ],
         "pageType": "landing",
-        "typeGuessed": true,
-        "sections": [
-          {
-            "src": "/previews/motion-dev.webp",
-            "at": 0,
-            "w": 480,
-            "h": 300
-          },
-          {
-            "src": "/previews/sections/motion-dev-1.webp",
-            "at": 0.38,
-            "w": 720,
-            "h": 450
-          },
-          {
-            "src": "/previews/sections/motion-dev-2.webp",
-            "at": 0.68,
-            "w": 720,
-            "h": 450
-          }
-        ]
+        "typeGuessed": true
       },
       {
         "type": "bookmark",
@@ -112,26 +52,6 @@
         "url": "https://brand.base.org",
         "tags": [
           "Brand"
-        ],
-        "sections": [
-          {
-            "src": "/previews/brand-base-org.webp",
-            "at": 0,
-            "w": 480,
-            "h": 300
-          },
-          {
-            "src": "/previews/sections/brand-base-org-1.webp",
-            "at": 0.38,
-            "w": 720,
-            "h": 450
-          },
-          {
-            "src": "/previews/sections/brand-base-org-2.webp",
-            "at": 0.68,
-            "w": 720,
-            "h": 450
-          }
         ]
       },
       {
@@ -141,26 +61,6 @@
         "url": "https://animejs.com",
         "tags": [
           "Code"
-        ],
-        "sections": [
-          {
-            "src": "/previews/animejs-com.webp",
-            "at": 0,
-            "w": 480,
-            "h": 300
-          },
-          {
-            "src": "/previews/sections/animejs-com-1.webp",
-            "at": 0.38,
-            "w": 720,
-            "h": 450
-          },
-          {
-            "src": "/previews/sections/animejs-com-2.webp",
-            "at": 0.68,
-            "w": 720,
-            "h": 450
-          }
         ]
       },
       {
@@ -179,26 +79,6 @@
         "url": "https://gsap.com",
         "tags": [
           "Motion"
-        ],
-        "sections": [
-          {
-            "src": "/previews/gsap-com.webp",
-            "at": 0,
-            "w": 480,
-            "h": 300
-          },
-          {
-            "src": "/previews/sections/gsap-com-1.webp",
-            "at": 0.38,
-            "w": 720,
-            "h": 450
-          },
-          {
-            "src": "/previews/sections/gsap-com-2.webp",
-            "at": 0.68,
-            "w": 720,
-            "h": 450
-          }
         ]
       },
       {
@@ -209,26 +89,6 @@
         "tags": [
           "Product",
           "Issue tracking"
-        ],
-        "sections": [
-          {
-            "src": "/previews/linear-app.webp",
-            "at": 0,
-            "w": 480,
-            "h": 300
-          },
-          {
-            "src": "/previews/sections/linear-app-1.webp",
-            "at": 0.38,
-            "w": 720,
-            "h": 450
-          },
-          {
-            "src": "/previews/sections/linear-app-2.webp",
-            "at": 0.68,
-            "w": 720,
-            "h": 450
-          }
         ],
         "added": "2026-12-07"
       }
@@ -276,27 +136,7 @@
       "Colorful"
     ],
     "pageType": "landing",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/phantom-com.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/phantom-com-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/phantom-com-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -307,26 +147,6 @@
       "Scroll trigger",
       "3D",
       "Companion"
-    ],
-    "sections": [
-      {
-        "src": "/previews/whoisricky-lol.webp",
-        "at": 0,
-        "w": 571,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/whoisricky-lol-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/whoisricky-lol-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
     ]
   },
   {
@@ -340,27 +160,7 @@
       "Personal"
     ],
     "pageType": "portfolio",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/leandra-isler-ch-en.webp",
-        "at": 0,
-        "w": 571,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/leandra-isler-ch-en-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/leandra-isler-ch-en-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -405,27 +205,7 @@
       "Light"
     ],
     "pageType": "portfolio",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/lelezhang-design.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/lelezhang-design-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/lelezhang-design-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -438,27 +218,7 @@
       "Data"
     ],
     "pageType": "landing",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/bindplane-com.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/bindplane-com-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/bindplane-com-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -472,27 +232,7 @@
       "ASCII"
     ],
     "pageType": "landing",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/glassflow-ai.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/glassflow-ai-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/glassflow-ai-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -506,27 +246,7 @@
       "Agent"
     ],
     "pageType": "landing",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/hex-tech.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/hex-tech-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/hex-tech-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -538,27 +258,7 @@
       "Agent"
     ],
     "pageType": "landing",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/trae-ai.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/trae-ai-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/trae-ai-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -571,27 +271,7 @@
       "Motion"
     ],
     "pageType": "portfolio",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/offthewall-studio.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/offthewall-studio-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/offthewall-studio-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -600,26 +280,6 @@
     "url": "https://humbleops.com",
     "tags": [
       "Factory"
-    ],
-    "sections": [
-      {
-        "src": "/previews/humbleops-com.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/humbleops-com-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/humbleops-com-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
     ]
   },
   {
@@ -627,27 +287,7 @@
     "id": "speakeasy",
     "name": "Speakeasy",
     "url": "https://www.speakeasy.com",
-    "tags": [],
-    "sections": [
-      {
-        "src": "/previews/speakeasy-com.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/speakeasy-com-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/speakeasy-com-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "tags": []
   },
   {
     "type": "bookmark",
@@ -661,27 +301,7 @@
       "Grid"
     ],
     "pageType": "landing",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/playerzero-ai.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/playerzero-ai-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/playerzero-ai-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -692,27 +312,7 @@
       "Agent"
     ],
     "pageType": "landing",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/layer9-com.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/layer9-com-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/layer9-com-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -723,27 +323,7 @@
       "Agent"
     ],
     "pageType": "landing",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/assurestor-com.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/assurestor-com-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/assurestor-com-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -756,27 +336,7 @@
       "Simple"
     ],
     "pageType": "landing",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/lightfield-com.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/lightfield-com-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/lightfield-com-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -788,26 +348,6 @@
       "Grid",
       "Clean",
       "Paper"
-    ],
-    "sections": [
-      {
-        "src": "/previews/rollups-com.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/rollups-com-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/rollups-com-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
     ]
   },
   {
@@ -815,27 +355,7 @@
     "id": "browser-use",
     "name": "Browser Use",
     "url": "https://browser-use.com",
-    "tags": [],
-    "sections": [
-      {
-        "src": "/previews/browser-use-com.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/browser-use-com-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/browser-use-com-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "tags": []
   },
   {
     "type": "bookmark",
@@ -849,27 +369,7 @@
       "Finance"
     ],
     "pageType": "landing",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/layerzero-network.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/layerzero-network-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/layerzero-network-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -878,26 +378,6 @@
     "url": "https://posthog.com",
     "tags": [
       "Window"
-    ],
-    "sections": [
-      {
-        "src": "/previews/posthog-com.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/posthog-com-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/posthog-com-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
     ]
   },
   {
@@ -924,27 +404,7 @@
       "Grid"
     ],
     "pageType": "landing",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/elevenlabs-io.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/elevenlabs-io-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/elevenlabs-io-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -957,27 +417,7 @@
       "Data"
     ],
     "pageType": "landing",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/firecrawl-dev.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/firecrawl-dev-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/firecrawl-dev-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -988,27 +428,7 @@
       "Personal"
     ],
     "pageType": "portfolio",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/dinidumissaka-com.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/dinidumissaka-com-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/dinidumissaka-com-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -1022,27 +442,7 @@
       "Pixel"
     ],
     "pageType": "landing",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/patio-so.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/patio-so-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/patio-so-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -1055,27 +455,7 @@
       "Scroll trigger"
     ],
     "pageType": "portfolio",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/nitex-com.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/nitex-com-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/nitex-com-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -1085,26 +465,6 @@
     "tags": [
       "Crypto",
       "Trade"
-    ],
-    "sections": [
-      {
-        "src": "/previews/app-uniswap-org-intro-true.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/app-uniswap-org-intro-true-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/app-uniswap-org-intro-true-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
     ]
   },
   {
@@ -1118,27 +478,7 @@
       "Scroll trigger"
     ],
     "pageType": "portfolio",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/wildyriftian-com.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/wildyriftian-com-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/wildyriftian-com-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -1151,27 +491,7 @@
       "Bold"
     ],
     "pageType": "landing",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/eathungrytiger-com.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/eathungrytiger-com-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/eathungrytiger-com-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -1187,26 +507,6 @@
     "url": "https://www.j-vers.com",
     "tags": [
       "Bold"
-    ],
-    "sections": [
-      {
-        "src": "/previews/j-vers-com.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/j-vers-com-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/j-vers-com-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
     ]
   },
   {
@@ -1221,27 +521,7 @@
       "Motion"
     ],
     "pageType": "landing",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/composio-dev.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/composio-dev-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/composio-dev-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -1265,27 +545,7 @@
       "Commerce"
     ],
     "pageType": "landing",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/instantcommerce-io.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/instantcommerce-io-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/instantcommerce-io-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -1299,27 +559,7 @@
       "3D"
     ],
     "pageType": "portfolio",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/forai-design.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/forai-design-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/forai-design-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -1332,27 +572,7 @@
       "Isometric"
     ],
     "pageType": "landing",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/e2b-dev.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/e2b-dev-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/e2b-dev-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -1365,27 +585,7 @@
       "Trade"
     ],
     "pageType": "landing",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/blackalgo-com.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/blackalgo-com-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/blackalgo-com-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -1396,26 +596,6 @@
       "Scroll trigger",
       "Personal",
       "Product"
-    ],
-    "sections": [
-      {
-        "src": "/previews/euveka-com.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/euveka-com-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/euveka-com-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
     ]
   },
   {
@@ -1427,26 +607,6 @@
       "To-do",
       "Product",
       "Gradient"
-    ],
-    "sections": [
-      {
-        "src": "/previews/blitzit-app-help-center-home.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/blitzit-app-help-center-home-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/blitzit-app-help-center-home-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
     ]
   },
   {
@@ -1457,26 +617,6 @@
     "tags": [
       "Glass",
       "Outline"
-    ],
-    "sections": [
-      {
-        "src": "/previews/functionhealth-com.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/functionhealth-com-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/functionhealth-com-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
     ]
   },
   {
@@ -1487,26 +627,6 @@
     "tags": [
       "Mascot",
       "Playful"
-    ],
-    "sections": [
-      {
-        "src": "/previews/tolans-com.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/tolans-com-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/tolans-com-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
     ]
   },
   {
@@ -1517,26 +637,6 @@
     "tags": [
       "Pop",
       "Clean"
-    ],
-    "sections": [
-      {
-        "src": "/previews/jimo-ai-product-product-tours.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/jimo-ai-product-product-tours-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/jimo-ai-product-product-tours-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
     ]
   },
   {
@@ -1546,26 +646,6 @@
     "url": "https://com.manychat.com",
     "tags": [
       "Nav"
-    ],
-    "sections": [
-      {
-        "src": "/previews/com-manychat-com.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/com-manychat-com-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/com-manychat-com-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
     ]
   },
   {
@@ -1599,27 +679,7 @@
       "Personal"
     ],
     "pageType": "portfolio",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/synced-design-work.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/synced-design-work-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/synced-design-work-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -1629,26 +689,6 @@
     "tags": [
       "Brand",
       "Classical"
-    ],
-    "sections": [
-      {
-        "src": "/previews/rainmaker-com.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/rainmaker-com-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/rainmaker-com-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
     ]
   },
   {
@@ -1663,27 +703,7 @@
       "Interaction"
     ],
     "pageType": "landing",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/morpho-org.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/morpho-org-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/morpho-org-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -1694,27 +714,7 @@
       "Personal"
     ],
     "pageType": "portfolio",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/evangeline-design.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/evangeline-design-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/evangeline-design-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -1725,27 +725,7 @@
       "Studio"
     ],
     "pageType": "portfolio",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/griflan-com.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/griflan-com-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/griflan-com-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -1756,26 +736,6 @@
       "Scroll trigger",
       "Product",
       "Studio"
-    ],
-    "sections": [
-      {
-        "src": "/previews/oryzo-ai.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/oryzo-ai-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/oryzo-ai-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
     ]
   },
   {
@@ -1789,27 +749,7 @@
       "Infrastructure"
     ],
     "pageType": "landing",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/springs-estate.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/springs-estate-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/springs-estate-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -1821,27 +761,7 @@
       "3D"
     ],
     "pageType": "portfolio",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/alejandromejias-com-au.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/alejandromejias-com-au-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/alejandromejias-com-au-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -1852,27 +772,7 @@
       "Studio"
     ],
     "pageType": "portfolio",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/ang-studio-com.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/ang-studio-com-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/ang-studio-com-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -1885,27 +785,7 @@
       "Clean"
     ],
     "pageType": "portfolio",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/toyfight-co.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/toyfight-co-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/toyfight-co-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -1917,27 +797,7 @@
       "Scroll trigger"
     ],
     "pageType": "portfolio",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/akaru-fr.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/akaru-fr-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/akaru-fr-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -1948,27 +808,7 @@
       "Scroll trigger"
     ],
     "pageType": "portfolio",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/rxkstudio-com.webp",
-        "at": 0,
-        "w": 571,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/rxkstudio-com-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/rxkstudio-com-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -1982,27 +822,7 @@
       "Interactive"
     ],
     "pageType": "landing",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/fruitful-com.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/fruitful-com-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/fruitful-com-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -2047,27 +867,7 @@
     "id": "basstone-nyc",
     "name": "Basstone NYC",
     "url": "https://basstonenyc.com",
-    "tags": [],
-    "sections": [
-      {
-        "src": "/previews/basstonenyc-com.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/basstonenyc-com-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/basstonenyc-com-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "tags": []
   },
   {
     "type": "bookmark",
@@ -2080,27 +880,7 @@
       "Motion"
     ],
     "pageType": "portfolio",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/partnom-com.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/partnom-com-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/partnom-com-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -2112,27 +892,7 @@
       "Branding"
     ],
     "pageType": "portfolio",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/heydaystudio-fr-projets.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/heydaystudio-fr-projets-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/heydaystudio-fr-projets-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -2144,27 +904,7 @@
       "Motion"
     ],
     "pageType": "portfolio",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/offmenu-design.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/offmenu-design-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/offmenu-design-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -2177,27 +917,7 @@
       "Finance"
     ],
     "pageType": "landing",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/charterlabs-io.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/charterlabs-io-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/charterlabs-io-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -2209,27 +929,7 @@
       "Motion"
     ],
     "pageType": "landing",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/supabase-com.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/supabase-com-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/supabase-com-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -2242,27 +942,7 @@
       "Tech"
     ],
     "pageType": "landing",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/augen-pro.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/augen-pro-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/augen-pro-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -2275,27 +955,7 @@
       "Gradient"
     ],
     "pageType": "landing",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/highnote-com.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/highnote-com-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/highnote-com-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -2306,27 +966,7 @@
       "Studio"
     ],
     "pageType": "portfolio",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/qude-audio.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/qude-audio-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/qude-audio-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -2338,27 +978,7 @@
       "Enterprise"
     ],
     "pageType": "landing",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/cantor8-io.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/cantor8-io-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/cantor8-io-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -2373,27 +993,7 @@
       "Security"
     ],
     "pageType": "landing",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/outtake-ai.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/outtake-ai-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/outtake-ai-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -2406,27 +1006,7 @@
       "Network"
     ],
     "pageType": "landing",
-    "typeGuessed": true,
-    "sections": [
-      {
-        "src": "/previews/bequant-com.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/bequant-com-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/bequant-com-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
-    ]
+    "typeGuessed": true
   },
   {
     "type": "bookmark",
@@ -2436,26 +1016,6 @@
     "tags": [
       "Grid",
       "Grainy"
-    ],
-    "sections": [
-      {
-        "src": "/previews/tars-pro.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/tars-pro-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/tars-pro-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
     ]
   },
   {
@@ -2475,26 +1035,6 @@
     "tags": [
       "Event",
       "Scroll trigger"
-    ],
-    "sections": [
-      {
-        "src": "/previews/week-wild-plus-athens-26.webp",
-        "at": 0,
-        "w": 480,
-        "h": 300
-      },
-      {
-        "src": "/previews/sections/week-wild-plus-athens-26-1.webp",
-        "at": 0.38,
-        "w": 720,
-        "h": 450
-      },
-      {
-        "src": "/previews/sections/week-wild-plus-athens-26-2.webp",
-        "at": 0.68,
-        "w": 720,
-        "h": 450
-      }
     ],
     "added": "2026-10-24"
   },
