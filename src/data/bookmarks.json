@@ -1301,5 +1301,12 @@
     "tall": "/previews/immersive-g-com-tall.webp",
     "edge": "#c0c0c0",
     "added": "2026-12-07"
+  },
+  {
+    "type": "bookmark",
+    "id": "premotio",
+    "name": "premotio",
+    "url": "https://premotio.com",
+    "added": "2026-12-08"
   }
 ]
