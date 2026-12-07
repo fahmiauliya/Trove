@@ -284,10 +284,37 @@ try {
   const started = Date.now();
   await popup.waitForFunction(() => document.querySelector('#primary').getAttribute('aria-disabled') === 'false', null, { timeout: 20000 });
   const waited = Date.now() - started;
-  const flatHint = await popup.evaluate(() => { const h = document.querySelector('#shot-hint'); return h.hidden ? '' : h.textContent; });
-  ok(flatHint.includes('Use today’s screenshot') && waited >= 2500, `a flat loading screen is retaken twice (${(waited / 1000).toFixed(1)} s), then kept with the hint`);
+  const flatHint = await popup.evaluate(() => { const h = document.querySelector('#shot-hint'); return h.hidden ? '' : h.textContent.replace(/\s+/g, ' ').trim(); });
+  ok(flatHint === 'Looks blank, the page may still be loading. Retake' && waited >= 2500, `a flat loading screen is retaken twice (${(waited / 1000).toFixed(1)} s), then kept with the note and Retake`);
   ok(!(await popup.$eval('#shot', (img) => img.hidden)), 'the last flat capture is still shown');
-  await shot(popup, '01c-ready-flat-hint');
+  ok(!(await ringShown(popup, '#retake')), 'Retake shows no ring at rest');
+  ok(await popup.$eval('#retake', (b) => b.getAttribute('aria-disabled') === 'false' && getComputedStyle(b).color === 'rgb(17, 17, 17)'), 'Retake is enabled, with the dark chip label');
+  const flatH = await shot(popup, '01c-ready-flat-hint');
+  ok(flatH <= 600, `the popup with the note fits in 600px (${flatH}px)`);
+  const commitsBefore = gh.commits.size;
+  // Retake while the page is still on its loading screen: the note stays.
+  await popup.click('#retake');
+  await popup.waitForFunction(() => document.querySelector('#retake').textContent === 'Retake' && document.querySelector('#retake').getAttribute('aria-disabled') === 'false');
+  ok(!(await popup.$eval('#shot-hint', (h) => h.hidden)), 'Retake on a page that is still flat keeps the note');
+  // Keyboard: the ring shows on Retake once the keyboard moved focus there.
+  await popup.keyboard.press('Shift+Tab');
+  await popup.focus('#retake');
+  ok(await ringShown(popup, '#retake'), 'Retake shows the focus ring after keyboard input');
+  await shot(popup, '01d-ready-flat-retake-focus');
+  // The page finishes loading; Enter on the focused Retake retakes instead of saving.
+  await site.evaluate(() => {
+    document.body.style.background = '#fff';
+    document.body.innerHTML = '<header style="height:120px;background:#111;color:#fff;font:48px sans-serif;padding:24px">Loaded</header><main style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;padding:24px">' + ['#e63946', '#2a9d8f', '#e9c46a', '#264653', '#f4a261', '#457b9d', '#8d99ae', '#ffb703'].map((c) => `<div style="height:240px;background:${c}"></div>`).join('') + '</main>';
+  });
+  // Let the page repaint, and stay under Chrome's two captures a second.
+  await site.waitForTimeout(1000);
+  const flatSrc = await popup.getAttribute('#shot', 'src');
+  await popup.keyboard.press('Enter');
+  await popup.waitForFunction(() => document.querySelector('#shot-hint').hidden, null, { timeout: 10000 });
+  ok((await popup.getAttribute('#shot', 'src')) !== flatSrc, 'Retake replaces the screenshot and the note goes');
+  ok(gh.commits.size === commitsBefore && (await view(popup)).startsWith('Save to Trove'), 'Enter on the focused Retake retakes and does not save');
+  ok(await popup.evaluate(() => document.activeElement.id === 'primary'), 'focus moves to Save once the note is gone');
+  await shot(popup, '01e-ready-after-retake');
   await popup.close();
 
   // ---- 5. Errors ----

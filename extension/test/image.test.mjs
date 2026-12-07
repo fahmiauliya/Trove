@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { captureSettled, isFlat } from '../lib/image.js';
+import { captureSettled, isFlat, retakeShot } from '../lib/image.js';
 
 const W = 480;
 const H = 300;
@@ -95,4 +95,21 @@ test('captureSettled: always flat stops after 3 tries, keeps the last capture an
   assert.equal(res.flat, true);
   assert.equal(res.shot.id, 3);
   assert.deepEqual(f.calls.waits, [1500, 1500]);
+});
+
+test('retakeShot: one capture; a normal page replaces the screenshot and clears the flag', async () => {
+  const f = fakeCapture([false]);
+  const res = await retakeShot(f.capture);
+  assert.deepEqual(res, { shot: { id: 1, flat: false }, flat: false });
+  assert.equal(f.calls.captures, 1);
+  assert.deepEqual(f.calls.waits, []);
+});
+
+test('retakeShot: still flat takes one capture only and keeps the flag (the note stays)', async () => {
+  const f = fakeCapture([true]);
+  const res = await retakeShot(f.capture);
+  assert.equal(res.flat, true);
+  assert.equal(res.shot.id, 1);
+  assert.equal(f.calls.captures, 1);
+  assert.deepEqual(f.calls.waits, []);
 });

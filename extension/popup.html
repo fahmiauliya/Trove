@@ -25,7 +25,10 @@
       <div class="card__media" id="media">
         <img id="shot" alt="Screenshot of the page being saved" hidden />
         <div class="card__media--empty" id="shot-empty"></div>
-        <p class="shot-hint glass" id="shot-hint" role="status" hidden></p>
+        <div class="shot-hint glass" id="shot-hint" hidden>
+          <p class="shot-hint__text" role="status">Looks blank, the page may still be loading.</p>
+          <button type="button" class="chip shot-hint__retake" id="retake">Retake</button>
+        </div>
       </div>
       <input class="name" id="name" aria-label="Name" maxlength="120" spellcheck="false" />
       <div class="name name--static" id="name-static" hidden></div>

@@ -68,6 +68,12 @@ export function isFlat(rgba, opts = FLAT) {
   return near / n >= share;
 }
 
+// The Retake button: one fresh capture, with the same flat check. Returns { shot, flat };
+// when it is still flat the caller keeps the note up.
+export function retakeShot(capture) {
+  return captureSettled(capture, { tries: 1 }).then(({ shot, flat }) => ({ shot, flat }));
+}
+
 // Takes the screenshot again while it comes back flat (the page is still loading):
 // up to `tries` captures, `delay` ms apart. `capture` resolves to a shot with a `flat`
 // flag. Returns { shot, flat, tries }; when every try was flat, the last shot is kept.

@@ -16,7 +16,7 @@ import {
   trimTitle,
 } from './lib/core.js';
 import { createClient } from './lib/github.js';
-import { captureSettled, screenshotToWebp } from './lib/image.js';
+import { captureSettled, retakeShot, screenshotToWebp } from './lib/image.js';
 import { getSettings } from './lib/settings.js';
 
 // The public site (Vercel deploys it from main).
@@ -34,6 +34,7 @@ const el = {
   shot: $('shot'),
   shotEmpty: $('shot-empty'),
   shotHint: $('shot-hint'),
+  retake: $('retake'),
   name: $('name'),
   nameStatic: $('name-static'),
   path: $('path'),
@@ -86,6 +87,7 @@ const s = {
   // screenshots
   webpB64: null,
   shotFlat: false, // the capture still looked like a loading screen after the retries
+  retaking: false, // the Retake button's capture is running
   shotUrl: '',
   savedShotUrl: '',
   useNewShot: true,
@@ -231,9 +233,10 @@ function renderCard(editable) {
   el.shot.hidden = !src;
   el.shotEmpty.hidden = Boolean(src);
   if (src && el.shot.getAttribute('src') !== src) el.shot.src = src;
-  // Still a loading screen after the retries: say so on the screenshot, and how to get a real one.
+  // Still a loading screen after the retries: say so on the screenshot, with Retake.
   el.shotHint.hidden = !(src && src === s.shotUrl && s.shotFlat && (v === 'ready' || v === 'already' || v === 'loading'));
-  el.shotHint.textContent = 'Looks blank, the page may still be loading. Once it has, reopen Trove and pick “Use today’s screenshot”.';
+  el.retake.setAttribute('aria-disabled', String(s.retaking));
+  el.retake.textContent = s.retaking ? 'Retaking' : 'Retake';
 
   // name
   const staticName = v === 'saved' || v === 'setup' || v === 'blocked';
@@ -483,15 +486,43 @@ async function activeTab() {
 async function capture() {
   try {
     // A flat capture is most likely a loading screen: wait and take it again.
-    const { shot: webp, flat } = await captureSettled(async () => screenshotToWebp(await chrome.tabs.captureVisibleTab(s.tab.windowId, { format: 'png' })));
-    s.shotFlat = flat;
-    s.webpB64 = webp.base64;
-    s.shotUrl = webp.dataUrl;
-    el.shot.dataset.bytes = String(webp.size);
+    const { shot: webp, flat } = await captureSettled(takeShot);
+    useShot(webp, flat);
   } catch (err) {
     console.warn('Trove: no screenshot', err?.message);
   }
 }
+
+function takeShot() {
+  return chrome.tabs.captureVisibleTab(s.tab.windowId, { format: 'png' }).then(screenshotToWebp);
+}
+
+function useShot(webp, flat) {
+  s.shotFlat = flat;
+  s.webpB64 = webp.base64;
+  s.shotUrl = webp.dataUrl;
+  el.shot.dataset.bytes = String(webp.size);
+}
+
+// Retake: one fresh capture of the tab. Still flat keeps the note (and focus on Retake);
+// otherwise the note goes and focus moves to Save (a ring only after keyboard input).
+async function retake() {
+  if (s.retaking) return;
+  s.retaking = true;
+  render();
+  try {
+    const { shot, flat } = await retakeShot(takeShot);
+    useShot(shot, flat);
+  } catch (err) {
+    console.warn('Trove: retake failed', err?.message);
+  }
+  s.retaking = false;
+  render();
+  if (s.shotFlat) {
+    if (document.activeElement === document.body) focusInCode(el.retake);
+  } else if (document.activeElement === el.retake || document.activeElement === document.body) focusPrimary();
+}
+el.retake.addEventListener('click', retake);
 
 function errorState(err, action) {
   const kind = err.kind === 'token' || err.status === 401 ? 'token' : err.kind === 'access' || err.status === 403 && err.kind !== 'rate' ? 'access' : err.kind || 'other';
