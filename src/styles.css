@@ -47,10 +47,18 @@
   --ease-open: 200ms ease;
 }
 
+/* Cascade layers. Only the element reset below and the Bookmarks tab's Tailwind
+   (src/styles/bookmarks.css, which repeats this order) are in layers; every
+   other rule in this file is unlayered and so wins over both. The reset sits
+   lowest so Tailwind utilities on shadcn/ui elements can override it. */
+@layer trove-base, tw.theme, tw.utilities;
+
+@layer trove-base {
 *,
 *::before,
 *::after {
   box-sizing: border-box;
+}
 }
 
 html {
@@ -83,6 +91,7 @@ body {
   overflow-x: hidden;
 }
 
+@layer trove-base {
 h1,
 h2,
 h3,
@@ -121,6 +130,7 @@ button {
 a {
   color: inherit;
   text-decoration: none;
+}
 }
 
 .num {

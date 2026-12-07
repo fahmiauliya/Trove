@@ -9,6 +9,8 @@ import { linkEntries, useCardMenu } from './CardMenu.jsx';
 import { countItems, isNew, folderBookmarks, folderChildren, folderCountLabel, folderPath, isFolder, itemForNode, tagLabel, tagSlug as slugOf, walkBookmarks } from '../lib/references.js';
 import { activeCount, bookmarksUnder, clearAll, clearTypes, indexOrder, isFiltering, matches, pageTypeOf, sortItems, tagCounts, toggle, typeCounts, typeLabel } from '../lib/bookmarkFilters.js';
 import { useRowHeightCheck } from '../lib/layoutChecks.js';
+// Tailwind for the shadcn/ui components (src/components/ui): this tab only.
+import '../styles/bookmarks.css';
 
 // The Bookmarks tab (v2).
 //
