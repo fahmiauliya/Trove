@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { fileText } from './fake-github.mjs';
 import {
   cleanUrl,
   findDuplicate,
@@ -16,7 +16,6 @@ import {
 import { getSlug as siteSlug } from '../../src/lib/references.js';
 import { coverCrop } from '../lib/image.js';
 
-const fileText = readFileSync(new URL('../../src/data/bookmarks.json', import.meta.url), 'utf8');
 const tree = JSON.parse(fileText);
 
 test('slug matches the site and the README example', () => {

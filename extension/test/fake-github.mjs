@@ -3,7 +3,12 @@
 import { readFileSync } from 'node:fs';
 import { BOOKMARKS_PATH } from '../lib/core.js';
 
-export const fileText = readFileSync(new URL('../../src/data/bookmarks.json', import.meta.url), 'utf8');
+// The real bookmarks file, minus linear.app: the tests save linear.app, so it must not already
+// be in the tree (a real test save put it there).
+export const SAMPLE_URL = 'https://linear.app';
+const realTree = JSON.parse(readFileSync(new URL('../../src/data/bookmarks.json', import.meta.url), 'utf8'));
+const strip = (nodes) => nodes.filter((n) => n.url !== SAMPLE_URL).map((n) => (n.children ? { ...n, children: strip(n.children) } : n));
+export const fileText = `${JSON.stringify(strip(realTree), null, 2)}\n`;
 export const TOKEN = 'github_pat_TESTONLY_not_a_real_token';
 
 // A tiny fake of the endpoints the client uses.
