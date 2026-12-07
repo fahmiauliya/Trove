@@ -1,0 +1,4 @@
+#!/bin/sh
+# Refuse commits that carry a GitHub token or extension/config.local.json.
+# Turned on by `npm install` (the prepare script sets core.hooksPath to .githooks).
+exec node scripts/check-secrets.mjs --staged

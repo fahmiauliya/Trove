@@ -121,6 +121,9 @@ const node = (tag, attrs = {}, html = '') => {
 };
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
+// True when the token comes from extension/config.local.json.
+const fromFile = () => s.settings?.source === 'file';
+
 function chosenNames() {
   const names = folderNames(s.tree, s.folderPath);
   if (s.newSelected && s.newFolder) names.push(s.newFolder.name);
@@ -374,8 +377,9 @@ function renderMessages() {
   } else if (v === 'error') {
     const e = s.error;
     if (e.kind === 'network') note('alert', ICON.offline, 'Couldn’t reach GitHub.', ['Check the connection. Your name, folder and tags are kept.']);
+    else if (e.kind === 'token' && fromFile()) note('alert', ICON.lock, 'GitHub didn’t accept the token.', ['The token in extension/config.local.json may have expired or lost access to the Trove repo. Put a new one in that file, then reload the extension.']);
     else if (e.kind === 'token') note('alert', ICON.lock, 'GitHub didn’t accept the token.', ['It may have expired or lost access to the Trove repo.']);
-    else if (e.kind === 'access') note('alert', ICON.lock, 'The token can’t write to the Trove repo.', ['Give it Contents: Read and write on that repository.']);
+    else if (e.kind === 'access') note('alert', ICON.lock, 'The token can’t write to the Trove repo.', [fromFile() ? 'The token in extension/config.local.json needs Contents: Read and write on that repository.' : 'Give it Contents: Read and write on that repository.']);
     else note('alert', ICON.alert, e.kind === 'branch' || e.kind === 'notfound' ? 'Check the settings.' : 'Something went wrong.', [e.message]);
   }
 }

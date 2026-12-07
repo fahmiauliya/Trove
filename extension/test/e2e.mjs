@@ -24,7 +24,9 @@ mkdirSync(OUT, { recursive: true });
 const src = resolve(new URL('..', import.meta.url).pathname);
 const work = mkdtempSync(join(tmpdir(), 'trove-ext-'));
 const extDir = join(work, 'extension');
-cpSync(src, extDir, { recursive: true, filter: (p) => !p.includes(`${sep}test`) });
+// Never copy a real config.local.json (the owner's token) into the test extension.
+cpSync(src, extDir, { recursive: true, filter: (p) => !p.includes(`${sep}test`) && !p.endsWith('config.local.json') });
+const configFile = join(extDir, 'config.local.json');
 const manifest = JSON.parse(readFileSync(join(extDir, 'manifest.json'), 'utf8'));
 manifest.host_permissions = [...manifest.host_permissions, '<all_urls>'];
 writeFileSync(join(extDir, 'manifest.json'), JSON.stringify(manifest, null, 2));
@@ -322,6 +324,41 @@ try {
   popup = await openPopup(tabId);
   await popup.waitForFunction(() => document.querySelector('#primary').textContent.includes('Close'));
   ok((await text(popup, '.name--static')) === 'Nothing to save here', 'about:blank: Nothing to save here');
+  await popup.close();
+
+  // ---- config.local.json (dummy values only) ----
+  // No stored token at all: the file alone connects, no setup screen.
+  await extPage.evaluate(() => chrome.storage.local.clear());
+  writeFileSync(configFile, JSON.stringify({ token: TOKEN, repo: 'fahmiauliya/Trove', branch: BRANCH }));
+  tabId = await visit('https://example.org');
+  popup = await openPopup(tabId);
+  await popup.waitForFunction(() => document.querySelector('#primary').getAttribute('aria-disabled') === 'false' || document.querySelector('#primary').textContent.includes('Open setup'));
+  ok((await view(popup)).startsWith('Save to Trove') && (await text(popup, '#site')).includes(BRANCH), 'config.local.json present: straight to Ready on its branch, no setup');
+  await popup.close();
+  // File values win over stored options (a wrong stored token and another branch).
+  await extPage.evaluate(() => chrome.storage.local.set({ token: 'github_pat_WRONG', branch: 'stored-branch' }));
+  popup = await openPopup(tabId);
+  await popup.waitForFunction(() => document.querySelector('#primary').getAttribute('aria-disabled') === 'false' || document.querySelector('#note:not([hidden])'));
+  ok((await view(popup)).startsWith('Save to Trove') && (await text(popup, '#site')).includes(BRANCH), 'the file token and branch win over the stored ones');
+  await popup.close();
+  // A wrong token in the file: Fix token, naming the file.
+  writeFileSync(configFile, JSON.stringify({ token: 'github_pat_WRONG_IN_FILE', branch: BRANCH }));
+  popup = await openPopup(tabId);
+  await popup.waitForSelector('#note.note--alert:not([hidden])');
+  ok((await view(popup)).startsWith('Fix token') && (await text(popup, '#note')).includes('extension/config.local.json'), `wrong token in the file: “${await text(popup, '#note')}”`);
+  await shot(popup, '06b-error-token-file');
+  await popup.close();
+  // Bad JSON counts as no file: back to the stored settings (here none, so setup).
+  await extPage.evaluate(() => chrome.storage.local.clear());
+  writeFileSync(configFile, '{ "token": ');
+  popup = await openPopup(tabId);
+  await popup.waitForFunction(() => document.querySelector('#primary').textContent.includes('Open setup'));
+  ok(true, 'bad JSON in config.local.json is ignored (setup screen, no crash)');
+  await popup.close();
+  rmSync(configFile);
+  popup = await openPopup(tabId);
+  await popup.waitForFunction(() => document.querySelector('#primary').textContent.includes('Open setup'));
+  ok(true, 'no file and no stored token: the setup screen as before');
   await popup.close();
 
   console.log(failures ? `\n${failures} check(s) failed.` : `\nAll browser checks passed. Screenshots in ${OUT}`);

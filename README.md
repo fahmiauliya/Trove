@@ -80,16 +80,28 @@ A Chrome extension for the owner only. On any website, click its button: the pop
    4. **Repository access:** **Only select repositories**, then pick **fahmiauliya/Trove**. Only that one.
    5. **Permissions → Repository permissions → Contents: Read and write.** Leave everything else as it is (GitHub adds Metadata: Read-only by itself).
    6. Click **Generate token** and copy it (it starts with `github_pat_`). GitHub shows it only once.
-3. **Paste it.** Click the extension's button: the first time it says "Connect Trove once"; press **Open setup** (or right-click the button → Options). Paste the token in step 2, leave Repository as `fahmiauliya/Trove`, and click **Test and save**. "Connected to fahmiauliya/Trove" with the number of bookmarks means it works.
-4. **Pick the branch.** `main` (the default) publishes: Vercel rebuilds the site from it. To try the extension without touching the site, type a test branch such as `bookmark-test` (it must already exist on GitHub) and Test and save again; switch back to `main` when you're done.
+3. **Give it the token: the easy way, a local file.** In the repo's `extension` folder, create a file named exactly **`config.local.json`** (next to `manifest.json`; `config.local.example.json` shows the shape) with:
 
-The token stays in this browser only (`chrome.storage.local`). It is never written to the repo, to logs or into the page, and the extension only talks to `api.github.com`. To remove it, open Options and click **Remove token**; to cut it off everywhere, delete it on the same GitHub page.
+   ```json
+   {
+     "token": "github_pat_…your token…",
+     "repo": "fahmiauliya/Trove",
+     "branch": "main"
+   }
+   ```
+
+   Then press the reload icon on the extension's card in `chrome://extensions`. The popup now opens straight on the card, with no setup screen. `repo` and `branch` can be left out (they default to `fahmiauliya/Trove` and `main`). Values in this file win over anything saved on the options page. The file is git-ignored, and `npm test` plus a pre-commit hook refuse any commit that holds a token or this file, so it stays on this Mac.
+4. **Or the fallback: the options page.** Without the file, the first click says "Connect Trove once": press **Open setup** (or right-click the button → Options), paste the token, leave Repository as `fahmiauliya/Trove` and click **Test and save**. "Connected to fahmiauliya/Trove" with the number of bookmarks means it works. That token is kept in this browser only (`chrome.storage.local`).
+5. **Pick the branch.** `main` (the default) publishes: Vercel rebuilds the site from it. To try the extension without touching the site, use a test branch such as `bookmark-test` (it must already exist on GitHub): set `"branch": "bookmark-test"` in the file and reload the extension, or type it on the options page. Switch back to `main` when you're done.
+
+If GitHub ever refuses the token (expired or revoked), the popup says "GitHub didn't accept the token" and, when it came from the file, names `extension/config.local.json`: make a new token as in step 2, put it in the file and reload the extension. The token is never written to the repo, to logs or into the page, and the extension only talks to `api.github.com`. To cut it off everywhere, delete it on the same GitHub page.
 
 ### Working on the extension
 
 Plain JavaScript modules, no build step: `extension/popup.*` (the popup), `extension/options.*`, `extension/background.js` (runs the save, so closing the popup doesn't stop it) and `extension/lib/` (`core.js` the tree logic, `github.js` the Git Data API calls: blobs, tree, commit, update ref, retried if the branch moved, `image.js` the 480 × 300 WebP). After a change, press the reload icon on the extension's card in `chrome://extensions`.
 
-- `npm test`: unit tests for the slug, URL matching, duplicates, the JSON edits and the commit logic against a fake GitHub (no network).
+- `npm test`: unit tests for the slug, URL matching, duplicates, the JSON edits, where settings come from (`config.local.json` present, missing, bad, winning over the options page) and the commit logic against a fake GitHub (no network). It also fails if any tracked file holds a GitHub token or `extension/config.local.json`.
+- Token guard: `npm install` points git at `.githooks/`, whose pre-commit hook runs `node scripts/check-secrets.mjs --staged` and refuses a commit with a token or the local token file.
 - `npm run test:e2e -- --out <folder>`: loads the extension unpacked in Playwright's Chromium, opens real sites and walks every popup state against the fake GitHub, writing a screenshot of each state. Nothing is sent to GitHub.
 
 ## The Components tab

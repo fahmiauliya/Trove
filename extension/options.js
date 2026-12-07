@@ -72,8 +72,17 @@ $('forget').addEventListener('click', async () => {
   say('ok', 'Token removed from this browser.', 'Saving stays off until you paste a new one.');
 });
 
-getSettings().then((s) => {
-  token.value = s.token;
-  repo.value = s.repo;
-  branch.value = s.branch;
+// The fields show what is saved here. When extension/config.local.json exists, its
+// values are used instead and its token is never copied into this page.
+Promise.all([getSettings(), chrome.storage.local.get(DEFAULTS)]).then(([s, stored]) => {
+  token.value = stored.token || '';
+  repo.value = stored.repo || DEFAULTS.repo;
+  branch.value = stored.branch || DEFAULTS.branch;
+  if (s.fromFile.length) {
+    say(
+      'ok',
+      'Connected through extension/config.local.json.',
+      `It sets ${s.fromFile.join(', ')} (${s.repo} on ${s.branch}). Values in that file win; this page is only used for what the file leaves out.`,
+    );
+  }
 });
