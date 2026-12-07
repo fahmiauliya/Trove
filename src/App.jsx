@@ -158,7 +158,20 @@ export default function App() {
   // ---- search actions ----
   // "Show in Trove": go to the item's tab (and folder), scroll its card into
   // view and pulse a ring around it. Visuals items jump on the canvas instead.
+  // ?show=<bookmark id> with a #bookmarks/… hash does the same on load (the bookmark
+  // extension's "See it in Trove" link); the parameter is removed afterwards.
   const pendingShow = useRef(null);
+  if (pendingShow.current === null) {
+    const url = new URL(window.location.href);
+    const show = url.searchParams.get('show');
+    pendingShow.current = '';
+    if (show) {
+      const r = parseHash(window.location.hash);
+      if (r.tabId === 'bookmarks') pendingShow.current = `bookmarks/${[...r.folderIds, show].join('/')}`;
+      url.searchParams.delete('show');
+      window.history.replaceState(null, '', url);
+    }
+  }
   const revealPending = useCallback(() => {
     const key = pendingShow.current;
     if (!key) return;

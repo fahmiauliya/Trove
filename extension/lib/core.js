@@ -63,22 +63,72 @@ export function isSavableUrl(raw) {
   }
 }
 
-// Every bookmark with the folder names above it.
-export function walkBookmarks(tree, visit, trail = []) {
+// Every bookmark with the folder names (trail) and ids (path) above it.
+export function walkBookmarks(tree, visit, trail = [], path = []) {
   for (const node of tree || []) {
-    if (node.type === 'folder') walkBookmarks(node.children, visit, [...trail, node.name]);
-    else if (node.type === 'bookmark') visit(node, trail);
+    if (node.type === 'folder') walkBookmarks(node.children, visit, [...trail, node.name], [...path, node.id]);
+    else if (node.type === 'bookmark') visit(node, trail, path);
   }
 }
 
-// The bookmark with the same normalised URL, or null.
+// The bookmark with the same normalised URL as { node, trail, path }, or null.
 export function findDuplicate(tree, url) {
   const target = normalizeUrl(url);
   let hit = null;
-  walkBookmarks(tree, (node, trail) => {
-    if (!hit && node.url && normalizeUrl(node.url) === target) hit = { node, trail };
+  walkBookmarks(tree, (node, trail, path) => {
+    if (!hit && node.url && normalizeUrl(node.url) === target) hit = { node, trail, path };
   });
   return hit;
+}
+
+// Folder names for a path of ids (["website-reference"] → ["Website Reference"]).
+export function folderNames(tree, path) {
+  const names = [];
+  let nodes = tree;
+  for (const id of path || []) {
+    const f = (nodes || []).find((n) => n.type === 'folder' && n.id === id);
+    if (!f) break;
+    names.push(f.name);
+    nodes = f.children;
+  }
+  return names;
+}
+
+// The folders directly inside a path, as { id, name, hasFolders }.
+export function subfolders(tree, path) {
+  const nodes = folderChildren(structuredClone(tree), path) || [];
+  return nodes
+    .filter((n) => n.type === 'folder')
+    .map((n) => ({ id: n.id, name: n.name, hasFolders: (n.children || []).some((c) => c.type === 'folder') }));
+}
+
+const SEPARATORS = /\s+[|\u2013\u2014\u00b7:\-\u2022]\s+/;
+
+// The page title without the site's tagline: "Linear – The system for …" → "Linear",
+// "Pricing | Stripe" → "Pricing". The part that names the site wins when it is short.
+export function trimTitle(title, url) {
+  const t = String(title || '').replace(/\s+/g, ' ').trim();
+  const parts = t.split(SEPARATORS).map((x) => x.trim()).filter(Boolean);
+  if (parts.length < 2) return t;
+  let brand = '';
+  try {
+    brand = new URL(url).hostname.replace(/^www\./, '').split('.')[0].toLowerCase();
+  } catch {}
+  const squash = (x) => x.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const named = brand && parts.find((x) => squash(x) === brand.replace(/[^a-z0-9]/g, ''));
+  if (named && t.toLowerCase().startsWith(named.toLowerCase())) return named;
+  return parts[0];
+}
+
+// Up to `limit` existing tags that fit the page (a tag word appears in the title or
+// URL), most used first; the most used tags fill the rest.
+export function suggestForPage(known, { title = '', url = '' } = {}, picked = [], limit = 4) {
+  const hay = `${title} ${url}`.toLowerCase();
+  const taken = new Set(picked.map((t) => t.toLowerCase()));
+  const free = known.filter((k) => !taken.has(k.tag.toLowerCase()));
+  const fits = free.filter((k) => k.tag.toLowerCase().split(/\s+/).some((w) => w.length > 2 && hay.includes(w)));
+  const rest = free.filter((k) => !fits.includes(k));
+  return [...fits, ...rest].slice(0, limit).map((k) => k.tag);
 }
 
 // All folders as { path: ['website-reference', …], label: 'Website Reference / …', depth }.
@@ -185,8 +235,27 @@ export function serializeTree(tree) {
   return `${JSON.stringify(tree, null, 2)}\n`;
 }
 
+// The folder the entry goes into, creating `newFolder` (a name) under folderPath first.
+// Returns the children array and the final path of ids.
+function targetFolder(tree, folderPath, newFolder) {
+  const children = folderChildren(tree, folderPath);
+  if (!children) throw new Error('That folder no longer exists. Reopen the popup to reload the folders.');
+  const name = String(newFolder || '').trim();
+  if (!name) return { children, path: [...folderPath] };
+  const existing = children.find((n) => n.type === 'folder' && n.name.toLowerCase() === name.toLowerCase());
+  if (existing) {
+    existing.children = existing.children || [];
+    return { children: existing.children, path: [...folderPath, existing.id] };
+  }
+  const folder = { type: 'folder', id: uniqueId(name, '', children), name, children: [] };
+  // Folders go after the other folders, before the loose bookmarks.
+  const at = children.findIndex((n) => n.type !== 'folder');
+  children.splice(at === -1 ? children.length : at, 0, folder);
+  return { children: folder.children, path: [...folderPath, folder.id] };
+}
+
 // Everything one save needs: the new entry, the new file text and the preview path.
-export function planSave({ tree, folderPath = [], name, url, tags, added = today() }) {
+export function planSave({ tree, folderPath = [], newFolder = '', name, url, tags, added = today() }) {
   if (!isSavableUrl(url)) throw new Error('Only http and https pages can be saved.');
   const dup = findDuplicate(tree, url);
   if (dup) {
@@ -195,13 +264,52 @@ export function planSave({ tree, folderPath = [], name, url, tags, added = today
     err.duplicate = dup;
     throw err;
   }
-  const siblings = folderChildren(structuredClone(tree), folderPath);
-  if (!siblings) throw new Error('That folder no longer exists. Reopen the popup to reload the folders.');
-  const entry = makeEntry({ name, url, tags, siblings, added });
-  const next = addBookmark(tree, folderPath, entry);
+  const next = structuredClone(tree);
+  const target = targetFolder(next, folderPath, newFolder);
+  const entry = makeEntry({ name, url, tags, siblings: target.children, added });
+  target.children.push(entry);
   return {
     entry,
+    folderPath: target.path,
     json: serializeTree(next),
     previewPath: `${PREVIEW_DIR}/${getSlug(entry.url)}.webp`,
+  };
+}
+
+// Changes to a bookmark already in Trove (found again by its URL): name, tags and
+// folder. It keeps its URL, id and date; in the same folder it keeps its place,
+// moved it goes last in the new folder.
+export function planUpdate({ tree, url, folderPath = [], newFolder = '', name, tags }) {
+  const next = structuredClone(tree);
+  const dup = findDuplicate(next, url);
+  if (!dup) throw new Error('This bookmark is no longer in Trove. Reopen the popup to save it again.');
+  const from = folderChildren(next, dup.path);
+  const index = from.indexOf(dup.node);
+  const label = String(name).trim() || dup.node.name;
+  const t = [...new Set((tags || []).map((x) => String(x).trim()).filter(Boolean))];
+  const updated = { ...dup.node, name: label };
+  if (t.length) updated.tags = t;
+  else delete updated.tags;
+  // Keep the key order of the other entries.
+  const ordered = {};
+  for (const k of ['type', 'id', 'name', 'url', 'tags', 'thumbnail', 'image', 'added']) if (k in updated) ordered[k] = updated[k];
+  for (const k of Object.keys(updated)) if (!(k in ordered)) ordered[k] = updated[k];
+
+  const same = !String(newFolder || '').trim() && folderPath.join('/') === dup.path.join('/');
+  let finalPath = dup.path;
+  if (same) from[index] = ordered;
+  else {
+    from.splice(index, 1);
+    const target = targetFolder(next, folderPath, newFolder);
+    ordered.id = uniqueId(ordered.name === dup.node.name ? dup.node.id : ordered.name, ordered.url, target.children);
+    if (!target.children.some((n) => n.id === dup.node.id)) ordered.id = dup.node.id;
+    target.children.push(ordered);
+    finalPath = target.path;
+  }
+  return {
+    entry: ordered,
+    folderPath: finalPath,
+    json: serializeTree(next),
+    previewPath: `${PREVIEW_DIR}/${getSlug(ordered.url)}.webp`,
   };
 }

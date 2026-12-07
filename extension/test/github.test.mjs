@@ -73,3 +73,19 @@ test('missing or wrong tokens and missing repos or branches give clear messages'
   const offline = createClient({ token: TOKEN, fetch: async () => { throw new TypeError('Failed to fetch'); } });
   await assert.rejects(offline.load(), /Could not reach GitHub/);
 });
+
+test('an update without a new screenshot commits only the JSON', async () => {
+  const gh = fakeGitHub();
+  const client = createClient({ token: TOKEN, branch: 'bookmark-test', fetch: gh.fetch });
+  const { planUpdate } = await import('../lib/core.js');
+  const res = await client.save({ plan: (tree) => planUpdate({ tree, url: 'https://phantom.com', name: 'Phantom', tags: ['Wallet'] }), webp: null, message });
+  const tree = gh.trees.get(gh.commits.get(res.commitSha).tree);
+  assert.deepEqual(Object.keys(tree.entries), [BOOKMARKS_PATH]);
+  assert.equal(await client.readBase64(res.commitSha, 'public/previews/nothing.webp'), null);
+});
+
+test('check reports what the token can see', async () => {
+  const info = await createClient({ token: TOKEN, branch: 'bookmark-test', fetch: fakeGitHub().fetch }).check();
+  assert.equal(info.fullName, 'fahmiauliya/Trove');
+  assert.ok(info.bookmarks > 80 && info.folders === 2);
+});

@@ -199,3 +199,14 @@ Playwright scripts in the session scratchpad: navigation geometry (pill centred 
 - Commit this file if it should live in the repo.
 - Component clips captured with CDP virtual time may play faster than the real sites (see the 24 October note above).
 - Still in the data and still undecided: cmdk (`github.com/pacocoursey/cmdk`, now `github.com/dip/cmdk`), Phosphor's owner page (`github.com/phosphor-icons`), Sonner's README image. The Godly, Screenlane, Scrnshts and React Aria questions are moot: those items were removed.
+
+---
+
+# Session log — 7 December 2026: Save to Trove extension
+
+- **Bookmarks tree moved** from `src/data/references.js` to `src/data/bookmarks.json` (same shape; `references.js` imports it), so a tool can edit it as JSON. The site looks the same.
+- **`extension/`**: a Manifest V3 Chrome extension for the owner. The popup is the designer's mockup (Trove tokens, Geist bundled, glass only on the two top-bar discs, gear for settings) with the product owner's two changes: a real gear icon and subfolders reachable from the folder chip row (chevron in, back chip out). States: Ready, Saving, Saved, Already saved (edit and Save changes), errors (connection: Try again; token: Fix token), first-time setup, and the options page.
+- **Saving** is one commit through the Git Data API (blobs, tree, commit, update ref; re-planned if the branch moved) carrying `public/previews/<slug>.webp` and the JSON. It runs in the service worker, so Esc during a save doesn't cancel it. Token: fine-grained, Trove repo only, Contents read and write, kept in `chrome.storage.local`.
+- **Site:** `?show=<bookmark id>` with a `#bookmarks/…` hash scrolls to that card and pulses it (the extension's "See it in Trove").
+- **Learned:** in the popup, reading back an encoded Blob (`OffscreenCanvas.convertToBlob` then `blob.arrayBuffer()`) can stall while the popup window opens; `canvas.toDataURL('image/webp', 0.7)` gives the base64 directly.
+- **Tests:** `npm test` (unit, fake GitHub) and `npm run test:e2e` (the extension loaded unpacked in Playwright's Chromium, every state, screenshots).

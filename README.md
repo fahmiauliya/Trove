@@ -15,13 +15,13 @@ Open http://localhost:5194/. To make a production build: `npm run build` (output
 
 ## Add or change content
 
-Everything lives in one file: `src/data/references.js`. The comment at the top shows the shape.
+Everything lives in `src/data/references.js`, except the Bookmarks tree, which lives in `src/data/bookmarks.json` (same shape, in JSON, so the bookmark extension can commit to it). The comment at the top of `references.js` shows the shape.
 
 - **Add a picture to the Visuals board:** drop a WebP (up to 1200px wide) in `public/visuals/` and list it in the section's `images` with a stable `id`, its `w`/`h` and an `alt` line.
 - **Add a reference** (Components, Open Source, Visuals): find the tab and section, then add a line like
   `{ name: 'Site', url: 'https://example.com', description: 'One short line.', tags: ['Tag', 'Tag'] }`. Components items can add `logo`, `creator` and `media` (see the Components section).
   `tags` is optional: 2 or 3 short words shown as chips at the top of the card. Clicking a chip filters the tab by that tag (the filter also lives in the URL as `?tag=gallery`).
-- **Add a bookmark or folder** (Bookmarks tab): the tab holds a `children` tree instead of sections. A folder is `{ type: 'folder', id: 'awards', name: 'Awards', children: [ … ] }` and a bookmark is `{ type: 'bookmark', id: 'awwwards', name: 'Awwwards', url: 'https://…', tags: ['Tag'], thumbnail: '/previews/my.jpg' }` (`thumbnail` optional, like `image`). Folders nest at any depth. Ids appear in the URL (`#bookmarks/galleries/awards`), so keep them short and unique inside their folder. Bookmark cards show the tags and the name only, no description.
+- **Add a bookmark or folder** (Bookmarks tab): the easiest way is the extension (see "Save to Trove" below). By hand: the tab holds a `children` tree instead of sections, in `src/data/bookmarks.json`. A folder is `{ type: 'folder', id: 'awards', name: 'Awards', children: [ … ] }` and a bookmark is `{ type: 'bookmark', id: 'awwwards', name: 'Awwwards', url: 'https://…', tags: ['Tag'], thumbnail: '/previews/my.jpg' }` (`thumbnail` optional, like `image`). Folders nest at any depth. Ids appear in the URL (`#bookmarks/galleries/awards`), so keep them short and unique inside their folder. Bookmark cards show the tags and the name only, no description.
 - **"New" chip:** add `added: 'YYYY-MM-DD'` to an item. For 14 days after that date the card shows a "New" chip. Leave it out on older items.
 - **Add a section:** inside a tab's `sections`, add `{ id, title, description, items: [] }`. The label and count appear automatically. The section `description` is kept in the data but is not shown on the page.
 - **Add a social link:** add to `socials`. Allowed ids: `x`, `linkedin`, `instagram`, `threads`, `website`.
@@ -60,6 +60,37 @@ If a local image is missing, the card falls back to the thum.io screenshot servi
 **GitHub repos** (`github.com/{owner}/{repo}`) don't get a screenshot. The script asks the GitHub API for the README and uses its first real showcase image (at least 600px wide, wider than tall); if there is none it uses the repo's social preview. The result is saved uncropped and listed in `public/previews/manifest.json` with its source (`readme` images are shown cropped to 16:10, `social` cards are shown whole). The API allows 60 requests an hour without a token; set `GITHUB_TOKEN=ghp_…` in the environment to raise that. Owner-only links such as `github.com/phosphor-icons` keep a screenshot, and the log suggests the likely main repo.
 
 Commit the generated images so the live site serves them as normal files.
+
+## Save to Trove: the bookmark extension
+
+A Chrome extension for the owner only. On any website, click its button: the popup shows the card the site will become (screenshot, name, tags) with a folder row, and Save makes **one commit** to this repo through the GitHub API: the screenshot as `public/previews/<slug>.webp` (480 × 300, WebP quality 70, the same slug rule as above) and the new entry in `src/data/bookmarks.json` with `added: today`, so the card shows the "New" chip. Vercel rebuilds from `main` and the bookmark is on the live site about a minute later. There is no database and nothing to edit by hand.
+
+- **Already saved:** the popup compares URLs without `https://`, `www.`, the trailing slash, the `#hash` and `utm_` parameters. A site that is already in Trove opens as "In Trove": change its name, folder or tags (or use today's screenshot) and Save changes updates that entry in one commit instead of adding it twice.
+- **Folders:** the chip row scrolls sideways; a chevron on a folder that holds folders steps into it, and the back chip steps out. "+ New" makes a folder (created by the save). The last folder used is picked next time.
+- **Keys:** Enter saves (in the tag field with text, Enter adds the tag), ⌘ Enter always saves, Esc closes. Closing the popup while it saves doesn't stop the save; the toolbar button shows ✓ when it lands, or ! if it failed.
+- **See it in Trove** opens `https://trove-collection.vercel.app/?show=<id>#bookmarks/<folder>`, which scrolls to the bookmark and pulses it (the same as search's "Show in Trove").
+
+### How to install the extension
+
+1. **Load it.** In Chrome open `chrome://extensions`, switch on **Developer mode** (top right), click **Load unpacked** and pick the `extension` folder of this repo. Pin "Save to Trove" from the puzzle-piece menu so its button stays in the toolbar.
+2. **Make the GitHub token** (once). It lets the extension write to the Trove repo and nothing else.
+   1. Go to **https://github.com/settings/personal-access-tokens/new** (GitHub → your photo → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token).
+   2. **Token name:** `Save to Trove`. **Expiration:** your choice (when it runs out, the popup says "GitHub didn't accept the token"; make a new one the same way).
+   3. **Resource owner:** your account (`fahmiauliya`).
+   4. **Repository access:** **Only select repositories**, then pick **fahmiauliya/Trove**. Only that one.
+   5. **Permissions → Repository permissions → Contents: Read and write.** Leave everything else as it is (GitHub adds Metadata: Read-only by itself).
+   6. Click **Generate token** and copy it (it starts with `github_pat_`). GitHub shows it only once.
+3. **Paste it.** Click the extension's button: the first time it says "Connect Trove once"; press **Open setup** (or right-click the button → Options). Paste the token in step 2, leave Repository as `fahmiauliya/Trove`, and click **Test and save**. "Connected to fahmiauliya/Trove" with the number of bookmarks means it works.
+4. **Pick the branch.** `main` (the default) publishes: Vercel rebuilds the site from it. To try the extension without touching the site, type a test branch such as `bookmark-test` (it must already exist on GitHub) and Test and save again; switch back to `main` when you're done.
+
+The token stays in this browser only (`chrome.storage.local`). It is never written to the repo, to logs or into the page, and the extension only talks to `api.github.com`. To remove it, open Options and click **Remove token**; to cut it off everywhere, delete it on the same GitHub page.
+
+### Working on the extension
+
+Plain JavaScript modules, no build step: `extension/popup.*` (the popup), `extension/options.*`, `extension/background.js` (runs the save, so closing the popup doesn't stop it) and `extension/lib/` (`core.js` the tree logic, `github.js` the Git Data API calls: blobs, tree, commit, update ref, retried if the branch moved, `image.js` the 480 × 300 WebP). After a change, press the reload icon on the extension's card in `chrome://extensions`.
+
+- `npm test`: unit tests for the slug, URL matching, duplicates, the JSON edits and the commit logic against a fake GitHub (no network).
+- `npm run test:e2e -- --out <folder>`: loads the extension unpacked in Playwright's Chromium, opens real sites and walks every popup state against the fake GitHub, writing a screenshot of each state. Nothing is sent to GitHub.
 
 ## The Components tab
 
@@ -137,11 +168,13 @@ trove/
   src/
     App.jsx                 state, hash routing, keyboard shortcuts
     styles.css              all styles (colors, type sizes and spacing scale at the top)
-    data/references.js      ALL content
+    data/references.js      all content except the Bookmarks tree
+    data/bookmarks.json     the Bookmarks tree (written by the extension)
     lib/references.js       helpers (slug, search, random, counts)
     lib/platform.js         ⌘ vs Ctrl labels
     components/             header, intro, tabs, cards, preview image, dialogs, footer
     components/canvas/      the Visuals board: canvas, sections, text, images, ribbons, menus, snapping, storage, backup
+  extension/                Save to Trove, the Chrome extension (Manifest V3)
   scripts/capture-previews.mjs   screenshot script
   scripts/capture-component.mjs  one component as a looping video or still (npm run component)
   public/previews/          generated screenshots

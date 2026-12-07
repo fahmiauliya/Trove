@@ -1,270 +1,692 @@
+// The popup: one card that is the Trove tile you are about to make.
+// Views: loading · ready · already · saving · saved · error · setup · blocked.
+// Saves run in background.js, so Esc can close the popup while one is going.
+
 import {
   canonicalTag,
   cleanUrl,
   findDuplicate,
+  folderNames,
+  getSlug,
   isSavableUrl,
-  listFolders,
   listTags,
-  planSave,
+  subfolders,
+  suggestForPage,
   suggestTags,
+  trimTitle,
 } from './lib/core.js';
 import { createClient } from './lib/github.js';
 import { screenshotToWebp } from './lib/image.js';
 import { getSettings } from './lib/settings.js';
 
-const $ = (id) => document.getElementById(id);
-const els = {
-  shot: $('shot'),
-  shotImg: $('shot-img'),
-  shotNote: $('shot-note'),
-  url: $('url'),
-  form: $('form'),
-  name: $('name'),
-  folder: $('folder'),
-  tags: $('tags'),
-  tagInput: $('tag-input'),
-  suggest: $('suggest'),
-  status: $('status'),
-  branch: $('branch'),
-  save: $('save'),
-};
-
-const state = {
-  tab: null,
-  webp: null, // Blob
-  settings: null,
-  client: null,
-  base: null, // { commitSha, treeSha, tree }
-  folders: [],
-  knownTags: [],
-  tags: [],
-  blocked: true, // true while saving is not possible
-  saving: false,
-  saved: false,
-};
-
 // The public site (Vercel deploys it from main).
 const SITE = 'https://trove-collection.vercel.app';
 
-function setStatus(text, kind = '', ...links) {
-  els.status.textContent = text;
-  els.status.dataset.kind = kind;
-  for (const link of links) {
-    els.status.append(' ');
-    const a = document.createElement('a');
-    a.href = link.href;
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-    a.textContent = link.text;
-    els.status.append(a);
+const $ = (id) => document.getElementById(id);
+const el = {
+  popup: $('popup'),
+  site: $('site'),
+  settings: $('settings'),
+  close: $('close'),
+  card: $('card'),
+  badge: $('badge'),
+  cardTags: $('card-tags'),
+  shot: $('shot'),
+  shotEmpty: $('shot-empty'),
+  name: $('name'),
+  nameStatic: $('name-static'),
+  path: $('path'),
+  folderField: $('folder-field'),
+  folders: $('folders'),
+  tagsField: $('tags-field'),
+  tagsLabel: $('tags-label'),
+  suggest: $('suggest'),
+  tagChip: $('tag-chip'),
+  tagInput: $('tag-input'),
+  progress: $('progress'),
+  done: $('done'),
+  note: $('note'),
+  primary: $('primary'),
+  secondary: $('secondary'),
+  hint: $('hint'),
+};
+
+const ICON = {
+  plus: '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M6 2v8M2 6h8"/></svg>',
+  x: '<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2 2l6 6M8 2L2 8"/></svg>',
+  check: '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg>',
+  chevron: '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M4.5 2.5L8 6l-3.5 3.5"/></svg>',
+  back: '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M7.5 2.5L4 6l3.5 3.5"/></svg>',
+  bookmark: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M4 2.5h8v11l-4-3-4 3z"/></svg>',
+  offline: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2 6.5a9 9 0 0 1 12 0M4.3 9a5.5 5.5 0 0 1 7.4 0M2 2l12 12"/></svg>',
+  lock: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>',
+  alert: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 4.8v3.6M8 10.8v.4"/></svg>',
+};
+
+const s = {
+  view: 'loading',
+  tab: null,
+  url: '',
+  title: '',
+  settings: null,
+  client: null,
+  base: null, // { commitSha, treeSha, tree }
+  tree: [],
+  knownTags: [],
+  lastFolder: [],
+  // the form
+  name: '',
+  tags: [],
+  folderPath: [], // the chosen folder (ids)
+  browse: [], // the level the folder row shows
+  newFolder: null, // { parent: [...ids], name }
+  newSelected: false,
+  addingFolder: false,
+  // screenshots
+  webpB64: null,
+  shotUrl: '',
+  savedShotUrl: '',
+  useNewShot: true,
+  // already in Trove
+  dup: null, // { node, trail, path }
+  original: null, // { name, tags, path }
+  editFields: false,
+  // results
+  error: null, // { kind, message, action: 'load' | 'save' }
+  result: null, // { entry, folderPath, branch }
+  mode: 'new',
+};
+
+// ---- helpers ----------------------------------------------------------------
+
+const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+const node = (tag, attrs = {}, html = '') => {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') n.className = v;
+    else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) n.setAttribute(k, v === true ? '' : v);
+  }
+  if (html) n.innerHTML = html;
+  return n;
+};
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+function chosenNames() {
+  const names = folderNames(s.tree, s.folderPath);
+  if (s.newSelected && s.newFolder) names.push(s.newFolder.name);
+  return names;
+}
+const chosenLabel = () => chosenNames().at(-1) || 'Bookmarks';
+const pathLabel = () => ['Bookmarks', ...chosenNames()].join(' / ');
+
+function isDirty() {
+  if (!s.original) return false;
+  return (
+    s.name.trim() !== s.original.name ||
+    s.tags.join('\n') !== s.original.tags.join('\n') ||
+    !same(s.folderPath, s.original.path) ||
+    s.newSelected ||
+    (s.useNewShot && Boolean(s.webpB64))
+  );
+}
+
+function siteLabel() {
+  try {
+    const u = new URL(s.url);
+    const text = `${u.hostname.replace(/^www\./, '')}${u.pathname === '/' ? '' : u.pathname}`;
+    const branch = s.settings && s.settings.branch !== 'main' ? `  ·  ${s.settings.branch}` : '';
+    return text + branch;
+  } catch {
+    return s.url;
   }
 }
 
-function updateSave() {
-  els.save.disabled = state.blocked || state.saving || state.saved || !state.webp || !els.name.value.trim();
-  els.save.textContent = state.saving ? 'Saving…' : state.saved ? 'Saved' : 'Save';
+function formatDate(added) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(added || '');
+  if (!m) return '';
+  const d = new Date(+m[1], +m[2] - 1, +m[3]);
+  const sameYear = d.getFullYear() === new Date().getFullYear();
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', ...(sameYear ? {} : { year: 'numeric' }) });
 }
 
-// ---- Tags -----------------------------------------------------------------
+// ---- render -----------------------------------------------------------------
 
-function renderTags() {
-  for (const chip of els.tags.querySelectorAll('.chip')) chip.remove();
-  for (const tag of state.tags) {
-    const chip = document.createElement('span');
-    chip.className = 'chip';
-    chip.textContent = tag;
-    const x = document.createElement('button');
-    x.type = 'button';
-    x.textContent = '×';
-    x.setAttribute('aria-label', `Remove ${tag}`);
-    x.addEventListener('click', () => {
-      state.tags = state.tags.filter((t) => t !== tag);
-      renderTags();
-      els.tagInput.focus();
-    });
-    chip.append(x);
-    els.tags.insertBefore(chip, els.tagInput);
+function render() {
+  const v = s.view;
+  const editable = v === 'ready' || v === 'already' || v === 'loading';
+  el.popup.classList.toggle('is-busy', v === 'saving');
+  el.popup.setAttribute('aria-busy', v === 'saving' || v === 'loading' ? 'true' : 'false');
+  el.site.textContent = siteLabel();
+  el.settings.hidden = v === 'saved' || v === 'setup';
+  el.settings.disabled = v === 'saving';
+  el.close.hidden = v !== 'saved';
+
+  renderCard(editable);
+
+  const fields = v === 'ready' || v === 'loading' || (v === 'already' && s.editFields);
+  el.folderField.hidden = !fields;
+  el.tagsField.hidden = !fields;
+  if (fields) {
+    renderFolders();
+    renderSuggest();
   }
-  renderSuggest();
+
+  el.progress.hidden = v !== 'saving';
+  renderMessages();
+  renderActions();
 }
 
-function addTag(raw) {
-  const tag = canonicalTag(raw, state.knownTags);
-  if (tag && !state.tags.some((t) => t.toLowerCase() === tag.toLowerCase())) state.tags.push(tag);
-  els.tagInput.value = '';
-  renderTags();
+function renderCard(editable) {
+  const v = s.view;
+  // badge
+  el.badge.hidden = !(v === 'saved' || v === 'already');
+  if (v === 'saved') {
+    el.badge.className = 'badge';
+    el.badge.innerHTML = `${ICON.check}Saved`;
+  } else if (v === 'already') {
+    el.badge.className = 'badge badge--quiet';
+    el.badge.textContent = 'In Trove';
+  }
+
+  // tags on the card
+  el.cardTags.textContent = '';
+  for (const tag of s.tags) {
+    if (editable) {
+      el.cardTags.append(
+        node('button', { type: 'button', class: 'tag', 'aria-label': `Remove tag ${tag}`, onclick: () => removeTag(tag) }, `${esc(tag)} ${ICON.x}`),
+      );
+    } else el.cardTags.append(node('span', { class: 'tag' }, esc(tag)));
+  }
+
+  // screenshot
+  const src = v === 'setup' || v === 'blocked' ? '' : s.useNewShot || !s.savedShotUrl ? s.shotUrl : s.savedShotUrl;
+  el.shot.hidden = !src;
+  el.shotEmpty.hidden = Boolean(src);
+  if (src && el.shot.getAttribute('src') !== src) el.shot.src = src;
+
+  // name
+  const staticName = v === 'saved' || v === 'setup' || v === 'blocked';
+  el.name.hidden = staticName;
+  el.nameStatic.hidden = !staticName;
+  el.name.disabled = v === 'saving';
+  if (document.activeElement !== el.name) el.name.value = s.name;
+  if (v === 'setup') el.nameStatic.textContent = 'Connect Trove once';
+  else if (v === 'blocked') el.nameStatic.textContent = 'Nothing to save here';
+  else el.nameStatic.textContent = s.name;
+
+  el.path.classList.toggle('card__path--wrap', v === 'setup' || v === 'blocked');
+  if (v === 'setup') el.path.textContent = 'Saving writes to your Trove repo on GitHub, so it needs a token.';
+  else if (v === 'blocked') el.path.textContent = 'Open a website (http or https) and click the button again.';
+  else el.path.textContent = pathLabel();
+}
+
+function folderChip(label, checked, onclick, extra = {}) {
+  return node('button', { type: 'button', class: 'chip', role: 'radio', 'aria-checked': String(checked), onclick, ...extra }, esc(label));
+}
+
+function renderFolders() {
+  const row = el.folders;
+  const keepScroll = row.scrollLeft;
+  row.textContent = '';
+  const loading = s.view === 'loading';
+
+  if (s.browse.length) {
+    const names = folderNames(s.tree, s.browse);
+    row.append(
+      node('button', { type: 'button', class: 'chip chip--back', 'aria-label': `Back from ${names.join(' / ')}`, title: 'Back', onclick: () => browseTo(s.browse.slice(0, -1)) }, `${ICON.back}<span>${esc(names.join(' / '))}</span>`),
+    );
+  } else {
+    row.append(folderChip('Bookmarks', !s.folderPath.length && !s.newSelected, () => pickFolder([])));
+  }
+
+  if (!loading) {
+    // The folder on the last-used path comes first at each level.
+    const subs = subfolders(s.tree, s.browse);
+    const lastId = same(s.lastFolder.slice(0, s.browse.length), s.browse) ? s.lastFolder[s.browse.length] : null;
+    subs.sort((a, b) => (a.id === lastId ? -1 : b.id === lastId ? 1 : 0));
+    for (const f of subs) {
+      const path = [...s.browse, f.id];
+      const checked = !s.newSelected && same(s.folderPath, path);
+      const chip = folderChip(f.name, checked, () => pickFolder(path));
+      if (!f.hasFolders) {
+        row.append(chip);
+        continue;
+      }
+      const inside = !s.newSelected && s.folderPath.length > path.length && same(s.folderPath.slice(0, path.length), path);
+      const step = node(
+        'button',
+        { type: 'button', class: 'chip chip--step', 'aria-label': `Open ${f.name}`, title: `Folders in ${f.name}`, 'data-on': String(checked), onclick: () => { pickFolder(path, false); browseTo(path); } },
+        ICON.chevron,
+      );
+      if (inside) chip.setAttribute('aria-checked', 'mixed');
+      row.append(node('span', { class: 'chip-pair' }));
+      row.lastChild.append(chip, step);
+    }
+    if (s.newFolder && same(s.newFolder.parent, s.browse)) {
+      row.append(folderChip(s.newFolder.name, s.newSelected, () => selectNewFolder(), { title: 'New folder, made when you save' }));
+    }
+    if (s.addingFolder) {
+      const label = node('label', { class: 'chip chip--add chip--typing' });
+      const input = node('input', { id: 'folder-input', placeholder: 'Folder name', 'aria-label': 'New folder name', maxlength: '60', spellcheck: 'false' });
+      input.addEventListener('blur', () => {
+        if (s.addingFolder) commitFolder(input.value);
+      });
+      label.append(input);
+      row.append(label);
+      requestAnimationFrame(() => {
+        input.focus();
+        label.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+      });
+    } else {
+      row.append(node('button', { type: 'button', class: 'chip chip--add', 'aria-label': 'New folder', onclick: () => { s.addingFolder = true; render(); } }, `${ICON.plus}New`));
+    }
+  }
+  row.scrollLeft = keepScroll;
 }
 
 function renderSuggest() {
-  els.suggest.textContent = '';
-  const q = els.tagInput.value.trim();
-  const list = suggestTags(q, state.knownTags, state.tags, q ? 8 : 10);
+  const q = el.tagInput.value.trim();
+  for (const b of el.suggest.querySelectorAll('button')) b.remove();
+  const list = q ? suggestTags(q, s.knownTags, s.tags, 4) : suggestForPage(s.knownTags, { title: s.title, url: s.url }, s.tags, 4);
+  el.tagsLabel.textContent = q ? 'Matching tags' : 'Suggested tags';
   for (const tag of list) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = tag;
-    b.addEventListener('mousedown', (e) => e.preventDefault());
-    b.addEventListener('click', () => {
-      addTag(tag);
-      els.tagInput.focus();
-    });
-    els.suggest.append(b);
+    el.suggest.insertBefore(
+      node('button', { type: 'button', class: 'chip', 'aria-pressed': 'false', onmousedown: (e) => e.preventDefault(), onclick: () => addTag(tag) }, `${ICON.plus}${esc(tag)}`),
+      el.tagChip,
+    );
   }
-  const exact = state.knownTags.some((k) => k.tag.toLowerCase() === q.toLowerCase());
-  if (q && !exact) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'suggest__new';
-    b.textContent = `+ New tag "${q}"`;
-    b.addEventListener('mousedown', (e) => e.preventDefault());
-    b.addEventListener('click', () => {
-      addTag(q);
-      els.tagInput.focus();
-    });
-    els.suggest.append(b);
+  el.tagChip.classList.toggle('chip--typing', Boolean(q));
+}
+
+function note(kind, icon, title, body) {
+  el.note.hidden = false;
+  el.note.className = `note${kind ? ` note--${kind}` : ''}`;
+  el.note.setAttribute('role', kind === 'alert' ? 'alert' : 'status');
+  el.note.innerHTML = `${icon}<p><strong>${esc(title)}</strong><span></span></p>`;
+  const span = el.note.querySelector('span');
+  for (const part of body) span.append(typeof part === 'string' ? document.createTextNode(part) : part);
+}
+
+function renderMessages() {
+  const v = s.view;
+  el.note.hidden = true;
+  el.done.hidden = true;
+  el.hint.hidden = true;
+
+  if (v === 'saving') {
+    el.done.hidden = false;
+    el.done.textContent =
+      s.mode === 'update' && !(s.useNewShot && s.webpB64)
+        ? `Saving the changes to ${chosenLabel()}.`
+        : `Uploading the screenshot and adding it to ${chosenLabel()}.`;
+    el.hint.hidden = false;
+    el.hint.textContent = 'Esc closes, saving carries on';
+  } else if (v === 'saved') {
+    el.done.hidden = false;
+    const where = s.result.newName || folderNames(s.tree, s.result.folderPath).at(-1) || 'Bookmarks';
+    const lead = s.mode === 'update' ? `Changes saved in ${where}.` : `Saved to ${where}.`;
+    const tail = s.result.branch === 'main' ? 'It shows on the live site in about a minute.' : `This went to the "${s.result.branch}" branch; the live site shows main.`;
+    el.done.innerHTML = `<strong>${esc(lead)}</strong> ${esc(tail)}`;
+  } else if (v === 'already') {
+    if (s.editFields) return;
+    const date = formatDate(s.dup.node.added);
+    const edit = node('button', { type: 'button', class: 'link', onclick: () => { s.editFields = true; render(); } }, 'edit its folder and tags');
+    const parts = ['Change the name, ', edit, ' and save again, or open it.'];
+    if (s.webpB64 && s.savedShotUrl) {
+      const swap = node('button', { type: 'button', class: 'link', onclick: () => { s.useNewShot = !s.useNewShot; render(); } }, s.useNewShot ? 'Keep the saved screenshot' : 'Use today’s screenshot');
+      parts.push(' ', swap, '.');
+    }
+    note('', ICON.bookmark, date ? `You saved this on ${date}.` : 'This is already in Trove.', parts);
+    if (!isDirty()) {
+      el.hint.hidden = false;
+      el.hint.textContent = 'Save changes wakes up once something is edited; then Enter saves';
+    }
+  } else if (v === 'error') {
+    const e = s.error;
+    if (e.kind === 'network') note('alert', ICON.offline, 'Couldn’t reach GitHub.', ['Check the connection. Your name, folder and tags are kept.']);
+    else if (e.kind === 'token') note('alert', ICON.lock, 'GitHub didn’t accept the token.', ['It may have expired or lost access to the Trove repo.']);
+    else if (e.kind === 'access') note('alert', ICON.lock, 'The token can’t write to the Trove repo.', ['Give it Contents: Read and write on that repository.']);
+    else note('alert', ICON.alert, e.kind === 'branch' || e.kind === 'notfound' ? 'Check the settings.' : 'Something went wrong.', [e.message]);
   }
 }
 
-els.tags.addEventListener('click', (e) => {
-  if (e.target === els.tags) els.tagInput.focus();
-});
-els.tagInput.addEventListener('input', renderSuggest);
-els.tagInput.addEventListener('keydown', (e) => {
-  if ((e.key === 'Enter' || e.key === ',') && els.tagInput.value.trim()) {
-    e.preventDefault();
-    addTag(els.tagInput.value);
-  } else if (e.key === 'Enter') {
-    e.preventDefault(); // an empty Enter in the tag field does not submit
-  } else if (e.key === 'Backspace' && !els.tagInput.value && state.tags.length) {
-    state.tags.pop();
-    renderTags();
-  }
-});
-
-// ---- Folders --------------------------------------------------------------
-
-function renderFolders() {
-  els.folder.textContent = '';
-  state.folders.forEach((f, i) => {
-    const o = document.createElement('option');
-    o.value = String(i);
-    o.textContent = f.depth > 1 ? `${'   '.repeat(f.depth - 1)}${f.label}` : f.label;
-    els.folder.append(o);
-  });
-  els.folder.value = '0';
+function setButton(btn, { label, kbd, dark, disabled, spinner }) {
+  btn.hidden = false;
+  btn.className = `button ${dark ? 'button--dark' : 'button--light'}`;
+  btn.setAttribute('aria-disabled', disabled ? 'true' : 'false');
+  btn.innerHTML = `${spinner ? '<span class="spinner" aria-hidden="true"></span>' : ''}${esc(label)}${kbd ? ` <kbd>${kbd}</kbd>` : ''}`;
 }
 
-// ---- Loading --------------------------------------------------------------
+function renderActions() {
+  const v = s.view;
+  el.secondary.hidden = true;
+  if (v === 'loading') setButton(el.primary, { label: 'Save to Trove', kbd: '↵', dark: true, disabled: true });
+  else if (v === 'ready') setButton(el.primary, { label: 'Save to Trove', kbd: '↵', dark: true, disabled: !s.name.trim() });
+  else if (v === 'saving') setButton(el.primary, { label: 'Saving', dark: true, disabled: true, spinner: true });
+  else if (v === 'saved') {
+    setButton(el.secondary, { label: 'Done', kbd: 'esc' });
+    setButton(el.primary, { label: 'See it in Trove', kbd: '↵', dark: true });
+  } else if (v === 'already') {
+    const dirty = isDirty();
+    setButton(el.secondary, { label: 'Save changes', kbd: dirty ? '↵' : '', dark: dirty, disabled: !dirty });
+    setButton(el.primary, { label: 'See it in Trove', kbd: dirty ? '' : '↵', dark: !dirty });
+  } else if (v === 'error') {
+    const label = s.error.kind === 'token' || s.error.kind === 'access' ? 'Fix token' : s.error.kind === 'branch' || s.error.kind === 'notfound' ? 'Open settings' : 'Try again';
+    setButton(el.primary, { label, kbd: '↵', dark: true });
+  } else if (v === 'setup') setButton(el.primary, { label: 'Open setup', kbd: '↵', dark: true });
+  else if (v === 'blocked') setButton(el.primary, { label: 'Close', kbd: 'esc', dark: true });
+}
+
+// ---- form actions -----------------------------------------------------------
+
+function addTag(raw) {
+  const tag = canonicalTag(raw, s.knownTags);
+  if (tag && !s.tags.some((t) => t.toLowerCase() === tag.toLowerCase())) s.tags.push(tag);
+  el.tagInput.value = '';
+  render();
+  el.tagInput.focus();
+}
+
+function removeTag(tag) {
+  s.tags = s.tags.filter((t) => t !== tag);
+  render();
+}
+
+function pickFolder(path, rerender = true) {
+  s.folderPath = [...path];
+  s.newSelected = false;
+  if (rerender) render();
+}
+
+function browseTo(path) {
+  s.browse = [...path];
+  render();
+  el.folders.scrollLeft = 0;
+}
+
+function selectNewFolder() {
+  s.newSelected = true;
+  s.folderPath = [...s.newFolder.parent];
+  render();
+}
+
+function commitFolder(raw) {
+  s.addingFolder = false;
+  const name = String(raw || '').trim().replace(/\s+/g, ' ');
+  if (name) {
+    const existing = subfolders(s.tree, s.browse).find((f) => f.name.toLowerCase() === name.toLowerCase());
+    if (existing) pickFolder([...s.browse, existing.id], false);
+    else {
+      s.newFolder = { parent: [...s.browse], name };
+      s.newSelected = true;
+      s.folderPath = [...s.browse];
+    }
+  }
+  render();
+}
+
+// ---- loading ----------------------------------------------------------------
 
 async function activeTab() {
-  // ?tab=<id> targets a given tab (used by the automated tests).
+  // ?tab=<id> targets a given tab (used by the automated browser test).
   const forced = Number(new URLSearchParams(location.search).get('tab'));
   if (forced) return chrome.tabs.get(forced);
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   return tab;
 }
 
-async function takeScreenshot(tab) {
+async function capture() {
   try {
-    const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'png' });
-    state.webp = await screenshotToWebp(dataUrl);
-    els.shotImg.src = URL.createObjectURL(state.webp);
-    els.shotImg.hidden = false;
-    els.shot.dataset.bytes = String(state.webp.size);
+    const png = await chrome.tabs.captureVisibleTab(s.tab.windowId, { format: 'png' });
+    const webp = await screenshotToWebp(png);
+    s.webpB64 = webp.base64;
+    s.shotUrl = webp.dataUrl;
+    el.shot.dataset.bytes = String(webp.size);
   } catch (err) {
-    els.shotNote.textContent = `No screenshot: ${err.message || err}`;
-  } finally {
-    els.shot.removeAttribute('aria-busy');
-    updateSave();
+    console.warn('Trove: no screenshot', err?.message);
   }
 }
 
-async function loadTree() {
-  const s = state.settings;
-  els.branch.textContent = `${s.repo} · ${s.branch}`;
-  if (!s.token) {
-    setStatus('Add your GitHub token in Options to save.', 'warn');
-    return;
-  }
-  setStatus('Loading folders…');
+function errorState(err, action) {
+  const kind = err.kind === 'token' || err.status === 401 ? 'token' : err.kind === 'access' || err.status === 403 && err.kind !== 'rate' ? 'access' : err.kind || 'other';
+  s.error = { kind, message: err.message || String(err), action };
+  s.view = 'error';
+}
+
+async function load() {
+  s.view = 'loading';
+  render();
   try {
-    state.client = createClient({ token: s.token, repo: s.repo, branch: s.branch });
-    state.base = await state.client.load();
+    s.client = createClient({ token: s.settings.token, repo: s.settings.repo, branch: s.settings.branch });
+    s.base = await s.client.load();
   } catch (err) {
-    setStatus(err.message, 'error');
+    errorState(err, 'load');
+    render();
     return;
   }
-  const tree = state.base.tree;
-  state.folders = listFolders(tree);
-  state.knownTags = listTags(tree);
-  renderFolders();
-  renderSuggest();
-  const dup = findDuplicate(tree, state.tab.url);
+  s.tree = s.base.tree;
+  s.knownTags = listTags(s.tree);
+  const dup = findDuplicate(s.tree, s.url);
   if (dup) {
-    setStatus(`Already in Trove: ${[...dup.trail, dup.node.name].join(' / ')}. Not added again.`, 'warn');
-    return;
-  }
-  setStatus('');
-  state.blocked = false;
-  updateSave();
-}
-
-async function init() {
-  $('open-options').addEventListener('click', () => chrome.runtime.openOptionsPage());
-  els.name.addEventListener('input', updateSave);
-
-  state.tab = await activeTab();
-  if (!state.tab || !isSavableUrl(state.tab.url)) {
-    els.url.textContent = state.tab?.url || '';
-    els.shotNote.textContent = 'Nothing to save here.';
-    setStatus('Open a website (http or https) to save it.', 'warn');
-    els.form.querySelectorAll('input, select').forEach((el) => (el.disabled = true));
-    return;
-  }
-  els.url.textContent = cleanUrl(state.tab.url);
-  els.url.title = state.tab.url;
-  els.name.value = (state.tab.title || '').trim();
-  state.settings = await getSettings();
-  renderSuggest();
-  await Promise.all([takeScreenshot(state.tab), loadTree()]);
-  els.name.focus();
-  els.name.select();
-}
-
-// ---- Saving ---------------------------------------------------------------
-
-els.form.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  if (els.save.disabled) return;
-  if (els.tagInput.value.trim()) addTag(els.tagInput.value);
-  const folder = state.folders[Number(els.folder.value)] || { path: [] };
-  const name = els.name.value.trim();
-  state.saving = true;
-  updateSave();
-  setStatus('Saving…');
-  try {
-    const bytes = new Uint8Array(await state.webp.arrayBuffer());
-    const result = await state.client.save({
-      base: state.base,
-      webp: bytes,
-      plan: (tree) => planSave({ tree, folderPath: folder.path, name, url: state.tab.url, tags: state.tags }),
-      message: (entry) => `Bookmark: ${entry.name}\n\n${entry.url}\nSaved with the Trove extension.`,
-    });
-    state.saved = true;
-    const where = folder.path.length ? folder.label : 'Bookmarks';
-    const live = state.settings.branch === 'main' ? 'It shows on the site once Vercel rebuilds.' : `Saved on the "${state.settings.branch}" branch.`;
-    const links = [{ href: `https://github.com/${state.settings.repo}/commit/${result.commitSha}`, text: 'View commit' }];
-    if (state.settings.branch === 'main') {
-      links.push({ href: `${SITE}/#${['bookmarks', ...folder.path].join('/')}`, text: 'See it in Trove' });
+    s.dup = dup;
+    s.mode = 'update';
+    s.name = dup.node.name;
+    s.tags = [...(dup.node.tags || [])];
+    s.folderPath = [...dup.path];
+    s.browse = dup.path.slice(0, -1);
+    s.original = { name: dup.node.name, tags: [...s.tags], path: [...dup.path] };
+    s.useNewShot = false;
+    s.view = 'already';
+    render();
+    focusPrimary();
+    // The screenshot already in Trove, if there is one.
+    try {
+      const b64 = await s.client.readBase64(s.base.commitSha, `public/previews/${getSlug(dup.node.url)}.webp`);
+      if (b64) {
+        s.savedShotUrl = `data:image/webp;base64,${b64}`;
+      } else s.useNewShot = true;
+    } catch {
+      s.useNewShot = true;
     }
-    setStatus(`Saved to ${where}. ${live}`, 'ok', ...links);
-  } catch (err) {
-    setStatus(err.message || String(err), err.code === 'DUPLICATE' ? 'warn' : 'error');
-    if (err.code === 'DUPLICATE') state.blocked = true;
-  } finally {
-    state.saving = false;
-    updateSave();
+    render();
+    return;
   }
+  s.mode = 'new';
+  const last = s.lastFolder;
+  if (last.length && folderNames(s.tree, last).length === last.length) {
+    s.folderPath = [...last];
+    s.browse = last.slice(0, -1);
+  }
+  s.view = 'ready';
+  render();
+  focusPrimary();
+}
+
+function focusPrimary() {
+  const btn = s.view === 'already' && isDirty() ? el.secondary : el.primary;
+  btn.focus({ preventScroll: true });
+}
+
+// ---- saving -----------------------------------------------------------------
+
+async function save() {
+  if (s.view === 'ready' && !s.name.trim()) return;
+  if (el.tagInput.value.trim()) addTag(el.tagInput.value);
+  const req = {
+    mode: s.mode,
+    url: s.url,
+    name: s.name.trim(),
+    tags: s.tags,
+    folderPath: s.folderPath,
+    newFolder: s.newSelected && s.newFolder ? s.newFolder.name : '',
+    webp: s.mode === 'new' || s.useNewShot ? s.webpB64 : null,
+  };
+  s.view = 'saving';
+  render();
+  const res = await chrome.runtime.sendMessage({ type: 'save', req });
+  finish(res, req);
+}
+
+function finish(res, req) {
+  if (res?.ok) {
+    s.result = { ...res, newName: req?.newFolder || '' };
+    s.name = res.entry.name;
+    s.tags = [...(res.entry.tags || [])];
+    s.view = 'saved';
+    render();
+    el.primary.focus({ preventScroll: true });
+    return;
+  }
+  if (res?.code === 'DUPLICATE') {
+    load();
+    return;
+  }
+  errorState(res || { message: 'The save did not finish.', kind: 'other' }, 'save');
+  render();
+  el.primary.focus({ preventScroll: true });
+}
+
+function seeInTrove() {
+  const r = s.result;
+  const id = r ? r.entry.id : s.dup.node.id;
+  const path = r ? r.folderPath : s.dup.path;
+  chrome.tabs.create({ url: `${SITE}/?show=${encodeURIComponent(id)}#${['bookmarks', ...path].join('/')}` });
+  window.close();
+}
+
+function primaryAction() {
+  if (el.primary.getAttribute('aria-disabled') === 'true' && !(s.view === 'already')) return;
+  switch (s.view) {
+    case 'ready':
+      save();
+      break;
+    case 'already':
+      if (isDirty()) save();
+      else seeInTrove();
+      break;
+    case 'saved':
+      seeInTrove();
+      break;
+    case 'error':
+      if (['token', 'access', 'branch', 'notfound'].includes(s.error.kind)) chrome.runtime.openOptionsPage();
+      else if (s.error.action === 'save') save();
+      else load();
+      break;
+    case 'setup':
+      chrome.runtime.openOptionsPage();
+      break;
+    case 'blocked':
+      window.close();
+      break;
+    default:
+  }
+}
+
+// ---- events -----------------------------------------------------------------
+
+el.primary.addEventListener('click', () => {
+  if (s.view === 'already') seeInTrove();
+  else primaryAction();
+});
+el.secondary.addEventListener('click', () => {
+  if (s.view === 'saved') window.close();
+  else if (s.view === 'already' && isDirty()) save();
+});
+el.settings.addEventListener('click', () => chrome.runtime.openOptionsPage());
+el.close.addEventListener('click', () => window.close());
+el.name.addEventListener('input', () => {
+  s.name = el.name.value;
+  renderActions();
+  if (s.view === 'already') renderMessages();
+});
+el.tagInput.addEventListener('input', renderSuggest);
+
+document.body.classList.add('quiet-focus');
+const loudFocus = () => document.body.classList.remove('quiet-focus');
+document.addEventListener('pointerdown', loudFocus, { once: true });
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Tab' || e.key.startsWith('Arrow')) loudFocus();
+  const t = e.target;
+  if (e.key === 'Escape') {
+    if (t === el.tagInput && el.tagInput.value) {
+      e.preventDefault();
+      el.tagInput.value = '';
+      renderSuggest();
+      return;
+    }
+    if (t.id === 'folder-input') {
+      e.preventDefault();
+      s.addingFolder = false;
+      render();
+      return;
+    }
+    window.close();
+    return;
+  }
+  if (e.key !== 'Enter' || e.isComposing) return;
+  const cmd = e.metaKey || e.ctrlKey;
+  if (!cmd && t === el.tagInput && el.tagInput.value.trim()) {
+    e.preventDefault();
+    addTag(el.tagInput.value);
+    return;
+  }
+  if (!cmd && t.id === 'folder-input') {
+    e.preventDefault();
+    commitFolder(t.value);
+    return;
+  }
+  // Enter saves from anywhere (⌘/Ctrl + Enter always does).
+  e.preventDefault();
+  if (t.id === 'folder-input') commitFolder(t.value);
+  if (t === el.tagInput && el.tagInput.value.trim()) addTag(el.tagInput.value);
+  primaryAction();
 });
 
-init().catch((err) => setStatus(err.message || String(err), 'error'));
+// ---- start ------------------------------------------------------------------
+
+async function init() {
+  chrome.runtime.sendMessage({ type: 'opened' }).catch(() => {});
+  s.tab = await activeTab();
+  s.url = s.tab?.url || '';
+  s.title = s.tab?.title || '';
+  if (!s.tab || !isSavableUrl(s.url)) {
+    s.view = 'blocked';
+    render();
+    return;
+  }
+  s.url = s.tab.url;
+  s.name = trimTitle(s.title, s.url) || cleanUrl(s.url);
+  const [settings, stored] = await Promise.all([getSettings(), chrome.storage.local.get({ lastFolder: [] })]);
+  s.settings = settings;
+  s.lastFolder = Array.isArray(stored.lastFolder) ? stored.lastFolder : [];
+  if (!settings.token) {
+    s.view = 'setup';
+    render();
+    el.primary.focus();
+    return;
+  }
+  render();
+  await capture();
+  // A save of this page may still be running from a popup that was closed.
+  const pending = await chrome.runtime.sendMessage({ type: 'pending', url: s.url }).catch(() => false);
+  if (pending) {
+    s.view = 'saving';
+    render();
+    const res = await chrome.runtime.sendMessage({ type: 'wait', url: s.url }).catch(() => null);
+    if (res?.ok) {
+      try {
+        s.tree = (await createClient(s.settings).load()).tree;
+      } catch {}
+      finish(res);
+      return;
+    }
+  }
+  await load();
+}
+
+init().catch((err) => {
+  errorState(err, 'load');
+  render();
+});

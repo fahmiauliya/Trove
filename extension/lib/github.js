@@ -116,12 +116,23 @@ export function createClient({ token, repo = 'fahmiauliya/Trove', branch = 'main
     // Who the token can see: used by Options' "Check token".
     async check() {
       const info = await call('GET', '', null, repo);
-      const { commitSha } = await head();
-      await readTree(commitSha);
       if (info.permissions && info.permissions.push === false) {
         throw new GitHubError(`The token can read ${repo} but not write to it. Give it Contents: Read and write.`, 403, 'access');
       }
-      return { fullName: info.full_name, private: info.private, commitSha };
+      const { commitSha } = await head();
+      const tree = await readTree(commitSha);
+      let bookmarks = 0;
+      let folders = 0;
+      const walk = (nodes) => {
+        for (const n of nodes || []) {
+          if (n.type === 'folder') {
+            folders += 1;
+            walk(n.children);
+          } else if (n.type === 'bookmark') bookmarks += 1;
+        }
+      };
+      walk(tree);
+      return { fullName: info.full_name, private: info.private, commitSha, bookmarks, folders };
     },
 
     async load() {
@@ -129,17 +140,30 @@ export function createClient({ token, repo = 'fahmiauliya/Trove', branch = 'main
       return { ...h, tree: await readTree(h.commitSha) };
     },
 
-    // plan(tree) returns { entry, json, previewPath } (it throws on a duplicate).
-    // webp is the preview's bytes. One commit carries both files; if the branch
+    // A file's bytes as base64 at a commit, or null when it isn't there (the saved
+    // screenshot shown for a bookmark that is already in Trove).
+    async readBase64(commitSha, path) {
+      try {
+        const file = await call('GET', `/contents/${path}?ref=${commitSha}`, null, path);
+        if (file.content) return String(file.content).replace(/\s+/g, '');
+        return (await call('GET', `/git/blobs/${file.sha}`, null, path)).content.replace(/\s+/g, '');
+      } catch (err) {
+        if (err.status === 404) return null;
+        throw err;
+      }
+    },
+
+    // plan(tree) returns { entry, folderPath, json, previewPath } (it throws on a duplicate).
+    // webp is the preview's bytes, or null to keep the image as it is. One commit carries both files; if the branch
     // moved in between, everything is read again and planned once more.
     async save({ plan, webp, message, base }) {
-      const webpB64 = toBase64(webp);
+      const webpB64 = !webp ? null : typeof webp === 'string' ? webp : toBase64(webp);
       let current = base || (await this.load());
       for (let attempt = 0; attempt < 3; attempt += 1) {
         const p = plan(current.tree);
-        const [imgBlob, jsonBlob] = await Promise.all([
-          call('POST', '/git/blobs', { content: webpB64, encoding: 'base64' }, 'the preview image'),
+        const [jsonBlob, imgBlob] = await Promise.all([
           call('POST', '/git/blobs', { content: p.json, encoding: 'utf-8' }, BOOKMARKS_PATH),
+          webpB64 ? call('POST', '/git/blobs', { content: webpB64, encoding: 'base64' }, 'the preview image') : null,
         ]);
         const tree = await call(
           'POST',
@@ -147,7 +171,7 @@ export function createClient({ token, repo = 'fahmiauliya/Trove', branch = 'main
           {
             base_tree: current.treeSha,
             tree: [
-              { path: p.previewPath, mode: '100644', type: 'blob', sha: imgBlob.sha },
+              ...(imgBlob ? [{ path: p.previewPath, mode: '100644', type: 'blob', sha: imgBlob.sha }] : []),
               { path: BOOKMARKS_PATH, mode: '100644', type: 'blob', sha: jsonBlob.sha },
             ],
           },
@@ -161,7 +185,7 @@ export function createClient({ token, repo = 'fahmiauliya/Trove', branch = 'main
         );
         try {
           await call('PATCH', refPath, { sha: commit.sha, force: false }, 'ref');
-          return { entry: p.entry, commitSha: commit.sha, previewPath: p.previewPath };
+          return { entry: p.entry, folderPath: p.folderPath, commitSha: commit.sha, previewPath: p.previewPath };
         } catch (err) {
           if (err.kind !== 'conflict') throw err;
           current = await this.load();

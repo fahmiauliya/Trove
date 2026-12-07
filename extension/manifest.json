@@ -17,10 +17,19 @@
     "48": "icons/icon-48.png",
     "128": "icons/icon-128.png"
   },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
   "options_page": "options.html",
-  "permissions": ["activeTab", "storage"],
-  "host_permissions": ["https://api.github.com/*"],
+  "permissions": [
+    "activeTab",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://api.github.com/*"
+  ],
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'self'; connect-src https://api.github.com data: blob:; img-src 'self' data: blob:"
+    "extension_pages": "script-src 'self'; object-src 'self'; connect-src https://api.github.com data: blob:; img-src 'self' data: blob:; font-src 'self'"
   }
 }

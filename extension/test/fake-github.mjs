@@ -7,7 +7,7 @@ export const fileText = readFileSync(new URL('../../src/data/bookmarks.json', im
 export const TOKEN = 'github_pat_TESTONLY_not_a_real_token';
 
 // A tiny fake of the endpoints the client uses.
-export function fakeGitHub({ branch = 'bookmark-test', status = {}, moveOnce = false } = {}) {
+export function fakeGitHub({ branch = 'bookmark-test', status = {}, moveOnce = false, text = fileText, files = {} } = {}) {
   let n = 0;
   const sha = () => `sha${(n += 1)}`;
   const blobs = new Map();
@@ -21,9 +21,10 @@ export function fakeGitHub({ branch = 'bookmark-test', status = {}, moveOnce = f
     blobs.set(s, { content, encoding });
     return s;
   };
-  const jsonSha = put(Buffer.from(fileText).toString('base64'), 'base64');
+  const jsonSha = put(Buffer.from(text).toString('base64'), 'base64');
   const t0 = sha();
-  trees.set(t0, { base: null, entries: { [BOOKMARKS_PATH]: jsonSha } });
+  const extra = Object.fromEntries(Object.entries(files).map(([path, b64]) => [path, put(b64, 'base64')]));
+  trees.set(t0, { base: null, entries: { [BOOKMARKS_PATH]: jsonSha, ...extra } });
   const c0 = sha();
   commits.set(c0, { tree: t0, parents: [], message: 'init' });
   refs.set(branch, c0);
@@ -73,6 +74,7 @@ export function fakeGitHub({ branch = 'bookmark-test', status = {}, moveOnce = f
     if ((m = /^\/git\/commits\/(\w+)$/.exec(path))) return reply(200, { sha: m[1], tree: { sha: commits.get(m[1]).tree } });
     if ((m = /^\/contents\/(.+)$/.exec(path))) {
       const s = fileAt(u.searchParams.get('ref'), m[1]);
+      if (!s) return reply(404, { message: 'Not Found' });
       const b = blobs.get(s);
       const content = b.encoding === 'base64' ? b.content : Buffer.from(b.content).toString('base64');
       return reply(200, { sha: s, encoding: 'base64', content });

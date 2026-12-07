@@ -96,3 +96,59 @@ test('screenshots crop to 16:10 from the top', () => {
   assert.deepEqual(coverCrop(2560, 1300), { sx: 240, sy: 0, sw: 2080, sh: 1300 });
   assert.deepEqual(coverCrop(1000, 1400), { sx: 0, sy: 0, sw: 1000, sh: 625 });
 });
+
+import { trimTitle, suggestForPage, planUpdate, subfolders, folderNames } from '../lib/core.js';
+
+test('titles lose the site tagline', () => {
+  assert.equal(trimTitle('Linear – The system for product development', 'https://linear.app'), 'Linear');
+  assert.equal(trimTitle('Pricing | Stripe', 'https://stripe.com/pricing'), 'Pricing');
+  assert.equal(trimTitle('Awwwards - Website Awards', 'https://www.awwwards.com'), 'Awwwards');
+  assert.equal(trimTitle('Just a title', 'https://x.com'), 'Just a title');
+});
+
+test('page suggestions prefer tags that fit the page, up to 4', () => {
+  const tags = listTags(tree);
+  const list = suggestForPage(tags, { title: 'A motion library', url: 'https://example.com' });
+  assert.equal(list.length, 4);
+  assert.equal(list[0], 'Motion');
+  assert.ok(!suggestForPage(tags, { title: 'motion' }, ['Motion']).includes('Motion'));
+});
+
+test('a save can make a new folder, placed after the other folders', () => {
+  const plan = planSave({ tree, newFolder: 'Type foundries', name: 'Klim', url: 'https://klim.co.nz', added: '2026-12-07' });
+  const next = JSON.parse(plan.json);
+  assert.deepEqual(plan.folderPath, ['type-foundries']);
+  const i = next.findIndex((n) => n.id === 'type-foundries');
+  assert.equal(next[i - 1].type, 'folder');
+  assert.equal(next[i + 1].type, 'bookmark');
+  assert.deepEqual(next[i].children, [plan.entry]);
+  // A name that already exists reuses that folder.
+  const again = planSave({ tree, newFolder: 'image tools', name: 'Klim', url: 'https://klim.co.nz', added: '2026-12-07' });
+  assert.deepEqual(again.folderPath, ['image-tools']);
+  assert.equal(JSON.parse(again.json).length, tree.length);
+});
+
+test('updating a saved bookmark edits it in place or moves it', () => {
+  const inPlace = planUpdate({ tree, url: 'https://phantom.com/', folderPath: [], name: 'Phantom wallet', tags: ['Playful'] });
+  const next = JSON.parse(inPlace.json);
+  const before = tree.findIndex((n) => n.id === 'phantom');
+  assert.equal(next[before].name, 'Phantom wallet');
+  assert.deepEqual(next[before].tags, ['Playful']);
+  assert.equal(next.length, tree.length);
+
+  const moved = planUpdate({ tree, url: 'https://phantom.com', folderPath: ['website-reference'], name: 'Phantom', tags: [] });
+  const m = JSON.parse(moved.json);
+  assert.equal(m.find((n) => n.id === 'phantom'), undefined);
+  const folder = m.find((n) => n.id === 'website-reference');
+  assert.equal(folder.children.at(-1).id, 'phantom');
+  assert.equal(folder.children.at(-1).tags, undefined);
+  assert.deepEqual(moved.folderPath, ['website-reference']);
+  assert.throws(() => planUpdate({ tree, url: 'https://nope.example', name: 'x' }), /no longer in Trove/);
+});
+
+test('subfolders and folder names', () => {
+  const t = [{ type: 'folder', id: 'a', name: 'A', children: [{ type: 'folder', id: 'b', name: 'B', children: [] }] }];
+  assert.deepEqual(subfolders(t, []), [{ id: 'a', name: 'A', hasFolders: true }]);
+  assert.deepEqual(subfolders(t, ['a']), [{ id: 'b', name: 'B', hasFolders: false }]);
+  assert.deepEqual(folderNames(t, ['a', 'b']), ['A', 'B']);
+});

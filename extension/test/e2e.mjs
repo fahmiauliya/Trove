@@ -1,41 +1,46 @@
-// Browser test: loads the extension unpacked in Chromium, opens a real site, opens the
-// popup for that tab, and saves against the in-memory fake GitHub (no token, no network
-// to GitHub). Writes screenshots and the saved files to the output folder.
+// Browser test: loads the extension unpacked in Chromium, opens real sites and walks
+// every popup state against the in-memory fake GitHub (no token, nothing sent to
+// GitHub). Screenshots of each state and the saved files go to the output folder.
 //
-//   node extension/test/e2e.mjs [--url https://linear.app] [--out <dir>] [--dup https://phantom.com]
+//   npm run test:e2e -- --out <dir>
 //
-// Chromium only lets captureVisibleTab run for the tab the toolbar button was clicked
-// on (activeTab). A script can't click that button, so the test loads a copy of the
-// extension that also has <all_urls>; the shipped manifest keeps activeTab only.
+// Chromium only lets captureVisibleTab run for the tab whose toolbar button was
+// clicked (activeTab). A script can't click that button, so the test loads a copy of
+// the extension that also has <all_urls>; the shipped manifest keeps activeTab only.
 
 import { chromium } from 'playwright';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { fakeGitHub, TOKEN } from './fake-github.mjs';
+import { join, resolve, sep } from 'node:path';
+import { fakeGitHub, fileText, TOKEN } from './fake-github.mjs';
 import { BOOKMARKS_PATH } from '../lib/core.js';
 
-const args = Object.fromEntries(
-  process.argv.slice(2).reduce((acc, a, i, all) => (a.startsWith('--') ? [...acc, [a.slice(2), all[i + 1]]] : acc), []),
-);
-const URL_TO_SAVE = args.url || 'https://linear.app';
-const DUP_URL = args.dup || 'https://phantom.com/';
-const OUT = resolve(args.out || join(tmpdir(), 'trove-extension-e2e'));
+const argv = process.argv.slice(2);
+const arg = (name, def) => (argv.includes(`--${name}`) ? argv[argv.indexOf(`--${name}`) + 1] : def);
+const OUT = resolve(arg('out', join(tmpdir(), 'trove-extension-e2e')));
 const BRANCH = 'bookmark-test';
 mkdirSync(OUT, { recursive: true });
 
 const src = resolve(new URL('..', import.meta.url).pathname);
 const work = mkdtempSync(join(tmpdir(), 'trove-ext-'));
 const extDir = join(work, 'extension');
-cpSync(src, extDir, { recursive: true, filter: (p) => !p.includes(`${'/'}test`) });
+cpSync(src, extDir, { recursive: true, filter: (p) => !p.includes(`${sep}test`) });
 const manifest = JSON.parse(readFileSync(join(extDir, 'manifest.json'), 'utf8'));
 manifest.host_permissions = [...manifest.host_permissions, '<all_urls>'];
 writeFileSync(join(extDir, 'manifest.json'), JSON.stringify(manifest, null, 2));
 
-const gh = fakeGitHub({ branch: BRANCH });
+// The real tree, plus one subfolder so stepping into folders can be tested.
+const tree = JSON.parse(fileText);
+tree.find((n) => n.id === 'website-reference').children.unshift({ type: 'folder', id: 'icons', name: 'Icons', children: [] });
+const gh = fakeGitHub({ branch: BRANCH, text: `${JSON.stringify(tree, null, 2)}\n` });
+const net = { offline: false, patchDelay: 0 };
+
+let failures = 0;
 const ok = (cond, msg) => {
-  if (!cond) throw new Error(`FAIL: ${msg}`);
-  console.log(`✓ ${msg}`);
+  if (!cond) {
+    failures += 1;
+    console.log(`✗ ${msg}`);
+  } else console.log(`✓ ${msg}`);
 };
 
 const context = await chromium.launchPersistentContext(join(work, 'profile'), {
@@ -45,133 +50,245 @@ const context = await chromium.launchPersistentContext(join(work, 'profile'), {
   args: [`--disable-extensions-except=${extDir}`, `--load-extension=${extDir}`],
 });
 
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
 try {
-  // Every GitHub API call goes to the fake.
   await context.route('https://api.github.com/**', async (route) => {
     const req = route.request();
-    const res = await gh.fetch(req.url(), { method: req.method(), headers: req.headers().authorization ? { Authorization: req.headers().authorization } : {}, body: req.postData() || undefined });
-    await route.fulfill({ status: res.status, contentType: 'application/json', body: JSON.stringify(await res.json()) });
+    if (net.offline) return route.abort('internetdisconnected');
+    if (req.method() === 'PATCH' && net.patchDelay) await wait(net.patchDelay);
+    const auth = req.headers().authorization;
+    const res = await gh.fetch(req.url(), { method: req.method(), headers: auth ? { Authorization: auth } : {}, body: req.postData() || undefined });
+    return route.fulfill({ status: res.status, contentType: 'application/json', body: JSON.stringify(await res.json()) });
   });
 
-  let [worker] = context.serviceWorkers();
   const extPage = await context.newPage();
-  // Without a service worker, find the id from the extensions page.
   await extPage.goto('chrome://extensions');
   const extId = await extPage.evaluate(async () => {
     const items = await new Promise((r) => chrome.developerPrivate.getExtensionsInfo(r));
     return items.find((x) => x.name === 'Save to Trove').id;
   });
-  ok(Boolean(extId), `extension loaded (${extId})`);
-
-  // Options: no token yet → the popup says so. Then store a dummy token and the test branch.
+  ok(Boolean(extId), 'extension loaded unpacked');
   await extPage.goto(`chrome-extension://${extId}/options.html`);
-  await extPage.screenshot({ path: join(OUT, 'options.png'), fullPage: true });
 
   const site = await context.newPage();
-  await site.goto(URL_TO_SAVE, { waitUntil: 'load', timeout: 45000 }).catch(() => {});
-  await site.waitForTimeout(2500);
-  await site.bringToFront();
-
-  const tabIdFor = async (prefix) =>
-    extPage.evaluate(async (p) => (await chrome.tabs.query({})).find((t) => (t.url || "").startsWith(p)).id, prefix);
-
-  const openPopup = async (tabId) => {
-    const before = context.pages().length;
-    await extPage.evaluate(
-      ({ id, tabId: t }) => chrome.windows.create({ url: `chrome-extension://${id}/popup.html?tab=${t}`, type: 'popup', width: 360, height: 640, focused: false }),
-      { id: extId, tabId },
-    );
-    let popup;
-    for (let i = 0; i < 50 && !popup; i += 1) {
-      popup = context.pages().slice(before - 1).find((p) => p.url().includes('popup.html'));
-      if (!popup) await new Promise((r) => setTimeout(r, 100));
-    }
-    await popup.setViewportSize({ width: 360, height: 640 });
-    return popup;
+  const visit = async (url) => {
+    await site.goto(url, { waitUntil: 'load', timeout: 45000 }).catch(() => {});
+    await site.waitForTimeout(2000);
+    await site.bringToFront();
+    return extPage.evaluate(async (p) => (await chrome.tabs.query({})).find((t) => (t.url || '').startsWith(p)).id, new URL(url).origin);
   };
 
-  // 1. No token.
-  let tabId = await tabIdFor(new URL(URL_TO_SAVE).origin);
+  const openPopup = async (tabId) => {
+    const known = new Set(context.pages());
+    await extPage.evaluate(
+      ({ id, t }) => chrome.windows.create({ url: `chrome-extension://${id}/popup.html?tab=${t}`, type: 'popup', width: 360, height: 640, focused: true }),
+      { id: extId, t: tabId },
+    );
+    let popup;
+    for (let i = 0; i < 80 && !popup; i += 1) {
+      popup = context.pages().find((p) => !known.has(p) && p.url().includes('popup.html'));
+      if (!popup) await wait(100);
+    }
+    popup.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.log(`  [popup ${m.type()}] ${m.text()}`); });
+    popup.on('pageerror', (e) => console.log(`  [popup error] ${e.message}`));
+    await popup.setViewportSize({ width: 360, height: 600 });
+    await popup.evaluate(() => document.fonts.ready);
+    return popup;
+  };
+  const view = (popup) => popup.evaluate(() => {
+    const p = document.querySelector('#primary');
+    return p.textContent.trim();
+  });
+  const shot = async (popup, name) => {
+    await popup.waitForTimeout(250);
+    const h = await popup.evaluate(() => Math.ceil(document.querySelector('#popup').getBoundingClientRect().height));
+    // The real 360px popup, captured at 2x for a sharp image.
+    const cdp = await context.newCDPSession(popup);
+    const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width: 360, height: Math.min(h, 600), scale: 2 } });
+    writeFileSync(join(OUT, `${name}.png`), Buffer.from(data, 'base64'));
+    await cdp.detach();
+    return h;
+  };
+  const text = (popup, sel) => popup.evaluate((s) => document.querySelector(s)?.textContent.replace(/\s+/g, ' ').trim() || '', sel);
+
+  // ---- 6. First time: no token ----
+  let tabId = await visit(arg('url', 'https://linear.app'));
   let popup = await openPopup(tabId);
-  await popup.waitForSelector('#status[data-kind="warn"]');
-  ok(/Add your GitHub token in Options/.test(await popup.textContent('#status')), 'without a token the popup asks for one in Options');
-  ok(await popup.isDisabled('#save'), 'Save is disabled without a token');
+  await popup.waitForFunction(() => document.querySelector('#primary').textContent.includes('Open setup'));
+  ok((await text(popup, '.name--static')) === 'Connect Trove once', 'no token: the popup shows “Connect Trove once” and Open setup');
+  ok(await popup.isHidden('#settings'), 'no token: no settings disc, as designed');
+  await shot(popup, '07-setup-popup');
   await popup.close();
 
-  await extPage.evaluate(({ token, branch }) => chrome.storage.local.set({ token, branch }), { token: TOKEN, branch: BRANCH });
+  // Options page: test and save the (fake) token on the test branch.
+  await extPage.fill('#token', TOKEN);
+  await extPage.fill('#branch', BRANCH);
+  await extPage.click('#test');
+  await extPage.waitForSelector('#note.note--ok, #note.note--alert');
+  ok(/Connected to fahmiauliya\/Trove/.test(await text(extPage, '#note')), `options: ${await text(extPage, '#note')}`);
+  await extPage.setViewportSize({ width: 760, height: 760 });
+  {
+    const cdp = await context.newCDPSession(extPage);
+    const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width: 760, height: 700, scale: 2 } });
+    writeFileSync(join(OUT, '08-setup-options.png'), Buffer.from(data, 'base64'));
+    await cdp.detach();
+  }
+  ok((await extPage.evaluate(() => chrome.storage.local.get(['token', 'branch']))).branch === BRANCH, 'options: token and branch stored in chrome.storage.local');
 
-  // 2. A new site: fill the form and save.
+  // ---- 1. Ready ----
+
   popup = await openPopup(tabId);
-  await popup.waitForFunction(() => !document.querySelector('#shot').hasAttribute('aria-busy'));
-  await popup.waitForFunction(() => document.querySelectorAll('#folder option').length > 1);
+  await popup.waitForFunction(() => document.querySelector('#primary').getAttribute('aria-disabled') === 'false');
+  ok((await popup.inputValue('#name')) === 'Linear', `name prefilled with the site suffix trimmed: “${await popup.inputValue('#name')}”`);
+  ok(await popup.evaluate(() => document.activeElement.id === 'primary'), 'the Save button has focus on open');
   const bytes = Number(await popup.getAttribute('#shot', 'data-bytes'));
-  ok(bytes > 1000, `screenshot converted to WebP (${(bytes / 1024).toFixed(1)} KB)`);
   const dims = await popup.evaluate(async () => {
-    const img = document.querySelector('#shot-img');
+    const img = document.querySelector('#shot');
     await img.decode();
     return [img.naturalWidth, img.naturalHeight];
   });
-  ok(dims[0] === 480 && dims[1] === 300, `preview is 480 × 300 (${dims.join(' × ')})`);
-  ok((await popup.inputValue('#name')).length > 0, `name prefilled from the title: "${await popup.inputValue('#name')}"`);
-  ok((await popup.inputValue('#folder')) === '0', 'folder defaults to the top level');
+  ok(dims[0] === 480 && dims[1] === 300 && bytes > 1000, `screenshot → WebP 480 × 300, ${(bytes / 1024).toFixed(1)} KB`);
+  ok((await text(popup, '#path')) === 'Bookmarks', 'folder defaults to the top level');
+  const suggested = await popup.$$eval('#suggest button', (b) => b.map((x) => x.textContent.trim()));
+  ok(suggested.length > 0 && suggested.length <= 4, `up to 4 suggested tags: ${suggested.join(', ')}`);
 
-  await popup.fill('#name', 'Linear');
-  await popup.click('#tag-input');
-  await popup.type('#tag-input', 'cle');
-  const sugg = await popup.$$eval('#suggest button', (b) => b.map((x) => x.textContent));
-  ok(sugg.includes('Clean') || sugg.some((s) => s.startsWith('Cle')), `existing tags suggested for "cle": ${sugg.join(', ')}`);
-  await popup.click('#suggest button:first-child');
-  await popup.type('#tag-input', 'Product');
+  // Tags: a suggestion, then a typed one (Enter adds it, it doesn't save).
+  await popup.click('#suggest button');
+  await popup.fill('#tag-input', 'Issue tracking');
+  await popup.press('#tag-input', 'Enter');
+  let cardTags = await popup.$$eval('#card-tags .tag', (t) => t.map((x) => x.textContent.trim()));
+  ok(cardTags.length === 2 && cardTags[1] === 'Issue tracking', `tags on the card: ${cardTags.join(', ')} (Enter in the tag field added, did not save)`);
+  await popup.fill('#tag-input', 'temp');
+  await popup.press('#tag-input', 'Escape');
+  ok((await popup.inputValue('#tag-input')) === '' && !popup.isClosed(), 'Escape in the tag field with text clears it and keeps the popup open');
+
+  // Folders: step into Website Reference, pick Icons, step back.
+  await popup.click('.chip--step[aria-label="Open Website Reference"]');
+  ok((await text(popup, '.chip--back')) === 'Website Reference', 'chevron steps into a folder; a back chip shows the path');
+  await popup.click('#folders .chip[role="radio"]:text("Icons")');
+  ok((await text(popup, '#path')) === 'Bookmarks / Website Reference / Icons', 'a subfolder can be picked');
+  await shot(popup, '01b-ready-subfolder');
+  await popup.click('.chip--back');
+  await popup.click('#folders .chip[role="radio"]:text("Bookmarks")');
+  // A new folder.
+  await popup.click('.chip--add[aria-label="New folder"]');
+  await popup.fill('#folder-input', 'Productivity');
+  await popup.press('#folder-input', 'Enter');
+  ok((await text(popup, '#path')) === 'Bookmarks / Productivity', 'New makes a folder inline (created on save)');
+  await popup.click('#folders .chip[role="radio"]:text("Bookmarks")');
+  const height = await shot(popup, '01-ready');
+  ok(height < 600, `Ready is ${height}px tall (under Chrome's 600px cap)`);
+
+  // ---- 2. Saving → 3. Saved ----
+  net.patchDelay = 1500;
+  const before = gh.refs.get(BRANCH);
   await popup.keyboard.press('Enter');
-  const chips = await popup.$$eval('#tags .chip', (c) => c.map((x) => x.firstChild.textContent));
-  ok(chips.length === 2, `two tags picked: ${chips.join(', ')}`);
-  await popup.screenshot({ path: join(OUT, 'popup.png') });
+  await popup.waitForFunction(() => document.querySelector('#primary').textContent.includes('Saving'));
+  ok(true, 'Enter saves; the Saving state shows');
+  await shot(popup, '02-saving');
+  await popup.waitForFunction(() => document.querySelector('#primary').textContent.includes('See it in Trove'), null, { timeout: 15000 });
+  net.patchDelay = 0;
+  ok(/Saved to Bookmarks\. It shows|went to the "bookmark-test" branch/.test(await text(popup, '#done')), `Saved: “${await text(popup, '#done')}”`);
+  await shot(popup, '03-saved');
+  let head = gh.refs.get(BRANCH);
+  ok(gh.commits.get(head).parents[0] === before, `one commit on ${BRANCH}: “${gh.commits.get(head).message.split('\n')[0]}”`);
+  let json = JSON.parse(gh.blobs.get(gh.fileAt(head, BOOKMARKS_PATH)).content);
+  const entry = json.at(-1);
+  ok(entry.name === 'Linear' && entry.url === 'https://linear.app' && /^\d{4}-\d{2}-\d{2}$/.test(entry.added) && entry.tags.length === 2, `entry: ${JSON.stringify(entry)}`);
+  const webp = Buffer.from(gh.blobs.get(gh.fileAt(head, 'public/previews/linear-app.webp')).content, 'base64');
+  ok(webp.subarray(8, 12).toString() === 'WEBP', `public/previews/linear-app.webp is a WebP (${webp.length} bytes)`);
+  writeFileSync(join(OUT, 'linear-app.webp'), webp);
+  writeFileSync(join(OUT, 'bookmarks.json'), `${JSON.stringify(json, null, 2)}\n`);
+  // After a save, Enter opens See it in Trove.
+  await popup.keyboard.press('Enter').catch(() => {}); // the popup closes itself
+  let trovePage;
+  for (let i = 0; i < 50 && !trovePage; i += 1) {
+    await wait(100);
+    trovePage = context.pages().find((p) => p.url().includes('trove-collection'));
+  }
+  ok(trovePage && trovePage.url().startsWith('https://trove-collection.vercel.app/?show=linear#bookmarks'), `See it in Trove opens ${trovePage?.url()}`);
+  await trovePage?.close();
 
-  const headBefore = gh.refs.get(BRANCH);
-  await popup.click('#save');
-  await popup.waitForSelector('#status[data-kind="ok"], #status[data-kind="error"]');
-  const statusText = await popup.textContent('#status');
-  ok(/Saved to Bookmarks/.test(statusText), `saved: "${statusText.trim()}"`);
-  await popup.screenshot({ path: join(OUT, 'popup-saved.png') });
-
-  const head = gh.refs.get(BRANCH);
-  ok(head !== headBefore && gh.commits.get(head).parents[0] === headBefore, `one new commit on ${BRANCH}`);
-  const json = gh.blobs.get(gh.fileAt(head, BOOKMARKS_PATH)).content;
-  const entry = JSON.parse(json).at(-1);
-  ok(entry.name === 'Linear' && entry.added && entry.tags.length === 2, `entry: ${JSON.stringify(entry)}`);
-  const preview = Object.entries(gh.trees.get(gh.commits.get(head).tree).entries).find(([p]) => p.endsWith('.webp'));
-  const webp = Buffer.from(gh.blobs.get(preview[1]).content, 'base64');
-  ok(webp.subarray(8, 12).toString() === 'WEBP', `${preview[0]} is a WebP (${webp.length} bytes)`);
-  writeFileSync(join(OUT, 'bookmarks.json'), json);
-  writeFileSync(join(OUT, preview[0].split('/').pop()), webp);
-  await popup.close();
-
-  // 3. The same site again: refused.
+  // ---- 4. Already saved: edit and save changes ----
   popup = await openPopup(tabId);
-  await popup.waitForSelector('#status[data-kind="warn"]');
-  ok(/Already in Trove: Linear/.test(await popup.textContent('#status')), 'the same site again says it is already in Trove');
-  ok(await popup.isDisabled('#save'), 'and Save stays disabled');
+  await popup.waitForSelector('.badge--quiet:not([hidden])');
+  ok((await text(popup, '#note strong')).startsWith('You saved this on'), `Already: “${await text(popup, '#note')}”`);
+  ok((await popup.getAttribute('#secondary', 'aria-disabled')) === 'true', 'Save changes waits for an edit');
+  await popup.waitForTimeout(400);
+  await shot(popup, '04-already');
+  await popup.click('#note .link:text("edit its folder and tags")');
+  const editH = await shot(popup, '04b-already-editing');
+  ok(!(await popup.isHidden('#folder-field')) && editH < 600, `“edit its folder and tags” opens the folder and tag rows (${editH}px tall)`);
+  await popup.fill('#name', 'Linear app');
+  ok((await popup.getAttribute('#secondary', 'aria-disabled')) === 'false', 'an edit wakes Save changes');
+  await popup.keyboard.press('Meta+Enter');
+  await popup.waitForFunction(() => document.querySelector('#primary').textContent.includes('See it in Trove') && document.querySelector('#close:not([hidden])'), null, { timeout: 15000 });
+  ok(/Changes saved/.test(await text(popup, '#done')), `Save changes: “${await text(popup, '#done')}”`);
+  head = gh.refs.get(BRANCH);
+  json = JSON.parse(gh.blobs.get(gh.fileAt(head, BOOKMARKS_PATH)).content);
+  ok(json.at(-1).name === 'Linear app' && json.filter((n) => n.url === 'https://linear.app').length === 1, 'the entry was updated in place, not added twice');
+  ok(Object.keys(gh.trees.get(gh.commits.get(head).tree).entries).length === 1, 'the update commit carries only the JSON (screenshot kept)');
   await popup.close();
 
-  // 4. A site already in the data file.
-  await site.goto(DUP_URL, { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
-  tabId = await tabIdFor(new URL(DUP_URL).origin);
+  // A site that is already in the data file.
+  tabId = await visit('https://phantom.com/');
   popup = await openPopup(tabId);
-  await popup.waitForSelector('#status[data-kind="warn"]');
-  ok(/Already in Trove/.test(await popup.textContent('#status')), `${DUP_URL}: "${(await popup.textContent('#status')).trim()}"`);
-  await popup.screenshot({ path: join(OUT, 'popup-duplicate.png') });
+  await popup.waitForSelector('.badge--quiet:not([hidden])');
+  ok((await popup.inputValue('#name')) === 'Phantom', 'phantom.com (already in the file) opens as Already saved');
   await popup.close();
 
-  // 5. A wrong token.
+  // ---- 5. Errors ----
+  tabId = await visit('https://example.com');
+  popup = await openPopup(tabId);
+  await popup.waitForFunction(() => document.querySelector('#primary').getAttribute('aria-disabled') === 'false');
+  net.offline = true;
+  await popup.click('#primary');
+  await popup.waitForSelector('#note.note--alert:not([hidden])');
+  ok((await text(popup, '#note strong')) === 'Couldn’t reach GitHub.' && (await view(popup)).startsWith('Try again'), 'offline: “Couldn’t reach GitHub.” with Try again');
+  ok((await popup.inputValue('#name')) === 'Example Domain', 'the name is kept');
+  await shot(popup, '05-error-network');
+  net.offline = false;
+  await popup.click('#primary');
+  await popup.waitForFunction(() => document.querySelector('#primary').textContent.includes('See it in Trove'), null, { timeout: 15000 });
+  ok(true, 'Try again saves once the connection is back');
+  await popup.close();
+
+  // Esc while saving: the save carries on in the background.
+  tabId = await visit('https://vercel.com');
+  popup = await openPopup(tabId);
+  await popup.waitForFunction(() => document.querySelector('#primary').getAttribute('aria-disabled') === 'false');
+  net.patchDelay = 1500;
+  const headBeforeEsc = gh.refs.get(BRANCH);
+  await popup.keyboard.press('Enter');
+  await popup.waitForFunction(() => document.querySelector('#primary').textContent.includes('Saving'));
+  await popup.keyboard.press('Escape').catch(() => {});
+  await wait(300);
+  ok(popup.isClosed(), 'Escape closes the popup while saving');
+  await wait(2500);
+  net.patchDelay = 0;
+  ok(gh.refs.get(BRANCH) !== headBeforeEsc, 'and the save still finished in the background');
+
+  // Wrong token.
   await extPage.evaluate(() => chrome.storage.local.set({ token: 'github_pat_WRONG' }));
-  await site.goto('https://example.com', { waitUntil: 'domcontentloaded' }).catch(() => {});
-  popup = await openPopup(await tabIdFor('https://example.com'));
-  await popup.waitForSelector('#status[data-kind="error"]');
-  ok(/rejected the token/.test(await popup.textContent('#status')), `wrong token: "${(await popup.textContent('#status')).trim()}"`);
+  tabId = await visit('https://stripe.com');
+  popup = await openPopup(tabId);
+  await popup.waitForSelector('#note.note--alert:not([hidden])');
+  ok((await text(popup, '#note strong')) === 'GitHub didn’t accept the token.' && (await view(popup)).startsWith('Fix token'), 'wrong token: “GitHub didn’t accept the token.” with Fix token');
+  await shot(popup, '06-error-token');
   await popup.close();
 
-  console.log(`\nAll browser checks passed. Output in ${OUT}`);
+  // A page that can't be saved.
+  await site.goto('about:blank');
+  // (same tab as before: site is one tab that keeps navigating)
+  popup = await openPopup(tabId);
+  await popup.waitForFunction(() => document.querySelector('#primary').textContent.includes('Close'));
+  ok((await text(popup, '.name--static')) === 'Nothing to save here', 'about:blank: Nothing to save here');
+  await popup.close();
+
+  console.log(failures ? `\n${failures} check(s) failed.` : `\nAll browser checks passed. Screenshots in ${OUT}`);
 } finally {
   await context.close();
   rmSync(work, { recursive: true, force: true });
 }
+process.exit(failures ? 1 : 0);

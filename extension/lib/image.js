@@ -13,17 +13,23 @@ export function coverCrop(srcW, srcH, outW = PREVIEW.width, outH = PREVIEW.heigh
   return { sx: 0, sy: 0, sw: srcW, sh: Math.round(srcW / want) };
 }
 
-export async function screenshotToWebp(dataUrl, opts = PREVIEW) {
-  const src = await (await fetch(dataUrl)).blob();
-  const bitmap = await createImageBitmap(src);
-  const { sx, sy, sw, sh } = coverCrop(bitmap.width, bitmap.height, opts.width, opts.height);
-  const canvas = new OffscreenCanvas(opts.width, opts.height);
+// Returns { base64, dataUrl, size }. A <canvas> and toDataURL give the bytes
+// directly; reading back a Blob (OffscreenCanvas.convertToBlob + arrayBuffer) can
+// stall while the popup opens.
+export async function screenshotToWebp(pngDataUrl, opts = PREVIEW) {
+  const img = new Image();
+  img.src = pngDataUrl;
+  await img.decode();
+  const { sx, sy, sw, sh } = coverCrop(img.naturalWidth, img.naturalHeight, opts.width, opts.height);
+  const canvas = document.createElement('canvas');
+  canvas.width = opts.width;
+  canvas.height = opts.height;
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(bitmap, sx, sy, sw, sh, 0, 0, opts.width, opts.height);
-  bitmap.close();
-  const blob = await canvas.convertToBlob({ type: 'image/webp', quality: opts.quality });
-  if (blob.type !== 'image/webp') throw new Error('This browser could not encode WebP.');
-  return blob;
+  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, opts.width, opts.height);
+  const dataUrl = canvas.toDataURL('image/webp', opts.quality);
+  if (!dataUrl.startsWith('data:image/webp')) throw new Error('This browser could not encode WebP.');
+  const base64 = dataUrl.slice(dataUrl.indexOf(',') + 1);
+  return { base64, dataUrl, size: Math.floor((base64.length * 3) / 4) - (base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0) };
 }
