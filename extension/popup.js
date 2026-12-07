@@ -21,6 +21,7 @@ import {
 } from './lib/core.js';
 import { createClient } from './lib/github.js';
 import { captureSettled, hasRoomForSections, nearlySame, retakeShot, screenshotToWebp, SECTION, SECTION_AT, sectionScroll } from './lib/image.js';
+import { findScroller, hideConsent, scrollPage, showConsent } from './lib/page.js';
 import { getSettings } from './lib/settings.js';
 
 // The public site (Vercel deploys it from main).
@@ -634,11 +635,26 @@ async function activeTab() {
 async function capture() {
   try {
     // A flat capture is most likely a loading screen: wait and take it again.
-    const { shot: webp, flat } = await captureSettled(takeShot);
+    const { shot: webp, flat } = await withoutConsent(() => captureSettled(takeShot));
     useShot(webp, flat);
     await makeTop();
   } catch (err) {
     console.warn('Trove: no screenshot', err?.message);
+  }
+}
+
+// Cookie and consent banners are hidden (with CSS, nothing is clicked) while the
+// captures are taken, then brought back so the reader's page is as it was. A Retake
+// can run while the sections are still coming, so they come back after the last one.
+let consentHidden = 0;
+async function withoutConsent(run) {
+  consentHidden += 1;
+  await inTab(hideConsent).catch(() => {});
+  try {
+    return await run();
+  } finally {
+    consentHidden -= 1;
+    if (!consentHidden) await inTab(showConsent).catch(() => {});
   }
 }
 
@@ -665,13 +681,15 @@ async function inTab(func, args = []) {
   const [res] = await chrome.scripting.executeScript({ target: { tabId: s.tab.id }, func, args });
   return res?.result;
 }
-const scrollTab = (y) => inTab((top) => window.scrollTo({ top, behavior: 'instant' }), [y]);
+// The window, or the page's own scrolling container (see findScroller).
+const scrollTab = (y) => inTab(scrollPage, [y]);
 
 // The two sections: scroll to 38% and 68% of the page, capture each, then scroll back
-// to where the reader was. Pages shorter than about two screens get none.
+// to where the reader was. A page that scrolls a container instead of the window is
+// scrolled through that container. Pages shorter than about two screens get none.
 async function captureSections() {
   try {
-    s.page = await inTab(() => ({ H: document.documentElement.scrollHeight, h: window.innerHeight, y: window.scrollY }));
+    s.page = await inTab(findScroller);
   } catch (err) {
     console.warn('Trove: no sections', err?.message);
     return;
@@ -680,8 +698,10 @@ async function captureSections() {
   s.sectionsOn = true;
   s.secs = SECTION_AT.map((at) => ({ at, status: 'loading', webp: null }));
   render();
-  for (let k = 0; k < s.secs.length; k += 1) await shootSection(k);
-  await scrollTab(s.page.y).catch(() => {});
+  await withoutConsent(async () => {
+    for (let k = 0; k < s.secs.length; k += 1) await shootSection(k);
+    await scrollTab(s.page.y).catch(() => {});
+  });
 }
 
 async function shootSection(k) {
@@ -691,6 +711,7 @@ async function shootSection(k) {
   try {
     await scrollTab(sectionScroll(sec.at, s.page.H, s.page.h));
     await sleep(700); // lazy images and scroll animations
+    if (consentHidden) await inTab(hideConsent).catch(() => {}); // a banner that came in on scroll
     const png = await chrome.tabs.captureVisibleTab(s.tab.windowId, { format: 'png' });
     sec.webp = await screenshotToWebp(png, SECTION);
     // Keep only captures that differ: a page drawn on a fixed canvas looks the same everywhere.
@@ -705,8 +726,10 @@ async function shootSection(k) {
 
 async function retrySection(k) {
   if (s.secs[k]?.status === 'loading') return;
-  await shootSection(k);
-  await scrollTab(s.page.y).catch(() => {});
+  await withoutConsent(async () => {
+    await shootSection(k);
+    await scrollTab(s.page.y).catch(() => {});
+  });
   const b = el.secs.querySelector(`[data-k="${k}"]`);
   if (b) focusInCode(b);
   else if (el.secs.contains(document.activeElement) || document.activeElement === document.body) focusPrimary();
@@ -736,7 +759,7 @@ async function retake() {
   s.retaking = true;
   render();
   try {
-    const { shot, flat } = await retakeShot(takeShot);
+    const { shot, flat } = await withoutConsent(() => retakeShot(takeShot));
     if (!flat) crossfadeShot(shot.dataUrl);
     s.retakeFlat = flat;
     useShot(shot, flat);

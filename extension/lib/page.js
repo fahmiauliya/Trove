@@ -1,0 +1,141 @@
+// Functions that run inside the page being captured: through
+// chrome.scripting.executeScript in the popup, and page.evaluate in
+// scripts/backfill-sections.mjs. Only a function's source is sent to the page, so
+// each one is self-contained: no imports and no outside variables.
+
+// Hides cookie and consent banners with CSS before a capture, so they never end up
+// in a preview. Nothing is clicked: no consent is given or refused. Two passes:
+//   1. A style sheet that hides the common consent tools by their ids and classes
+//      (OneTrust, Cookiebot, Didomi, Usercentrics, Osano, iubenda, Termly, CookieYes,
+//      Quantcast, TrustArc, Complianz, HubSpot, Sourcepoint and the generic
+//      cookie-banner names). It stays in place, so a banner that appears later is
+//      hidden too.
+//   2. Any fixed or sticky element that talks about cookies or consent and has an
+//      accept, reject or settings button: a bar along the bottom, a modal, or a box
+//      in a corner. It is hidden with an inline `display: none !important`.
+// Returns { hidden, found }: how many were showing and hidden, and their names.
+// showConsent() undoes both passes.
+export function hideConsent() {
+  const SELECTORS = [
+    '#onetrust-consent-sdk', '#onetrust-banner-sdk', '.onetrust-pc-dark-filter',
+    '#CybotCookiebotDialog', '#CybotCookiebotDialogBodyUnderlay', '#CookiebotWidget',
+    '#didomi-host', '#didomi-popup', '.didomi-popup-backdrop',
+    '#usercentrics-root', '#usercentrics-cmp-ui',
+    '.osano-cm-window', '.osano-cm-dialog',
+    '#iubenda-cs-banner', '.iubenda-cs-container', '#iubenda-iframe',
+    '#termly-code-snippet-support', '[class^="termly-styles-module-root"]',
+    '.cky-consent-container', '.cky-overlay', '.cky-btn-revisit-wrapper', '#cookie-law-info-bar',
+    '#qc-cmp2-container', '.qc-cmp2-container',
+    '#truste-consent-track', '#consent_blackbar', '.truste_overlay', '.truste_box_overlay', '#trustarc-banner-overlay',
+    '.cmplz-cookiebanner', '#hs-eu-cookie-confirmation', '.fc-consent-root', '[id^="sp_message_container"]',
+    '#CookieConsent', '.cc-window', '.cc-revoke', '.klaro', '#cookiescript_injected', '#axeptio_overlay',
+    '#tarteaucitronRoot', '#BorlabsCookieBox', '#moove_gdpr_cookie_info_bar', '[fs-cc="banner"]',
+    '#cookie-banner', '#cookieBanner', '#cookie-consent', '#cookie-notice', '.cookie-banner', '.cookie-consent', '.cookie-notice',
+  ];
+  const showing = (el) => {
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  };
+  const found = [];
+  let hidden = 0;
+  for (const sel of SELECTORS) {
+    const el = document.querySelector(sel);
+    // A tool's root is often an empty box around a fixed banner: count it when it shows text.
+    if (el && (showing(el) || (getComputedStyle(el).display !== 'none' && (el.innerText || '').trim()))) {
+      found.push(sel);
+      hidden += 1;
+    }
+  }
+  if (!document.getElementById('trove-hide-consent')) {
+    const style = document.createElement('style');
+    style.id = 'trove-hide-consent';
+    style.textContent = `${SELECTORS.join(',')}{display:none!important;visibility:hidden!important}`;
+    (document.head || document.documentElement).append(style);
+  }
+
+  const COOKIE = /cookie|consent|gdpr|ccpa|tracking technolog/i;
+  const PRIVACY = /privacy/i;
+  const ACTION = /^(accept|agree|allow|reject|decline|deny|refuse|ok|okay|got it|i understand|understood|dismiss|close|manage|preferences|settings|customi[sz]e|necessary|only necessary|essential|continue without)/i;
+  const ACCEPT_REJECT = /^(accept|agree|allow|reject|decline|deny|refuse)/i;
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  for (const el of document.querySelectorAll('body *')) {
+    if (el.closest('[data-trove-hidden]') || el.id === 'trove-hide-consent') continue;
+    const cs = getComputedStyle(el);
+    if (cs.position !== 'fixed' && cs.position !== 'sticky') continue;
+    if (!showing(el)) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 120 || r.height < 30) continue;
+    const text = (el.innerText || '').slice(0, 4000);
+    if (!text || text.length > 3000) continue;
+    const buttons = [...el.querySelectorAll('button, a, [role="button"], input[type="button"], input[type="submit"]')].map((b) =>
+      (b.innerText || b.value || b.getAttribute('aria-label') || '').trim(),
+    );
+    const cookie = COOKIE.test(text) && buttons.some((t) => ACTION.test(t));
+    const privacy = PRIVACY.test(text) && buttons.some((t) => ACCEPT_REJECT.test(t));
+    if (!cookie && !privacy) continue;
+    // A bar along the bottom (or top), a modal over the middle, or a box in a corner;
+    // never a full-height panel that is most of the page.
+    const bar = r.height < vh * 0.6;
+    const modal = r.top < vh / 2 && r.bottom > vh / 2;
+    if (!bar && !modal) continue;
+    if (r.width * r.height > vw * vh * 0.95 && text.length > 1500) continue;
+    el.setAttribute('data-trove-hidden', el.style.getPropertyValue('display') || '');
+    el.style.setProperty('display', 'none', 'important');
+    found.push(el.id ? `#${el.id}` : el.tagName.toLowerCase());
+    hidden += 1;
+  }
+  return { hidden, found };
+}
+
+// Brings back what hideConsent hid, so the reader's page is as it was.
+export function showConsent() {
+  document.getElementById('trove-hide-consent')?.remove();
+  for (const el of document.querySelectorAll('[data-trove-hidden]')) {
+    const was = el.getAttribute('data-trove-hidden');
+    if (was) el.style.setProperty('display', was);
+    else el.style.removeProperty('display');
+    el.removeAttribute('data-trove-hidden');
+  }
+}
+
+// What scrolls the page. Usually the window; on a page that keeps the window still
+// and scrolls a container instead (a full-height wrapper with overflow: auto, common
+// with smooth-scroll setups), the largest scrollable element, which is marked
+// with data-trove-scroller so scrollPage can find it again.
+// Returns { H, h, y, inner }: the scroll height, the visible height, where it is
+// now, and whether it is a container.
+export function findScroller() {
+  for (const el of document.querySelectorAll('[data-trove-scroller]')) el.removeAttribute('data-trove-scroller');
+  const doc = document.scrollingElement || document.documentElement;
+  const vh = window.innerHeight;
+  const vw = window.innerWidth;
+  const win = { H: Math.max(doc.scrollHeight, document.body ? document.body.scrollHeight : 0), h: vh, y: window.scrollY, inner: false };
+  // The window scrolls when a nudge moves it.
+  const y0 = window.scrollY;
+  window.scrollTo({ top: y0 > 0 ? y0 - 1 : 1, behavior: 'instant' });
+  const winScrolls = window.scrollY !== y0;
+  window.scrollTo({ top: y0, behavior: 'instant' });
+  if (winScrolls && win.H >= vh * 2.1) return win;
+
+  let best = null;
+  for (const el of document.querySelectorAll('body *')) {
+    if (el.scrollHeight <= el.clientHeight + 50) continue;
+    if (el.clientHeight < vh * 0.5 || el.clientWidth < vw * 0.5) continue;
+    const oy = getComputedStyle(el).overflowY;
+    if (oy !== 'auto' && oy !== 'scroll' && oy !== 'overlay') continue;
+    if (!best || el.scrollHeight > best.scrollHeight) best = el;
+  }
+  if (!best || best.scrollHeight <= win.H) return win;
+  best.setAttribute('data-trove-scroller', '');
+  return { H: best.scrollHeight, h: best.clientHeight, y: best.scrollTop, inner: true };
+}
+
+// Scrolls what findScroller found (the window when it found no container).
+export function scrollPage(top) {
+  const el = document.querySelector('[data-trove-scroller]');
+  if (el) el.scrollTo({ top, behavior: 'instant' });
+  else window.scrollTo({ top, behavior: 'instant' });
+}

@@ -435,6 +435,44 @@ try {
   await shot(popup, '01i-try-again-done');
   await popup.close();
 
+  // A page that scrolls a container (the window stays put) and has a cookie bar: the
+  // sections come from the container, the bar is in none of the captures, and it is
+  // back on the page afterwards.
+  await context.route('https://inner-scroll.test/**', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: `<title>Inner scroll</title><style>html,body{margin:0;height:100%;overflow:hidden}</style>
+        <main id="main" style="height:100%;overflow-y:auto;position:relative"><div style="height:4200px;position:relative;background:#f1f1f1">${band(0, '#1d2a6b', 'Studio', 800)}${band(1300, '#7a2f1d', 'Selected work', 900)}${band(2500, '#164d3a', 'Contact', 1700)}</div></main>
+        <div id="cookies" style="position:fixed;left:0;right:0;bottom:0;height:140px;background:#ff0000;color:#fff;font:20px system-ui">We use cookies to improve this site. <button>Reject</button> <button>Accept all</button></div>`,
+    }),
+  );
+  tabId = await visit('https://inner-scroll.test/');
+  popup = await openPopup(tabId);
+  await popup.waitForFunction(() => document.querySelectorAll('#secs .cap__sec').length === 2 && !document.querySelector('#secs .is-loading'), null, { timeout: 30000 });
+  const innerStates = await popup.$$eval('#secs .cap__sec', (c) => c.map((x) => (x.classList.contains('is-failed') ? 'failed' : x.classList.contains('is-same') ? 'same' : 'ok')));
+  ok(innerStates.join() === 'ok,ok', `a page that scrolls a container gets both sections (${innerStates.join(', ')})`);
+  // Red pixels along the bottom of each capture would be the cookie bar.
+  const redShare = await popup.$$eval('#secs .cap__sec img, #shot', async (imgs) =>
+    Promise.all(imgs.map(async (img) => {
+      await img.decode().catch(() => {});
+      const c = document.createElement('canvas');
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      const h = Math.max(1, Math.round(c.height * 0.12));
+      const d = ctx.getImageData(0, c.height - h, c.width, h).data;
+      let red = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] < 60 && d[i + 2] < 60) red += 1;
+      return Math.round((red / (d.length / 4)) * 100);
+    })),
+  );
+  ok(redShare.length === 3 && redShare.every((r) => r < 5), `the cookie bar is in none of the captures (red along the bottom: ${redShare.join(', ')} %)`);
+  const after = await site.evaluate(() => ({ shown: getComputedStyle(document.getElementById('cookies')).display !== 'none', top: document.getElementById('main').scrollTop, marks: document.querySelectorAll('[data-trove-hidden], #trove-hide-consent').length }));
+  ok(after.shown && after.top === 0 && after.marks === 0, `afterwards the cookie bar is back and the container is where it was (${JSON.stringify(after)})`);
+  await shot(popup, '01j-inner-scroll');
+  await popup.close();
+
   // ---- 5. Errors ----
   tabId = await visit('https://example.com');
   popup = await openPopup(tabId);
