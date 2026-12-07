@@ -177,11 +177,16 @@ try {
   ok((await text(popup, '#path')) === 'Bookmarks', 'folder defaults to the top level');
   ok(await popup.$eval('#shot-hint', (h) => h.hidden), 'a normal page gets no blank-screenshot hint');
 
-  // Bookmarks v2: the top and two sections, and the page type.
+  // Bookmarks v2: Save is ready while the tall picture is still being taken in the
+  // background, with a small progress line under the buttons.
+  const early = await popup.evaluate(() => ({ loading: Boolean(document.querySelector('#secs .is-loading')), hint: document.querySelector('#hint').hidden ? '' : document.querySelector('#hint').textContent }));
+  ok(early.loading && /^Taking the tall picture(, \d of \d)?$/.test(early.hint), `Save is ready before the tall picture is in, with the progress line “${early.hint}”`);
+  await popup.waitForFunction(() => document.querySelector('#secs .cap__sec img, #secs .is-failed') && document.querySelector('#hint').hidden, null, { timeout: 30000 });
+  // The top and the tall picture, and the page type.
   const caps = await popup.evaluate(async () => {
     const imgs = [...document.querySelectorAll('#secs .cap__sec img')];
     await Promise.all(imgs.map((i) => i.decode()));
-    return { cap: document.querySelector('#media').classList.contains('card__media--cap'), secs: document.querySelectorAll('#secs .cap__sec').length, imgs: imgs.map((i) => `${i.naturalWidth}x${i.naturalHeight}`) };
+    return { cap: document.querySelector('#media').classList.contains('card__media--cap'), slots: document.querySelectorAll('#secs .cap__sec').length, imgs: imgs.map((i) => `${i.naturalWidth}x${i.naturalHeight}`) };
   });
   const slotFill = () => popup.evaluate(() => [document.querySelector('#shot'), ...document.querySelectorAll('#secs .cap__sec img')].map((i) => {
     const a = i.getBoundingClientRect();
@@ -189,8 +194,8 @@ try {
     const cs = getComputedStyle(i);
     return Math.abs(a.width - b.width) < 1 && Math.abs(a.height - b.height) < 1 && Math.abs(a.width / a.height - 1.6) < (i.id === 'shot' ? 0.02 : 9) && cs.objectFit === 'cover' && cs.objectPosition.endsWith(' 0%');
   }));
-  ok((await slotFill()).join() === 'true,true,true', `all three captures fill their slots (the top at 16:10), cover from the top: ${(await slotFill()).join(', ')}`);
-  ok(caps.cap && caps.secs === 2 && caps.imgs.length >= 1 && caps.imgs.every((d) => d === '720x450'), `the top and two sections show side by side, 720 × 450 each (${JSON.stringify(caps)})`);
+  ok((await slotFill()).join() === 'true,true', `both captures fill their slots (the top at 16:10), cover from the top: ${(await slotFill()).join(', ')}`);
+  ok(caps.cap && caps.slots === 1 && caps.imgs.join() === '960x1440', `the top and the tall picture (960 × 1440) show side by side (${JSON.stringify(caps)})`);
   const typeChips = () => popup.$$eval('#types .chip', (c) => c.map((x) => `${x.textContent.trim()}${x.getAttribute('aria-checked') === 'true' ? '*' : ''}`));
   ok((await typeChips()).join(' | ') === 'Landing* | Portfolio | Blog Post | 10 more' && !(await popup.isHidden('#type-guess')), `page type guessed from the address: ${(await typeChips()).join(' | ')}`);
   await popup.click('#types .chip--more');
@@ -277,8 +282,10 @@ try {
   const webp = Buffer.from(gh.blobs.get(gh.fileAt(head, 'public/previews/linear-app.webp')).content, 'base64');
   ok(webp.subarray(8, 12).toString() === 'WEBP', `public/previews/linear-app.webp is a WebP (${webp.length} bytes)`);
   writeFileSync(join(OUT, 'linear-app.webp'), webp);
-  const secFiles = (entry.sections || []).map((x, k) => gh.fileAt(head, `public/previews/sections/linear-app-${k}.webp`));
-  ok(entry.pageType === 'landing' && entry.sections?.length >= 2 && entry.sections[0].src === '/previews/sections/linear-app-0.webp' && entry.sections[0].at === 0 && secFiles.every(Boolean), `the entry carries the page type and ${entry.sections?.length} captures, committed as public/previews/sections/linear-app-<n>.webp`);
+  const tallFile = gh.fileAt(head, 'public/previews/linear-app-tall.webp');
+  const tallBytes = tallFile ? Buffer.from(gh.blobs.get(tallFile).content, 'base64') : Buffer.alloc(0);
+  ok(entry.pageType === 'landing' && entry.tall === '/previews/linear-app-tall.webp' && !entry.sections && tallBytes.subarray(8, 12).toString() === 'WEBP', `the entry carries the page type and the tall picture, committed as public/previews/linear-app-tall.webp (${Math.round(tallBytes.length / 1024)} KB)`);
+  if (tallBytes.length) writeFileSync(join(OUT, 'linear-app-tall.webp'), tallBytes);
   writeFileSync(join(OUT, 'bookmarks.json'), `${JSON.stringify(json, null, 2)}\n`);
   // After a save, Enter opens See it in Trove.
   await popup.keyboard.press('Enter').catch(() => {}); // the popup closes itself
@@ -405,20 +412,21 @@ try {
   ok((await popup.$eval('#shot-hint', (n) => getComputedStyle(n).animationName)) === 'fade-in', 'reduced motion: the note fades in without moving');
   await popup.close();
 
-  // Bookmarks v2: a tall page whose lower part is still blank. Section 2 fails and offers Try again.
+  // Bookmarks v2: a long page that has not drawn anything yet. The tall picture comes out
+  // blank, offers Try again, and Save still works; Try again once it has drawn.
   const band = (y, c, t, h = 700) => `<section style="position:absolute;left:0;right:0;top:${y}px;height:${h}px;box-sizing:border-box;background:${c};color:#fff;font:700 64px/1.1 system-ui;padding:80px">${t}<div style="margin-top:40px;display:flex;gap:24px">${'<i style="flex:1;height:220px;background:rgba(255,255,255,.25);border-radius:16px"></i>'.repeat(3)}</div></section>`;
   await context.route('https://tall-page.test/**', (route) =>
-    route.fulfill({ contentType: 'text/html', body: `<title>Off the Wall</title><body style="margin:0;height:4200px;background:#f1f1f1;position:relative">${band(0, '#1d2a6b', 'Independent design and development', 800)}${band(1300, '#7a2f1d', 'Selected work, 2019 to now', 900)}<div id="late"></div>` }),
+    route.fulfill({ contentType: 'text/html', body: `<title>Off the Wall</title><body style="margin:0;height:4200px;background:#f1f1f1;position:relative"><div id="late"></div>` }),
   );
   tabId = await visit('https://tall-page.test/work');
   popup = await openPopup(tabId);
-  await popup.waitForSelector('#secs .cap__sec.is-loading', { timeout: 20000 });
-  const capturing = await view(popup);
-  ok(/^Capturing sections, [12] of 2$/.test(capturing) && (await popup.getAttribute('#primary', 'aria-disabled')) === 'true', `while the sections load, the button says “${capturing}” and waits`);
+  await popup.waitForFunction(() => /^Taking the tall picture, [123] of 3$/.test(document.querySelector('#hint').textContent.trim()), null, { timeout: 20000, polling: 20 });
+  const capturing = await text(popup, '#hint');
+  ok(/^Taking the tall picture, [123] of 3$/.test(capturing) && (await popup.getAttribute('#primary', 'aria-disabled')) === 'false', `while the tall picture is taken, the line says “${capturing}” and Save can be pressed`);
   await shot(popup, '01g-capturing');
   await popup.waitForFunction(() => !document.querySelector('#secs .is-loading'), null, { timeout: 30000 });
-  const secStates = await popup.$$eval('#secs .cap__sec', (c) => c.map((x) => (x.classList.contains('is-failed') ? 'failed' : x.classList.contains('is-same') ? 'same' : 'ok')));
-  ok(secStates.join() === 'ok,failed' && (await text(popup, '#secs .is-failed')) === 'Try again' && (await view(popup)).startsWith('Save to Trove'), `a blank lower part: section 2 offers Try again and Save still works (${secStates.join(', ')})`);
+  const tallState = await popup.$$eval('#secs .cap__sec', (c) => c.map((x) => (x.classList.contains('is-failed') ? 'failed' : 'ok')).join());
+  ok(tallState === 'failed' && (await text(popup, '#secs .is-failed')) === 'Try again' && (await view(popup)).startsWith('Save to Trove'), `a blank page: the tall picture offers Try again and Save still works (${tallState})`);
   ok((await typeChips()).join(' | ') === 'Landing | Portfolio* | Blog Post | 10 more', `/work is guessed as a Portfolio page: ${(await typeChips()).join(' | ')}`);
   await popup.fill('#name', 'Off the Wall Studio: independent design and development for ambitious brands');
   await popup.click('#types .chip--more');
@@ -426,13 +434,57 @@ try {
   await popup.click('#types .chip--more');
   await popup.mouse.move(0, 0);
   const worstH = await shot(popup, '01h-worst-case');
-  ok(worstH <= 557, `worst case (long name, a failed section, all types open): ${worstH}px tall (the design's is 556.1px)`);
-  await site.evaluate(() => { document.getElementById('late').outerHTML = '<section style="position:absolute;left:0;right:0;top:2300px;height:1900px;background:#164d3a;color:#fff;font:700 64px/1.1 system-ui;padding:80px">Contact and studio notes</section>'; });
+  ok(worstH <= 557, `worst case (long name, a failed tall picture, all types open): ${worstH}px tall (the design's is 556.1px)`);
+  await site.evaluate((html) => { document.getElementById('late').outerHTML = html; }, `${band(0, '#1d2a6b', 'Independent design and development', 800)}${band(1300, '#7a2f1d', 'Selected work, 2019 to now', 900)}${band(2300, '#164d3a', 'Contact and studio notes', 1900)}`);
   await popup.click('#secs .is-failed');
   await popup.waitForFunction(() => !document.querySelector('#secs .is-loading, #secs .is-failed'), null, { timeout: 20000 });
-  ok((await popup.$$eval('#secs .cap__sec img', (i) => i.length)) === 2, 'Try again captures section 2 once the page has drawn it');
-  ok((await slotFill()).join() === 'true,true,true', 'after Try again, all three captures still fill their slots');
+  ok((await popup.$$eval('#secs .cap__sec img', (i) => i.length)) === 1, 'Try again takes the tall picture once the page has drawn');
+  ok((await slotFill()).join() === 'true,true', 'after Try again, both captures still fill their slots');
   await shot(popup, '01i-try-again-done');
+  await popup.close();
+
+  // A page that scrolls a container (the window stays put) and has a cookie bar: the
+  // tall picture comes from the container (all three bands in it), the bar is in no
+  // capture, and the bar and the scroll position are back afterwards.
+  await context.route('https://inner-scroll.test/**', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: `<title>Inner scroll</title><style>html,body{margin:0;height:100%;overflow:hidden}</style>
+        <main id="main" style="height:100%;overflow-y:auto;position:relative"><div style="height:4200px;position:relative;background:#f1f1f1">${band(0, '#1d2a6b', 'Studio', 800)}${band(1000, '#7a2f1d', 'Selected work', 500)}${band(1600, '#164d3a', 'Contact', 2600)}</div></main>
+        <div id="cookies" style="position:fixed;left:0;right:0;bottom:0;height:140px;background:#ff0000;color:#fff;font:20px system-ui">We use cookies to improve this site. <button>Reject</button> <button>Accept all</button></div>`,
+    }),
+  );
+  tabId = await visit('https://inner-scroll.test/');
+  popup = await openPopup(tabId);
+  await popup.waitForFunction(() => document.querySelectorAll('#secs .cap__sec').length === 1 && !document.querySelector('#secs .is-loading'), null, { timeout: 30000 });
+  const innerState = await popup.$$eval('#secs .cap__sec', (c) => c.map((x) => (x.classList.contains('is-failed') ? 'failed' : 'ok')).join());
+  ok(innerState === 'ok', `a page that scrolls a container gets its tall picture (${innerState})`);
+  // Share of the cookie bar's red, and of each band's colour, in each capture.
+  // In document order: the top (#shot), then the tall picture. At 1280 px wide the tall
+  // picture holds 1920 px of page, so the green band (from 1600 px) is in it too.
+  const colours = await popup.$$eval('#shot, #secs .cap__sec img', async (imgs) =>
+    Promise.all(imgs.map(async (img) => {
+      await img.decode().catch(() => {});
+      const c = document.createElement('canvas');
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      const d = ctx.getImageData(0, 0, c.width, c.height).data;
+      const near = (r, g, b) => {
+        let n = 0;
+        for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - r) < 24 && Math.abs(d[i + 1] - g) < 24 && Math.abs(d[i + 2] - b) < 24) n += 1;
+        return Math.round((n / (d.length / 4)) * 100);
+      };
+      return { red: near(255, 0, 0), blue: near(0x1d, 0x2a, 0x6b), brown: near(0x7a, 0x2f, 0x1d), green: near(0x16, 0x4d, 0x3a) };
+    })),
+  );
+  const [shotC, tallC] = colours;
+  ok(colours.every((c) => c.red < 1), `the cookie bar is in no capture (red: ${colours.map((c) => c.red).join(', ')} %)`);
+  ok(tallC.blue > 5 && tallC.brown > 5 && tallC.green > 5, `the tall picture holds all three bands of the container (${JSON.stringify(tallC)}; top: ${JSON.stringify(shotC)})`);
+  const after = await site.evaluate(() => ({ shown: getComputedStyle(document.getElementById('cookies')).display !== 'none', top: document.getElementById('main').scrollTop, marks: document.querySelectorAll('[data-trove-hidden], #trove-hide-consent').length }));
+  ok(after.shown && after.top === 0 && after.marks === 0, `afterwards the cookie bar is back and the container is where it was (${JSON.stringify(after)})`);
+  await shot(popup, '01j-inner-scroll');
   await popup.close();
 
   // ---- 5. Errors ----
@@ -465,9 +517,62 @@ try {
   await popup.keyboard.press('Escape').catch(() => {});
   await wait(300);
   ok(popup.isClosed(), 'Escape closes the popup while saving');
-  await wait(2500);
+  // It waits for the tall picture first, then the slow commit.
+  for (let i = 0; i < 100 && gh.refs.get(BRANCH) === headBeforeEsc; i += 1) await wait(200);
   net.patchDelay = 0;
   ok(gh.refs.get(BRANCH) !== headBeforeEsc, 'and the save still finished in the background');
+
+  // ---- The tall picture in the background ----
+  // Save pressed while the tall picture is still coming, then the popup closed: the
+  // capture and the commit finish in the background, tall picture included.
+  const longPage = (title) => `<title>${title}</title><body style="margin:0;background:#fafafa">${band(0, '#1d2a6b', title, 900).replace('absolute', 'relative')}${band(0, '#7a2f1d', 'Work', 900).replace('absolute', 'relative')}${band(0, '#164d3a', 'Contact', 900).replace('absolute', 'relative')}</body>`;
+  await context.route('https://bg-save.test/**', (route) => route.fulfill({ contentType: 'text/html', body: longPage('Background save') }));
+  await context.route('https://bg-fail.test/**', (route) => route.fulfill({ contentType: 'text/html', body: longPage('Background failure') }));
+  tabId = await visit('https://bg-save.test/');
+  popup = await openPopup(tabId);
+  await popup.waitForFunction(() => document.querySelector('#primary').getAttribute('aria-disabled') === 'false' && document.querySelector('#secs .is-loading'), null, { timeout: 20000, polling: 20 });
+  const headBeforeBg = gh.refs.get(BRANCH);
+  await popup.click('#primary');
+  await popup.waitForFunction(() => /Finishing the tall picture/.test(document.querySelector('#done').textContent), null, { timeout: 5000, polling: 20 });
+  ok(true, `Save while the tall picture is coming: “${await text(popup, '#done')}”`);
+  await shot(popup, '02b-saving-while-capturing');
+  await popup.keyboard.press('Escape').catch(() => {});
+  await wait(300);
+  ok(popup.isClosed(), 'Escape closes the popup while the tall picture is still being taken');
+  const lastUrl = () => JSON.parse(gh.blobs.get(gh.fileAt(gh.refs.get(BRANCH), BOOKMARKS_PATH)).content).at(-1).url;
+  for (let i = 0; i < 100 && lastUrl() !== 'https://bg-save.test'; i += 1) await wait(200);
+  {
+    const h = gh.refs.get(BRANCH);
+    const e = JSON.parse(gh.blobs.get(gh.fileAt(h, BOOKMARKS_PATH)).content).at(-1);
+    const tf = gh.fileAt(h, 'public/previews/bg-save-test-tall.webp');
+    ok(h !== headBeforeBg && e.url === 'https://bg-save.test' && e.tall === '/previews/bg-save-test-tall.webp' && Boolean(tf) && /^#[0-9a-f]{6}$/.test(e.edge || ''), `the popup closed mid-capture, and the commit still came with the tall picture and edge ${e.edge} (${gh.commits.get(h).message.split('\n')[0]})`);
+    ok((await extPage.evaluate(() => chrome.action.getBadgeText({}))) === '✓', 'the toolbar badge shows ✓');
+  }
+  // The same with GitHub unreachable: the badge shows !, and the next popup on that page
+  // shows the error with Try again, which saves what was sent (tall picture included).
+  tabId = await visit('https://bg-fail.test/');
+  popup = await openPopup(tabId);
+  await popup.waitForFunction(() => document.querySelector('#primary').getAttribute('aria-disabled') === 'false' && document.querySelector('#secs .is-loading'), null, { timeout: 20000, polling: 20 });
+  await popup.click('#types .chip:text-is("Portfolio")');
+  net.offline = true;
+  await popup.click('#primary');
+  await popup.keyboard.press('Escape').catch(() => {});
+  for (let i = 0; i < 100 && (await extPage.evaluate(() => chrome.action.getBadgeText({}))) !== '!'; i += 1) await wait(200);
+  ok((await extPage.evaluate(() => chrome.action.getBadgeText({}))) === '!', 'a background save that fails shows ! on the toolbar badge');
+  net.offline = false;
+  popup = await openPopup(tabId);
+  await popup.waitForSelector('#note.note--alert:not([hidden])', { timeout: 15000 });
+  ok((await text(popup, '#note strong')) === 'Couldn’t reach GitHub.' && (await view(popup)).startsWith('Try again'), 'the next popup on that page shows the error, with Try again');
+  await shot(popup, '05b-error-after-close');
+  const headBeforeRetry = gh.refs.get(BRANCH);
+  await popup.click('#primary');
+  await popup.waitForFunction(() => document.querySelector('#primary').textContent.includes('See it in Trove'), null, { timeout: 15000 });
+  {
+    const h = gh.refs.get(BRANCH);
+    const e = JSON.parse(gh.blobs.get(gh.fileAt(h, BOOKMARKS_PATH)).content).at(-1);
+    ok(h !== headBeforeRetry && e.url === 'https://bg-fail.test' && e.pageType === 'portfolio' && e.tall === '/previews/bg-fail-test-tall.webp' && Boolean(gh.fileAt(h, 'public/previews/bg-fail-test-tall.webp')), 'Try again commits the save as it was sent: its type and tall picture');
+  }
+  await popup.close();
 
   // Wrong token.
   await extPage.evaluate(() => chrome.storage.local.set({ token: 'github_pat_WRONG' }));

@@ -1,6 +1,7 @@
 // The popup: one card that is the Trove tile you are about to make.
 // Views: loading · ready · already · saving · saved · error · setup · blocked.
-// Saves run in background.js, so Esc can close the popup while one is going.
+// Saves and the tall picture run in background.js, so Esc can close the popup while
+// one is going: Save can be pressed while the tall picture is still coming.
 
 import {
   canonicalTag,
@@ -10,6 +11,7 @@ import {
   getSlug,
   guessPageType,
   isSavableUrl,
+  normalizeUrl,
   PAGE_TYPES,
   pageTypeLabel,
   QUICK_TYPES,
@@ -20,7 +22,8 @@ import {
   trimTitle,
 } from './lib/core.js';
 import { createClient } from './lib/github.js';
-import { captureSettled, hasRoomForSections, nearlySame, retakeShot, screenshotToWebp, SECTION, SECTION_AT, sectionScroll } from './lib/image.js';
+import { captureSettled, retakeShot, screenshotToWebp } from './lib/image.js';
+import { captureTab as captureWindow, withoutConsent as cleanWhile } from './lib/tall.js';
 import { getSettings } from './lib/settings.js';
 
 // The public site (Vercel deploys it from main).
@@ -103,11 +106,10 @@ const s = {
   shotUrl: '',
   savedShotUrl: '',
   useNewShot: true,
-  // Bookmarks v2: the top at 720 × 450 and two sections further down the page
-  top: null, // the top capture as a section image
-  page: null, // { H, h, y }: page height, window height, where the reader was
-  sectionsOn: false, // the page is long enough for sections
-  secs: [], // [{ at, status: 'loading' | 'ok' | 'failed' | 'same', webp }]
+  shotEdge: '', // the colour along the bottom of the screenshot (#rrggbb)
+  // Bookmarks v2: one tall picture of the top of the page (960 × 1440), taken by
+  // background.js: { status: 'loading' | 'ok' | 'failed', webp, k, n }, frame k of n
+  tall: null,
   pageType: 'other',
   typeGuessed: true, // the type is the guess from the address, not picked
   typesOpen: false, // all 13 types are showing
@@ -311,7 +313,7 @@ function renderCard(editable) {
   el.shot.hidden = !src;
   el.shotEmpty.hidden = Boolean(src);
   if (src && el.shot.getAttribute('src') !== src) el.shot.src = src;
-  renderSections(Boolean(src && src === s.shotUrl && s.sectionsOn));
+  renderTall(Boolean(src && src === s.shotUrl && s.tall));
   // Still a loading screen after the retries: say so on the screenshot, with Retake.
   showShotHint(Boolean(src && src === s.shotUrl && s.shotFlat && (v === 'ready' || v === 'already' || v === 'loading')));
   const hintText = s.retakeFlat ? 'Still looks blank. Try again in a moment.' : 'Looks blank, the page may still be loading.';
@@ -338,33 +340,28 @@ function renderCard(editable) {
   el.path.hidden = s.typesOpen && v !== 'setup' && v !== 'blocked';
 }
 
-// The top capture takes two thirds of the width and the two sections stack on the
-// right, as on the tile in Trove. A section that is still coming shimmers; one that
-// failed offers Try again (Save still works without it); one that looked the same as
-// the top is left out.
-let secsKey = '';
-function renderSections(on) {
+// The top capture takes two thirds of the width and the tall picture stands on the
+// right. While it is coming it shimmers; when it failed it offers Try again (Save
+// still works without it).
+let tallKey = '';
+function renderTall(on) {
   el.media.classList.toggle('card__media--cap', on);
   el.secs.hidden = !on;
-  const key = on ? s.secs.map((x) => `${x.status}:${x.webp?.size || 0}`).join('|') : '';
-  if (key === secsKey) return;
-  secsKey = key;
-  const focusK = el.secs.contains(document.activeElement) ? document.activeElement.dataset.k : null;
+  const t = s.tall;
+  const key = on ? `${t.status}:${t.webp?.size || 0}` : '';
+  if (key === tallKey) return;
+  tallKey = key;
+  const hadFocus = el.secs.contains(document.activeElement);
   el.secs.textContent = '';
   if (!on) return;
-  s.secs.forEach((x, k) => {
-    const n = k + 1;
-    if (x.status === 'ok') {
-      const span = node('span', { class: 'cap__sec' });
-      span.append(node('img', { src: x.webp.dataUrl, alt: `Section ${n} of the page` }));
-      el.secs.append(span);
-    } else if (x.status === 'failed') {
-      el.secs.append(node('button', { type: 'button', class: 'cap__sec is-failed', 'data-k': String(k), 'aria-label': `Section ${n} was not captured. Try again, or save without it`, onclick: () => retrySection(k) }, `${ICON.retry}Try again`));
-    } else if (x.status === 'same') {
-      el.secs.append(node('span', { class: 'cap__sec is-same', title: 'This part looked the same as the one above, so it is left out' }, 'Same as above'));
-    } else el.secs.append(node('span', { class: 'cap__sec is-loading', 'aria-hidden': 'true' }));
-  });
-  if (focusK) el.secs.querySelector(`[data-k="${focusK}"]`)?.focus({ preventScroll: true });
+  if (t.status === 'ok') {
+    const span = node('span', { class: 'cap__sec cap__tall' });
+    span.append(node('img', { src: t.webp.dataUrl, alt: 'The page from the top, as one tall picture' }));
+    el.secs.append(span);
+  } else if (t.status === 'failed') {
+    el.secs.append(node('button', { type: 'button', class: 'cap__sec cap__tall is-failed', 'aria-label': 'The tall picture of the page was not captured. Try again, or save without it', onclick: () => retryTall() }, `${ICON.retry}Try again`));
+  } else el.secs.append(node('span', { class: 'cap__sec cap__tall is-loading', 'aria-hidden': 'true' }));
+  if (hadFocus) el.secs.firstChild?.focus?.({ preventScroll: true });
 }
 
 // Page type: three chips (Landing, Portfolio, Blog Post, or the chosen type in the
@@ -506,9 +503,15 @@ function renderMessages() {
     el.done.textContent =
       s.mode === 'update' && !(s.useNewShot && s.webpB64)
         ? `Saving the changes to ${chosenLabel()}.`
-        : `Uploading the screenshot and adding it to ${chosenLabel()}.`;
+        : tallComing()
+          ? `Finishing the tall picture, then adding it to ${chosenLabel()}.`
+          : `Uploading the screenshot and adding it to ${chosenLabel()}.`;
     el.hint.hidden = false;
     el.hint.textContent = 'Esc closes, saving carries on';
+  } else if ((v === 'ready' || v === 'already') && tallComing()) {
+    // A small progress line: the tall picture is still being taken, Save need not wait.
+    el.hint.hidden = false;
+    el.hint.textContent = s.tall.n ? `Taking the tall picture, ${Math.max(1, s.tall.k)} of ${s.tall.n}` : 'Taking the tall picture';
   } else if (v === 'saved') {
     el.done.hidden = false;
     const where = s.result.newName || folderNames(s.tree, s.result.folderPath).at(-1) || 'Bookmarks';
@@ -548,10 +551,7 @@ function renderActions() {
   const v = s.view;
   el.secondary.hidden = true;
   if (v === 'loading') setButton(el.primary, { label: 'Save to Trove', kbd: '↵', dark: true, disabled: true });
-  else if (v === 'ready' && s.secs.some((x) => x.status === 'loading')) {
-    const k = s.secs.findIndex((x) => x.status === 'loading') + 1;
-    setButton(el.primary, { label: `Capturing sections, ${k} of ${s.secs.length}`, dark: true, disabled: true, spinner: true });
-  } else if (v === 'ready') setButton(el.primary, { label: 'Save to Trove', kbd: '↵', dark: true, disabled: !s.name.trim() });
+  else if (v === 'ready') setButton(el.primary, { label: 'Save to Trove', kbd: '↵', dark: true, disabled: !s.name.trim() });
   else if (v === 'saving') setButton(el.primary, { label: 'Saving', dark: true, disabled: true, spinner: true });
   else if (v === 'saved') {
     setButton(el.secondary, { label: 'Done', kbd: 'esc' });
@@ -634,96 +634,55 @@ async function activeTab() {
 async function capture() {
   try {
     // A flat capture is most likely a loading screen: wait and take it again.
-    const { shot: webp, flat } = await captureSettled(takeShot);
+    const { shot: webp, flat } = await withoutConsent(() => captureSettled(takeShot));
     useShot(webp, flat);
-    await makeTop();
   } catch (err) {
     console.warn('Trove: no screenshot', err?.message);
   }
 }
 
-let lastPng = null;
-function takeShot() {
-  return chrome.tabs.captureVisibleTab(s.tab.windowId, { format: 'png' }).then((png) => {
-    lastPng = png;
-    return screenshotToWebp(png);
-  });
-}
+// Cookie and consent banners and scrollbars are hidden (with CSS, nothing is clicked)
+// while the captures are taken, then brought back once the last capture in the page
+// (here or the tall picture in background.js) is done.
+const withoutConsent = (run) => cleanWhile(s.tab.id, run);
+const takeShot = () => captureWindow(s.tab.windowId).then((png) => screenshotToWebp(png));
 
-// The same capture as the top section image (720 × 450).
-async function makeTop() {
-  try {
-    s.top = lastPng ? await screenshotToWebp(lastPng, SECTION) : null;
-  } catch (err) {
-    s.top = null;
-    console.warn('Trove: no top section', err?.message);
-  }
-}
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function inTab(func, args = []) {
-  const [res] = await chrome.scripting.executeScript({ target: { tabId: s.tab.id }, func, args });
-  return res?.result;
-}
-const scrollTab = (y) => inTab((top) => window.scrollTo({ top, behavior: 'instant' }), [y]);
-
-// The two sections: scroll to 38% and 68% of the page, capture each, then scroll back
-// to where the reader was. Pages shorter than about two screens get none.
-async function captureSections() {
-  try {
-    s.page = await inTab(() => ({ H: document.documentElement.scrollHeight, h: window.innerHeight, y: window.scrollY }));
-  } catch (err) {
-    console.warn('Trove: no sections', err?.message);
-    return;
-  }
-  if (!s.page || !hasRoomForSections(s.page.H, s.page.h)) return;
-  s.sectionsOn = true;
-  s.secs = SECTION_AT.map((at) => ({ at, status: 'loading', webp: null }));
-  render();
-  for (let k = 0; k < s.secs.length; k += 1) await shootSection(k);
-  await scrollTab(s.page.y).catch(() => {});
-}
-
-async function shootSection(k) {
-  const sec = s.secs[k];
-  sec.status = 'loading';
-  render();
-  try {
-    await scrollTab(sectionScroll(sec.at, s.page.H, s.page.h));
-    await sleep(700); // lazy images and scroll animations
-    const png = await chrome.tabs.captureVisibleTab(s.tab.windowId, { format: 'png' });
-    sec.webp = await screenshotToWebp(png, SECTION);
-    // Keep only captures that differ: a page drawn on a fixed canvas looks the same everywhere.
-    const before = [s.top, ...s.secs.slice(0, k).filter((x) => x.status === 'ok').map((x) => x.webp)];
-    sec.status = before.some((b) => b && nearlySame(sec.webp.sig, b.sig)) ? 'same' : sec.webp.flat ? 'failed' : 'ok';
-  } catch (err) {
-    console.warn(`Trove: section ${k + 1} failed`, err?.message);
-    sec.status = 'failed';
-  }
+// The tall picture: background.js takes it (see lib/tall.js) and tells the popup how
+// far it is. It starts as soon as the top screenshot is in.
+const tallComing = () => s.tall?.status === 'loading';
+function useTall(state) {
+  if (!state) return;
+  s.tall = state;
   render();
 }
+chrome.runtime.onMessage.addListener((msg) => {
+  if (msg?.type === 'tall' && msg.tabId === s.tab?.id && msg.url === normalizeUrl(s.url)) useTall(msg.state);
+});
 
-async function retrySection(k) {
-  if (s.secs[k]?.status === 'loading') return;
-  await shootSection(k);
-  await scrollTab(s.page.y).catch(() => {});
-  const b = el.secs.querySelector(`[data-k="${k}"]`);
+async function startTall(again = false) {
+  const state = await chrome.runtime.sendMessage({ type: 'tall-start', tab: { id: s.tab.id, windowId: s.tab.windowId }, url: s.url, again }).catch(() => null);
+  useTall(state);
+}
+
+async function retryTall() {
+  if (tallComing()) return;
+  await startTall(true);
+  const b = el.secs.querySelector('button');
   if (b) focusInCode(b);
   else if (el.secs.contains(document.activeElement) || document.activeElement === document.body) focusPrimary();
 }
 
-// What a save sends: the top and the sections that came out, as entry fields and bytes.
+// What a save sends with the preview: background.js adds the tall picture (waiting for
+// it when it is still coming); a failed one is left out. The edge colour is the
+// screenshot's until the tall picture's replaces it.
 function shotsForSave() {
-  if (!s.top) return { sections: undefined, sectionImages: undefined };
-  const list = [{ at: 0, webp: s.top }, ...(s.sectionsOn ? s.secs.filter((x) => x.status === 'ok') : [])];
-  return {
-    sections: list.map((x) => ({ at: x.at, w: SECTION.width, h: SECTION.height })),
-    sectionImages: list.map((x) => x.webp.base64),
-  };
+  const tall = s.tall && s.tall.status !== 'failed' ? { tallTab: s.tab.id } : {};
+  return { ...tall, edge: s.shotEdge || undefined };
 }
 
 function useShot(webp, flat) {
   s.shotFlat = flat;
+  s.shotEdge = webp.edge || '';
   s.webpB64 = webp.base64;
   s.shotUrl = webp.dataUrl;
   el.shot.dataset.bytes = String(webp.size);
@@ -736,11 +695,10 @@ async function retake() {
   s.retaking = true;
   render();
   try {
-    const { shot, flat } = await retakeShot(takeShot);
+    const { shot, flat } = await withoutConsent(() => retakeShot(takeShot));
     if (!flat) crossfadeShot(shot.dataUrl);
     s.retakeFlat = flat;
     useShot(shot, flat);
-    await makeTop();
   } catch (err) {
     console.warn('Trove: retake failed', err?.message);
   }
@@ -806,7 +764,8 @@ async function load() {
   }
   s.view = 'ready';
   render();
-  focusPrimary();
+  // Not while the owner is already typing in a field (the form shows while loading).
+  if (!document.activeElement || document.activeElement === document.body || document.activeElement === el.primary) focusPrimary();
 }
 
 function focusPrimary() {
@@ -855,6 +814,14 @@ function finish(res, req) {
   focusInCode(el.primary);
 }
 
+// A save that failed after its popup closed: try it again as it was sent.
+async function resave() {
+  s.view = 'saving';
+  render();
+  const res = await chrome.runtime.sendMessage({ type: 'resave', url: s.url }).catch(() => null);
+  finish(res, null);
+}
+
 function seeInTrove() {
   const r = s.result;
   const id = r ? r.entry.id : s.dup.node.id;
@@ -878,6 +845,7 @@ function primaryAction() {
       break;
     case 'error':
       if (['token', 'access', 'branch', 'notfound'].includes(s.error.kind)) chrome.runtime.openOptionsPage();
+      else if (s.error.action === 'resave') resave();
       else if (s.error.action === 'save') save();
       else load();
       break;
@@ -981,8 +949,20 @@ async function init() {
   }
   render();
   await capture();
-  // The sections come in while GitHub loads; Save waits for them (a failed one is skipped).
-  captureSections();
+  // The tall picture is taken in the background while GitHub loads and the owner picks
+  // the type, tags and folder; Save does not wait for it.
+  startTall();
+  // A save of this page that failed after its popup closed: show its error, with Try again.
+  const lost = await chrome.runtime.sendMessage({ type: 'failed', url: s.url }).catch(() => null);
+  if (lost) {
+    s.mode = lost.mode || 'new';
+    s.name = lost.name || s.name;
+    s.tags = [...(lost.tags || [])];
+    errorState(lost.error, 'resave');
+    render();
+    focusInCode(el.primary);
+    return;
+  }
   // A save of this page may still be running from a popup that was closed.
   const pending = await chrome.runtime.sendMessage({ type: 'pending', url: s.url }).catch(() => false);
   if (pending) {

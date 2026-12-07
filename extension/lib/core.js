@@ -3,10 +3,10 @@
 // Where the tree lives in the repo, and where previews go.
 export const BOOKMARKS_PATH = 'src/data/bookmarks.json';
 export const PREVIEW_DIR = 'public/previews';
-// Bookmarks v2: the top of the page and two sections, 720 × 450 WebP each.
-export const SECTION_DIR = 'public/previews/sections';
-export const sectionPath = (url, k) => `${SECTION_DIR}/${getSlug(url)}-${k}.webp`;
-export const sectionSrc = (url, k) => `/previews/sections/${getSlug(url)}-${k}.webp`;
+// Bookmarks v2: one tall picture of the top of the page (960 × 1440 WebP, see TALL in
+// image.js), next to the preview: public/previews/<slug>-tall.webp.
+export const tallPath = (url) => `${PREVIEW_DIR}/${getSlug(url)}-tall.webp`;
+export const tallSrc = (url) => `/previews/${getSlug(url)}-tall.webp`;
 
 // Page types, as on the site (src/lib/bookmarkFilters.js). The popup shows three as
 // chips and the rest behind "10 more".
@@ -262,23 +262,27 @@ export function uniqueId(name, url, siblings) {
   return `${base}-${i}`;
 }
 
-// The `sections` field for the captures that came out: the top first, then the
-// sections, each { src, at, w, h }. `shots` is [{ at, w, h }] in that order.
-export function sectionEntries(url, shots) {
-  return (shots || []).map((x, k) => ({ src: sectionSrc(url, k), at: x.at, w: x.w, h: x.h }));
-}
+// The key order of an entry.
+const ENTRY_KEYS = ['type', 'id', 'name', 'url', 'tags', 'thumbnail', 'image', 'tall', 'trimmed', 'edge', 'pageType', 'typeGuessed', 'sections', 'added'];
+
+// The colour along the bottom of the saved picture (#rrggbb, see edgeColour in
+// image.js): a card taller than its picture fills the rest with it.
+const isEdge = (c) => typeof c === 'string' && /^#[0-9a-f]{6}$/.test(c);
 
 // The new bookmark entry, in the key order the existing ones use. `pageType` and
-// `sections` (Bookmarks v2) are only written when given, so an entry saved without
-// them looks exactly like the older ones.
-export function makeEntry({ name, url, tags, siblings, added, pageType, sections }) {
+// `tall` (Bookmarks v2; true when a tall picture is saved with it), `trimmed` (empty
+// bands were cut out of it) and `edge` are only written when given, so an entry saved
+// without them looks exactly like the older ones.
+export function makeEntry({ name, url, tags, siblings, added, pageType, tall, trimmed, edge }) {
   const clean = cleanUrl(url);
   const label = String(name).trim() || clean;
   const entry = { type: 'bookmark', id: uniqueId(label, clean, siblings), name: label, url: clean };
   const t = [...new Set((tags || []).map((x) => String(x).trim()).filter(Boolean))];
   if (t.length) entry.tags = t;
+  if (tall) entry.tall = tallSrc(clean);
+  if (tall && trimmed) entry.trimmed = true;
+  if (isEdge(edge)) entry.edge = edge;
   if (pageType && isPageType(pageType)) entry.pageType = pageType;
-  if (sections && sections.length) entry.sections = sectionEntries(clean, sections);
   entry.added = added;
   return entry;
 }
@@ -318,7 +322,7 @@ function targetFolder(tree, folderPath, newFolder) {
 }
 
 // Everything one save needs: the new entry, the new file text and the preview path.
-export function planSave({ tree, folderPath = [], newFolder = '', name, url, tags, added = today(), pageType, sections }) {
+export function planSave({ tree, folderPath = [], newFolder = '', name, url, tags, added = today(), pageType, tall, trimmed, edge }) {
   if (!isSavableUrl(url)) throw new Error('Only http and https pages can be saved.');
   const dup = findDuplicate(tree, url);
   if (dup) {
@@ -329,22 +333,24 @@ export function planSave({ tree, folderPath = [], newFolder = '', name, url, tag
   }
   const next = structuredClone(tree);
   const target = targetFolder(next, folderPath, newFolder);
-  const entry = makeEntry({ name, url, tags, siblings: target.children, added, pageType, sections });
+  const entry = makeEntry({ name, url, tags, siblings: target.children, added, pageType, tall, trimmed, edge });
   target.children.push(entry);
   return {
     entry,
     folderPath: target.path,
     json: serializeTree(next),
     previewPath: `${PREVIEW_DIR}/${getSlug(entry.url)}.webp`,
-    sectionPaths: (entry.sections || []).map((_, k) => sectionPath(entry.url, k)),
+    tallPath: entry.tall ? tallPath(entry.url) : null,
   };
 }
 
 // Changes to a bookmark already in Trove (found again by its URL): name, tags and
 // folder. It keeps its URL, id and date; in the same folder it keeps its place,
 // moved it goes last in the new folder.
-// `pageType` and `sections` change only when given (sections: the new captures).
-export function planUpdate({ tree, url, folderPath = [], newFolder = '', name, tags, pageType, sections }) {
+// `pageType`, `tall` and `edge` change only when given (tall: a new tall picture comes
+// with it, and `trimmed` says whether bands were cut from that one).
+// A type given here is the owner's pick, so a `typeGuessed` mark from the backfill goes.
+export function planUpdate({ tree, url, folderPath = [], newFolder = '', name, tags, pageType, tall, trimmed, edge }) {
   const next = structuredClone(tree);
   const dup = findDuplicate(next, url);
   if (!dup) throw new Error('This bookmark is no longer in Trove. Reopen the popup to save it again.');
@@ -355,11 +361,19 @@ export function planUpdate({ tree, url, folderPath = [], newFolder = '', name, t
   const updated = { ...dup.node, name: label };
   if (t.length) updated.tags = t;
   else delete updated.tags;
-  if (pageType && isPageType(pageType)) updated.pageType = pageType;
-  if (sections && sections.length) updated.sections = sectionEntries(updated.url, sections);
+  if (pageType && isPageType(pageType)) {
+    updated.pageType = pageType;
+    delete updated.typeGuessed;
+  }
+  if (tall) {
+    updated.tall = tallSrc(updated.url);
+    if (trimmed) updated.trimmed = true;
+    else delete updated.trimmed;
+  }
+  if (isEdge(edge)) updated.edge = edge;
   // Keep the key order of the other entries.
   const ordered = {};
-  for (const k of ['type', 'id', 'name', 'url', 'tags', 'thumbnail', 'image', 'pageType', 'sections', 'added']) if (k in updated) ordered[k] = updated[k];
+  for (const k of ENTRY_KEYS) if (k in updated) ordered[k] = updated[k];
   for (const k of Object.keys(updated)) if (!(k in ordered)) ordered[k] = updated[k];
 
   const same = !String(newFolder || '').trim() && folderPath.join('/') === dup.path.join('/');
@@ -378,6 +392,6 @@ export function planUpdate({ tree, url, folderPath = [], newFolder = '', name, t
     folderPath: finalPath,
     json: serializeTree(next),
     previewPath: `${PREVIEW_DIR}/${getSlug(ordered.url)}.webp`,
-    sectionPaths: sections && sections.length ? ordered.sections.map((_, k) => sectionPath(ordered.url, k)) : [],
+    tallPath: tall ? tallPath(ordered.url) : null,
   };
 }

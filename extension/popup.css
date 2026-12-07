@@ -234,6 +234,7 @@ kbd { font-family: var(--mono); font-size: var(--text-xs); line-height: 1; paddi
 .card__media--cap .shot-hint { left: 6px; right: 6px; bottom: 6px; }
 .cap__secs { display: grid; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-2); min-height: 0; }
 .cap__sec { position: relative; display: flex; align-items: center; justify-content: center; gap: var(--space-1); min-height: 0; overflow: hidden; border-radius: 6px; background: var(--white); box-shadow: 0 1px 2px var(--ink-06), 0 6px 16px var(--ink-08); }
+.cap__tall { grid-row: 1 / -1; }
 .card__media .cap__sec img { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; object-fit: cover; object-position: top; border-radius: 0; box-shadow: none; }
 .cap__sec.is-loading { background: linear-gradient(90deg, var(--surface-hover) 25%, var(--line) 50%, var(--surface-hover) 75%); background-size: 200% 100%; box-shadow: none; animation: cap-shimmer 1.2s linear infinite; }
 @keyframes cap-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
