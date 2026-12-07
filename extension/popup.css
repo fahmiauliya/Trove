@@ -81,13 +81,22 @@ button.tag:active { background: var(--surface-hover); }
 .tag svg { width: 10px; height: 10px; opacity: .6; }
 .card__media { position: relative; display: flex; justify-content: center; padding: var(--space-2) 0; }
 /* On the screenshot when it still looks like a loading screen after the retries. */
-.shot-hint { position: absolute; left: calc(12.5% + var(--space-2)); right: calc(12.5% + var(--space-2)); bottom: calc(var(--space-2) * 2); display: flex; align-items: center; gap: var(--space-2); padding: 6px 6px 6px var(--space-2); border-radius: var(--radius-sm); }
+.shot-hint { position: absolute; left: calc(12.5% + var(--space-2)); right: calc(12.5% + var(--space-2)); bottom: calc(var(--space-2) * 2); display: flex; align-items: center; gap: var(--space-2); padding: 6px var(--space-2) 6px var(--space-2); border-radius: var(--radius-sm); }
 .shot-hint__text { flex: 1; min-width: 0; margin: 0; font-size: var(--text-xs); line-height: 1.35; color: var(--text); }
-/* A popup chip (surface fill, dark label), a little shorter to fit on the screenshot. */
-.shot-hint .shot-hint__retake { height: 24px; padding: 0 10px; background: var(--surface); color: var(--text); font-size: var(--text-xs); transition: background-color var(--ease-hover); }
-.shot-hint .shot-hint__retake:hover { background: var(--surface-hover); }
-.shot-hint .shot-hint__retake:active { background: var(--line); }
+/* A button on the glass: 28px tall with a ~40px hit area (::before) that doesn't grow the note.
+   The note's 8px right padding leaves room for the 2px ring at 2px offset. min-width fits
+   "Retaking…" so the label change doesn't move anything. */
+.shot-hint .shot-hint__retake { position: relative; height: 28px; min-width: 84px; justify-content: center; padding: 0 var(--space-3); background: var(--surface-hover); color: var(--text); font-size: var(--text-xs); transition: background-color var(--ease-hover); }
+.shot-hint .shot-hint__retake::before { content: ""; position: absolute; inset: -6px; }
+.shot-hint .shot-hint__retake:hover { background: var(--line); }
+.shot-hint .shot-hint__retake:active { background-color: var(--line); background-image: linear-gradient(var(--ink-05), var(--ink-05)); }
 .shot-hint .shot-hint__retake[aria-disabled="true"] { cursor: default; color: var(--chip-text); background: var(--surface); }
+/* Motion: transform and opacity only. The note rises in, fades out; a retake crossfades the screenshot. */
+.shot-hint--in { animation: shot-hint-in 160ms ease-out both; }
+.shot-hint--out { animation: fade-out 120ms ease both; pointer-events: none; }
+.shot-fade { position: absolute; pointer-events: none; }
+@keyframes shot-hint-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes fade-out { from { opacity: 1; } to { opacity: 0; } }
 .card__media img { width: 75%; aspect-ratio: 571 / 300; object-fit: cover; object-position: top; border-radius: var(--radius-sm); box-shadow: 0 1px 2px var(--ink-06), 0 8px 24px var(--ink-10); display: block; }
 .card__media--empty { aspect-ratio: 571 / 300; width: 75%; margin: 0 auto; border-radius: var(--radius-sm); background: var(--surface-hover); }
 .name { display: block; height: 28px; margin: 0 calc(var(--space-2) * -1); padding: 0 var(--space-2); width: calc(100% + 16px); border: 1px solid transparent; border-bottom-color: var(--faint); border-radius: 6px; background: transparent; font-size: var(--text-md); font-weight: 500; transition: border-color var(--ease-hover), background-color var(--ease-hover); }
@@ -200,6 +209,7 @@ kbd { font-family: var(--mono); font-size: var(--text-xs); line-height: 1; paddi
 
 @media (prefers-reduced-motion: reduce) {
   .fade-in, .pop-in { animation: none; }
+  .shot-hint--in { animation-name: fade-in; }
   .spinner, .progress span { animation: none; }
   .progress span { width: 100%; opacity: .4; }
   .button, .disc, .chip, .tag, .name, .card { transition: none; }

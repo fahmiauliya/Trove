@@ -35,6 +35,7 @@ const el = {
   shotEmpty: $('shot-empty'),
   shotHint: $('shot-hint'),
   retake: $('retake'),
+  shotHintText: document.querySelector('#shot-hint .shot-hint__text'),
   name: $('name'),
   nameStatic: $('name-static'),
   path: $('path'),
@@ -88,6 +89,7 @@ const s = {
   webpB64: null,
   shotFlat: false, // the capture still looked like a loading screen after the retries
   retaking: false, // the Retake button's capture is running
+  retakeFlat: false, // a Retake came back flat too: the note says so
   shotUrl: '',
   savedShotUrl: '',
   useNewShot: true,
@@ -175,6 +177,60 @@ function replay(node, cls) {
   node.classList.add(cls);
 }
 
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// The note rises in (160ms) and fades out (120ms); while it leaves it takes no clicks or focus.
+// A timer backs up animationend, which a hidden popup window may never fire.
+let hintLeaving = null;
+function showShotHint(show) {
+  const n = el.shotHint;
+  const shown = !n.hidden && !hintLeaving;
+  if (show === shown) return;
+  if (show) {
+    if (hintLeaving) hintLeaving();
+    n.classList.remove('shot-hint--out');
+    n.inert = false;
+    n.hidden = false;
+    replay(n, 'shot-hint--in');
+    return;
+  }
+  n.classList.remove('shot-hint--in');
+  n.classList.add('shot-hint--out');
+  n.inert = true;
+  let timer = 0;
+  const done = () => {
+    clearTimeout(timer);
+    n.removeEventListener('animationend', done);
+    hintLeaving = null;
+    n.classList.remove('shot-hint--out');
+    n.hidden = true;
+    n.inert = false;
+  };
+  hintLeaving = done;
+  n.addEventListener('animationend', done);
+  timer = setTimeout(done, 200);
+}
+
+// A successful Retake: the old screenshot fades out over the new one (160ms; 0ms with
+// reduced motion). A copy of the old image sits exactly on top, then goes.
+function crossfadeShot(newSrc) {
+  const img = el.shot;
+  if (reducedMotion() || img.hidden || !img.getAttribute('src')) return;
+  const old = img.cloneNode();
+  old.removeAttribute('id');
+  old.alt = '';
+  old.className = 'shot-fade';
+  Object.assign(old.style, { left: `${img.offsetLeft}px`, top: `${img.offsetTop}px`, width: `${img.offsetWidth}px`, height: `${img.offsetHeight}px` });
+  img.after(old);
+  const remove = () => old.remove();
+  const preload = new Image();
+  preload.src = newSrc;
+  preload.decode().catch(() => {}).then(() => {
+    old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: 'ease', fill: 'forwards' }).finished.then(remove, remove);
+    setTimeout(remove, 400);
+  });
+}
+
 function render() {
   const v = s.view;
   const changed = v !== shownView;
@@ -234,9 +290,13 @@ function renderCard(editable) {
   el.shotEmpty.hidden = Boolean(src);
   if (src && el.shot.getAttribute('src') !== src) el.shot.src = src;
   // Still a loading screen after the retries: say so on the screenshot, with Retake.
-  el.shotHint.hidden = !(src && src === s.shotUrl && s.shotFlat && (v === 'ready' || v === 'already' || v === 'loading'));
+  showShotHint(Boolean(src && src === s.shotUrl && s.shotFlat && (v === 'ready' || v === 'already' || v === 'loading')));
+  const hintText = s.retakeFlat ? 'Still looks blank. Try again in a moment.' : 'Looks blank, the page may still be loading.';
+  if (el.shotHintText.textContent !== hintText) el.shotHintText.textContent = hintText; // role=status announces it
   el.retake.setAttribute('aria-disabled', String(s.retaking));
-  el.retake.textContent = s.retaking ? 'Retaking' : 'Retake';
+  if (s.retaking) el.retake.setAttribute('aria-busy', 'true');
+  else el.retake.removeAttribute('aria-busy');
+  el.retake.textContent = s.retaking ? 'Retaking…' : 'Retake';
 
   // name
   const staticName = v === 'saved' || v === 'setup' || v === 'blocked';
@@ -512,6 +572,8 @@ async function retake() {
   render();
   try {
     const { shot, flat } = await retakeShot(takeShot);
+    if (!flat) crossfadeShot(shot.dataUrl);
+    s.retakeFlat = flat;
     useShot(shot, flat);
   } catch (err) {
     console.warn('Trove: retake failed', err?.message);
@@ -520,7 +582,7 @@ async function retake() {
   render();
   if (s.shotFlat) {
     if (document.activeElement === document.body) focusInCode(el.retake);
-  } else if (document.activeElement === el.retake || document.activeElement === document.body) focusPrimary();
+  } else if (document.activeElement === el.retake || document.activeElement === document.body) focusPrimary(); // the note is leaving
 }
 el.retake.addEventListener('click', retake);
 

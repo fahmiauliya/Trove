@@ -288,14 +288,34 @@ try {
   ok(flatHint === 'Looks blank, the page may still be loading. Retake' && waited >= 2500, `a flat loading screen is retaken twice (${(waited / 1000).toFixed(1)} s), then kept with the note and Retake`);
   ok(!(await popup.$eval('#shot', (img) => img.hidden)), 'the last flat capture is still shown');
   ok(!(await ringShown(popup, '#retake')), 'Retake shows no ring at rest');
-  ok(await popup.$eval('#retake', (b) => b.getAttribute('aria-disabled') === 'false' && getComputedStyle(b).color === 'rgb(17, 17, 17)'), 'Retake is enabled, with the dark chip label');
+  ok(await popup.$eval('#retake', (b) => b.getAttribute('aria-disabled') === 'false' && getComputedStyle(b).color === 'rgb(17, 17, 17)' && getComputedStyle(b).backgroundColor === 'rgb(237, 237, 237)'), 'Retake is enabled: dark label on --surface-hover');
+  ok(await popup.evaluate(() => document.querySelector('#shot-hint').classList.contains('shot-hint--in')), 'the note rises in (shot-hint--in)');
+  const geo = await popup.evaluate(() => {
+    const b = document.querySelector('#retake').getBoundingClientRect();
+    const n = document.querySelector('#shot-hint').getBoundingClientRect();
+    const hit = document.elementFromPoint(b.right + 5, b.top + b.height / 2)?.id;
+    return { h: b.height, gap: n.right - b.right, hit, noteH: n.height };
+  });
+  ok(geo.h === 28 && geo.hit === 'retake', `Retake is 28px tall and still takes a click 5px outside it (hit area via ::before)`);
+  ok(geo.gap >= 8, `the focus ring has room inside the note (${geo.gap}px right of Retake)`);
+  ok(!/transition:\s*all/.test(readFileSync(join(extDir, 'popup.css'), 'utf8')), 'no transition: all in popup.css');
   const flatH = await shot(popup, '01c-ready-flat-hint');
   ok(flatH <= 600, `the popup with the note fits in 600px (${flatH}px)`);
   const commitsBefore = gh.commits.size;
-  // Retake while the page is still on its loading screen: the note stays.
-  await popup.click('#retake');
+  // Retake while the page is still on its loading screen: the note stays and says so.
+  const busy = await popup.evaluate(() => {
+    const b = document.querySelector('#retake');
+    const w = b.offsetWidth;
+    b.click(); // render runs before the capture's first await
+    return { w, wBusy: b.offsetWidth, fits: (() => { const c = b.cloneNode(true); c.style.minWidth = '0'; c.style.position = 'absolute'; b.parentNode.append(c); const r = c.getBoundingClientRect().width; c.remove(); return r <= w; })(), label: b.textContent, busy: b.getAttribute('aria-busy'), disabled: b.getAttribute('aria-disabled') };
+  });
+  ok(busy.label === 'Retaking…' && busy.busy === 'true' && busy.disabled === 'true' && busy.w === busy.wBusy && busy.fits, `while retaking: “Retaking…”, aria-busy, same width that fits the label (${busy.w}px)`);
   await popup.waitForFunction(() => document.querySelector('#retake').textContent === 'Retake' && document.querySelector('#retake').getAttribute('aria-disabled') === 'false');
   ok(!(await popup.$eval('#shot-hint', (h) => h.hidden)), 'Retake on a page that is still flat keeps the note');
+  ok(!(await popup.$eval('#retake', (b) => b.hasAttribute('aria-busy'))), 'aria-busy is cleared after the retake');
+  ok((await text(popup, '#shot-hint [role=status]')) === 'Still looks blank. Try again in a moment.', 'a still-flat Retake changes the note to “Still looks blank. Try again in a moment.”');
+  ok((await popup.evaluate(() => document.querySelector('#shot-hint').getBoundingClientRect().height)) <= geo.noteH + 1, 'the note does not grow with the new text');
+  await shot(popup, '01f-ready-still-blank');
   // Keyboard: the ring shows on Retake once the keyboard moved focus there.
   await popup.keyboard.press('Shift+Tab');
   await popup.focus('#retake');
@@ -309,12 +329,27 @@ try {
   // Let the page repaint, and stay under Chrome's two captures a second.
   await site.waitForTimeout(1000);
   const flatSrc = await popup.getAttribute('#shot', 'src');
+  await popup.evaluate(() => {
+    window.__fades = 0;
+    new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.classList?.contains('shot-fade')) window.__fades += 1; }).observe(document.querySelector('#media'), { childList: true });
+  });
   await popup.keyboard.press('Enter');
   await popup.waitForFunction(() => document.querySelector('#shot-hint').hidden, null, { timeout: 10000 });
   ok((await popup.getAttribute('#shot', 'src')) !== flatSrc, 'Retake replaces the screenshot and the note goes');
+  ok((await popup.evaluate(() => window.__fades)) === 1, 'the old screenshot crossfades to the new one');
+  await popup.waitForFunction(() => !document.querySelector('.shot-fade'), null, { timeout: 3000 });
   ok(gh.commits.size === commitsBefore && (await view(popup)).startsWith('Save to Trove'), 'Enter on the focused Retake retakes and does not save');
   ok(await popup.evaluate(() => document.activeElement.id === 'primary'), 'focus moves to Save once the note is gone');
   await shot(popup, '01e-ready-after-retake');
+  await popup.close();
+  // A new popup on a page that is blank again starts with the original sentence.
+  await site.evaluate(() => { document.body.innerHTML = ''; document.body.style.background = '#e6e6e6'; });
+  await site.waitForTimeout(500);
+  popup = await openPopup(tabId);
+  await popup.waitForFunction(() => !document.querySelector('#shot-hint').hidden, null, { timeout: 20000 });
+  ok((await text(popup, '#shot-hint [role=status]')) === 'Looks blank, the page may still be loading.', 'a new popup restores “Looks blank, the page may still be loading.”');
+  await popup.emulateMedia({ reducedMotion: 'reduce' });
+  ok((await popup.$eval('#shot-hint', (n) => getComputedStyle(n).animationName)) === 'fade-in', 'reduced motion: the note fades in without moving');
   await popup.close();
 
   // ---- 5. Errors ----
