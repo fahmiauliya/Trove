@@ -4,6 +4,7 @@ import SiteIcon from './SiteIcon.jsx';
 
 // ------------------------------------------------------------
 // Screenshot for one reference. Sources are tried in this order:
+//   0. item.sections[0].src (the top capture of a Bookmarks v2 entry)
 //   1. item.image (manual override in the data file)
 //   2. GitHub's social preview, for github.com/{owner}/{repo} links only
 //   3. /previews/<slug>.webp (made by `npm run previews`)
@@ -16,6 +17,7 @@ const stepCache = new Map(); // item.key -> index of the working source, or -1
 // Images that have loaded (or failed) once in this session, by URL. A URL
 // seen before renders at full opacity at once: no shimmer, no fade.
 const loadedMap = new Map(); // src -> 'loaded' | 'error'
+export const imageState = loadedMap; // shared with the Bookmarks tiles' captures
 
 // Warm the cache for a list of items (a folder's bookmarks): fetch and decode
 // each one's first source off screen.
@@ -69,6 +71,7 @@ function candidatesFor(item, manifest) {
   const slug = getSlug(item.url);
   const local = manifest[slug];
   return [
+    item.sections?.[0]?.src && { src: item.sections[0].src, fit: 'cover' },
     item.image && { src: item.image, fit: 'cover' },
     { src: `/previews/${slug}.webp`, fit: local?.source === 'social' ? 'contain' : 'cover' },
     githubPreview(item.url) && { src: githubPreview(item.url), fit: 'contain' },
