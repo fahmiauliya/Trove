@@ -223,7 +223,8 @@ try {
     await page.waitForTimeout(1500);
     for (const name of ['Wild Week', 'Otaku Desu', 'Immersive Garden', 'Bequant']) {
       const card = page.locator('.bm').filter({ has: page.locator('.bm__name', { hasText: name }) }).first();
-      await card.scrollIntoViewIfNeeded();
+      // In the middle of the window, so the floating nav is never over the spot.
+      await card.evaluate((el) => el.scrollIntoView({ block: 'center' }));
       await page.waitForTimeout(400);
       const pic = await card.locator('.bm__top').boundingBox();
       await page.mouse.move(pic.x + pic.width * 0.55, pic.y + 14, { steps: 4 });
@@ -250,7 +251,7 @@ try {
     {
       // A hover that drops for a moment (here 60 ms off the card) doesn't blink the group.
       const card = page.locator('.bm').filter({ has: page.locator('.bm__name', { hasText: 'Wild Week' }) }).first();
-      await card.scrollIntoViewIfNeeded();
+      await card.evaluate((el) => el.scrollIntoView({ block: 'center' }));
       const pic = await card.locator('.bm__top').boundingBox();
       await page.mouse.move(pic.x + pic.width * 0.55, pic.y + 14);
       await page.waitForTimeout(600);
