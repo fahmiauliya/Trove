@@ -151,3 +151,16 @@ test('subfolders and folder names', () => {
   assert.deepEqual(subfolders(t, ['a']), [{ id: 'b', name: 'B', hasFolders: false }]);
   assert.deepEqual(folderNames(t, ['a', 'b']), ['A', 'B']);
 });
+
+test('a tall picture brings trimmed and the bottom edge colour, in the entry key order', () => {
+  const plan = planSave({ tree, name: 'Linear', url: 'https://linear.app', pageType: 'landing', tall: true, trimmed: true, edge: '#0a0b0c', added: '2026-12-07' });
+  assert.deepEqual(Object.keys(plan.entry), ['type', 'id', 'name', 'url', 'tall', 'trimmed', 'edge', 'pageType', 'added']);
+  assert.equal(plan.entry.edge, '#0a0b0c');
+  const plain = planSave({ tree, name: 'Linear', url: 'https://linear.app', trimmed: true, edge: 'red', added: '2026-12-07' });
+  assert.equal('trimmed' in plain.entry || 'edge' in plain.entry, false); // no tall picture, no valid colour
+  const old = { ...tree[0] };
+  const upd = planUpdate({ tree, url: 'https://phantom.com', folderPath: [], name: 'Phantom', tags: [], tall: true, trimmed: false, edge: '#ffffff' });
+  assert.equal(upd.entry.edge, '#ffffff');
+  assert.equal('trimmed' in upd.entry, false);
+  assert.deepEqual(tree[0], old);
+});

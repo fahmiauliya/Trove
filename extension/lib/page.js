@@ -175,29 +175,44 @@ export function scrollPage(top) {
   else window.scrollTo({ top, behavior: 'instant' });
 }
 
-// Scrolls slowly down to `to` px and back to the top, so lazy images load and
-// scroll-in animations play before the tall capture: half a screen every 250 ms
-// (`pace` stretches that), then it waits for the images above `to` to decode and for
-// running animations that end to finish (each at most a few seconds). Uses the
-// container that findScroller marked, or the window. Resolves when back at the top.
+// Scrolls down to `to` px and back to the top, so lazy images load and scroll-in
+// animations play before the tall capture: two thirds of a screen every 160 ms
+// (`pace` stretches every wait), then it waits for the images in the first `to` px
+// to decode (at most 1.5 s) and for the animations there that end within a second
+// (at most 1 s): an image that never loads (lazy, further down) or an animation
+// that runs for a long time no longer holds the capture up. Uses the container that
+// findScroller marked, or the window. Resolves when back at the top.
 export function wakePage(to, pace = 1) {
   const el = document.querySelector('[data-trove-scroller]');
   const go = (top) => (el ? el.scrollTo({ top, behavior: 'instant' }) : window.scrollTo({ top, behavior: 'instant' }));
+  const scrolled = () => (el ? el.scrollTop - el.getBoundingClientRect().top : window.scrollY);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const within = (ms, p) => Promise.race([p, sleep(ms)]);
-  const step = Math.max(300, Math.round(window.innerHeight * 0.5));
+  const step = Math.max(300, Math.round(window.innerHeight * 0.66));
+  const inside = (node) => {
+    const r = node.getBoundingClientRect();
+    const top = r.top + scrolled();
+    return r.width > 0 && r.height > 0 && top < to && top + r.height > 0;
+  };
   return (async () => {
     for (let y = step; ; y += step) {
       go(Math.min(y, to));
-      await sleep(250 * pace);
+      await sleep(160 * pace);
       if (y >= to) break;
     }
-    const images = [...document.images].filter((img) => !img.complete && img.getBoundingClientRect().top < to);
-    await within(3000 * pace, Promise.all(images.map((img) => img.decode().catch(() => {}))));
-    const running = document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().endTime !== Infinity);
-    await within(2000 * pace, Promise.all(running.map((a) => a.finished.catch(() => {}))));
+    const images = [...document.images].filter((img) => !img.complete && inside(img));
+    await within(1500 * pace, Promise.all(images.map((img) => img.decode().catch(() => {}))));
+    const soon = document.getAnimations().filter((a) => {
+      if (a.playState !== 'running') return false;
+      const t = a.effect?.getComputedTiming();
+      if (!t || t.endTime === Infinity) return false;
+      const left = t.endTime - (t.localTime || 0);
+      const target = a.effect?.target;
+      return left < 1000 * pace && (!target || !target.getBoundingClientRect || inside(target));
+    });
+    await within(1000 * pace, Promise.all(soon.map((a) => a.finished.catch(() => {}))));
     go(0);
-    await sleep(500 * pace);
+    await sleep(300 * pace);
   })();
 }
 
@@ -239,4 +254,20 @@ export function showFixed() {
     else el.style.removeProperty('visibility');
     el.removeAttribute('data-trove-fixed');
   }
+}
+
+// A count, kept in the page, of the captures running in it (the popup's top shot and
+// the background's tall picture can overlap). The banners and scrollbars come back
+// only when the last one releases. Each returns the count after the change.
+export function holdClean() {
+  const n = Number(document.documentElement.getAttribute('data-trove-hold') || 0) + 1;
+  document.documentElement.setAttribute('data-trove-hold', String(n));
+  return n;
+}
+
+export function releaseClean() {
+  const n = Math.max(0, Number(document.documentElement.getAttribute('data-trove-hold') || 0) - 1);
+  if (n) document.documentElement.setAttribute('data-trove-hold', String(n));
+  else document.documentElement.removeAttribute('data-trove-hold');
+  return n;
 }

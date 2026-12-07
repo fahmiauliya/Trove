@@ -1,6 +1,8 @@
 // How long a save takes: loads the extension (or the one at --ext <dir>), opens the
-// popup on a few real sites and saves each against the in-memory fake GitHub. Prints,
-// per site and as medians: open → ready to save (captures done) and open → saved.
+// popup on a few real sites and saves each against the in-memory fake GitHub, the way
+// the owner does: as soon as the form is there, about 4 s of typing a tag, then Save.
+// Prints, per site and as medians: open → form ready, Save pressed → saved (the wait
+// the owner sees, including any wait for Save to be enabled), and open → saved.
 //
 //   npm run test:timing
 //   npm run test:timing -- --ext /path/to/another/extension --sites https://stripe.com,https://vercel.com
@@ -66,23 +68,31 @@ try {
       if (!popup) await wait(50);
     }
     try {
-      // Ready: Save is enabled and nothing is still being captured.
-      await popup.waitForFunction(() => {
-        const p = document.querySelector('#primary');
-        return p.getAttribute('aria-disabled') === 'false' && /Save to Trove|Save changes/.test(p.textContent) && !document.querySelector('.is-loading');
-      }, null, { timeout: 60000, polling: 50 });
+      // The form is there (GitHub loaded): the owner starts picking tags.
+      await popup.waitForFunction(() => !document.querySelector('#tags-field').hidden && document.querySelector('#popup').getAttribute('aria-busy') === 'false', null, { timeout: 60000, polling: 50 });
       const ready = Date.now() - t0;
+      // About 4 s of typing: 22 letters 170 ms apart, then Enter adds the tag.
+      await popup.type('#tag-input', 'Interaction reference', { delay: 170 });
+      await popup.press('#tag-input', 'Enter');
+      // Save pressed: an older build keeps Save disabled while it captures, so the
+      // owner waits for it first; that wait counts.
+      const pressed = Date.now();
+      await popup.waitForFunction(() => document.querySelector('#primary').getAttribute('aria-disabled') === 'false', null, { timeout: 60000, polling: 50 });
       await popup.click('#primary');
       await popup.waitForFunction(() => document.querySelector('#primary').textContent.includes('See it in Trove'), null, { timeout: 60000, polling: 50 });
-      const total = Date.now() - t0;
-      rows.push({ url, ready, total });
-      console.log(`${url.padEnd(28)} ready ${(ready / 1000).toFixed(1)} s, saved ${(total / 1000).toFixed(1)} s`);
+      const done = Date.now();
+      const wait = done - pressed;
+      const total = done - t0;
+      const typing = pressed - t0 - ready;
+      rows.push({ url, ready, wait, total });
+      console.log(`${url.padEnd(28)} form ${(ready / 1000).toFixed(1)} s, typing ${(typing / 1000).toFixed(1)} s, Save → saved ${(wait / 1000).toFixed(1)} s, open → saved ${(total / 1000).toFixed(1)} s`);
     } catch (err) {
       console.log(`${url.padEnd(28)} failed: ${err.message.split('\n')[0]}`);
     }
     await popup?.close().catch(() => {});
   }
-  if (rows.length) console.log(`\nMedian over ${rows.length}: ready ${(median(rows.map((r) => r.ready)) / 1000).toFixed(1)} s, saved ${(median(rows.map((r) => r.total)) / 1000).toFixed(1)} s`);
+  const m = (k) => (median(rows.map((r) => r[k])) / 1000).toFixed(1);
+  if (rows.length) console.log(`\nMedian over ${rows.length}: form ${m('ready')} s, Save → saved ${m('wait')} s, open → saved ${m('total')} s`);
 } finally {
   await context.close();
   rmSync(work, { recursive: true, force: true });

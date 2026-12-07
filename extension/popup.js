@@ -1,6 +1,7 @@
 // The popup: one card that is the Trove tile you are about to make.
 // Views: loading · ready · already · saving · saved · error · setup · blocked.
-// Saves run in background.js, so Esc can close the popup while one is going.
+// Saves and the tall picture run in background.js, so Esc can close the popup while
+// one is going: Save can be pressed while the tall picture is still coming.
 
 import {
   canonicalTag,
@@ -10,6 +11,7 @@ import {
   getSlug,
   guessPageType,
   isSavableUrl,
+  normalizeUrl,
   PAGE_TYPES,
   pageTypeLabel,
   QUICK_TYPES,
@@ -20,8 +22,8 @@ import {
   trimTitle,
 } from './lib/core.js';
 import { createClient } from './lib/github.js';
-import { captureSettled, retakeShot, screenshotToWebp, stitchTall, tallFrames } from './lib/image.js';
-import { findScroller, hideConsent, hideFixed, hideScrollbars, scrollerBox, scrollPage, showConsent, showFixed, showScrollbars, wakePage } from './lib/page.js';
+import { captureSettled, retakeShot, screenshotToWebp } from './lib/image.js';
+import { captureTab as captureWindow, withoutConsent as cleanWhile } from './lib/tall.js';
 import { getSettings } from './lib/settings.js';
 
 // The public site (Vercel deploys it from main).
@@ -104,9 +106,10 @@ const s = {
   shotUrl: '',
   savedShotUrl: '',
   useNewShot: true,
-  // Bookmarks v2: one tall picture of the top of the page (960 × 1800)
-  page: null, // { H, h, y, inner }: page height, window height, where the reader was
-  tall: null, // { status: 'loading' | 'ok' | 'failed', webp, k, n }: frame k of n while loading
+  shotEdge: '', // the colour along the bottom of the screenshot (#rrggbb)
+  // Bookmarks v2: one tall picture of the top of the page (960 × 1440), taken by
+  // background.js: { status: 'loading' | 'ok' | 'failed', webp, k, n }, frame k of n
+  tall: null,
   pageType: 'other',
   typeGuessed: true, // the type is the guess from the address, not picked
   typesOpen: false, // all 13 types are showing
@@ -500,9 +503,15 @@ function renderMessages() {
     el.done.textContent =
       s.mode === 'update' && !(s.useNewShot && s.webpB64)
         ? `Saving the changes to ${chosenLabel()}.`
-        : `Uploading the screenshot and adding it to ${chosenLabel()}.`;
+        : tallComing()
+          ? `Finishing the tall picture, then adding it to ${chosenLabel()}.`
+          : `Uploading the screenshot and adding it to ${chosenLabel()}.`;
     el.hint.hidden = false;
     el.hint.textContent = 'Esc closes, saving carries on';
+  } else if ((v === 'ready' || v === 'already') && tallComing()) {
+    // A small progress line: the tall picture is still being taken, Save need not wait.
+    el.hint.hidden = false;
+    el.hint.textContent = s.tall.n ? `Taking the tall picture, ${Math.max(1, s.tall.k)} of ${s.tall.n}` : 'Taking the tall picture';
   } else if (v === 'saved') {
     el.done.hidden = false;
     const where = s.result.newName || folderNames(s.tree, s.result.folderPath).at(-1) || 'Bookmarks';
@@ -542,10 +551,7 @@ function renderActions() {
   const v = s.view;
   el.secondary.hidden = true;
   if (v === 'loading') setButton(el.primary, { label: 'Save to Trove', kbd: '↵', dark: true, disabled: true });
-  else if (v === 'ready' && s.tall?.status === 'loading') {
-    const label = s.tall.n ? `Capturing the page, ${Math.max(1, s.tall.k)} of ${s.tall.n}` : 'Capturing the page';
-    setButton(el.primary, { label, dark: true, disabled: true, spinner: true });
-  } else if (v === 'ready') setButton(el.primary, { label: 'Save to Trove', kbd: '↵', dark: true, disabled: !s.name.trim() });
+  else if (v === 'ready') setButton(el.primary, { label: 'Save to Trove', kbd: '↵', dark: true, disabled: !s.name.trim() });
   else if (v === 'saving') setButton(el.primary, { label: 'Saving', dark: true, disabled: true, spinner: true });
   else if (v === 'saved') {
     setButton(el.secondary, { label: 'Done', kbd: 'esc' });
@@ -636,124 +642,47 @@ async function capture() {
 }
 
 // Cookie and consent banners and scrollbars are hidden (with CSS, nothing is clicked)
-// while the captures are taken, then brought back so the reader's page is as it was. A Retake
-// can run while the tall picture is still coming, so they come back after the last one.
-let consentHidden = 0;
-async function withoutConsent(run) {
-  consentHidden += 1;
-  await inTab(hideConsent).catch(() => {});
-  await inTab(hideScrollbars).catch(() => {});
-  try {
-    return await run();
-  } finally {
-    consentHidden -= 1;
-    if (!consentHidden) {
-      await inTab(showConsent).catch(() => {});
-      await inTab(showScrollbars).catch(() => {});
-    }
-  }
-}
+// while the captures are taken, then brought back once the last capture in the page
+// (here or the tall picture in background.js) is done.
+const withoutConsent = (run) => cleanWhile(s.tab.id, run);
+const takeShot = () => captureWindow(s.tab.windowId).then((png) => screenshotToWebp(png));
 
-// Chrome allows about two captureVisibleTab calls a second; captures keep this gap.
-const CAPTURE_GAP = 550;
-let lastCapture = 0;
-async function captureTab() {
-  const gap = CAPTURE_GAP - (Date.now() - lastCapture);
-  if (gap > 0) await sleep(gap);
-  lastCapture = Date.now();
-  return chrome.tabs.captureVisibleTab(s.tab.windowId, { format: 'png' });
-}
-
-function takeShot() {
-  return captureTab().then((png) => screenshotToWebp(png));
-}
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function inTab(func, args = []) {
-  const [res] = await chrome.scripting.executeScript({ target: { tabId: s.tab.id }, func, args });
-  return res?.result;
-}
-// The window, or the page's own scrolling container (see findScroller).
-const scrollTab = (y) => inTab(scrollPage, [y]);
-
-// The tall picture: the top of the page in the card's 2:3 shape (2160 px of it in a
-// 1440 px window), one screen at a time. The page is first scrolled slowly down and
-// back so lazy images and scroll-in animations are drawn; fixed and sticky elements
-// show in the first screen only; a page that scrolls a container is scrolled through
-// it. A picture with a large empty band (content that had not drawn yet) is taken
-// once more, slower. Then the reader's scroll position comes back.
-async function captureTall() {
-  try {
-    s.page = await inTab(findScroller);
-  } catch (err) {
-    console.warn('Trove: no tall picture', err?.message);
-    return;
-  }
-  if (!s.page) return;
-  s.tall = { status: 'loading', webp: null, k: 0, n: 0 };
+// The tall picture: background.js takes it (see lib/tall.js) and tells the popup how
+// far it is. It starts as soon as the top screenshot is in.
+const tallComing = () => s.tall?.status === 'loading';
+function useTall(state) {
+  if (!state) return;
+  s.tall = state;
   render();
-  await withoutConsent(shootTall);
 }
+chrome.runtime.onMessage.addListener((msg) => {
+  if (msg?.type === 'tall' && msg.tabId === s.tab?.id && msg.url === normalizeUrl(s.url)) useTall(msg.state);
+});
 
-const scrolledTo = () => inTab(() => document.querySelector('[data-trove-scroller]')?.scrollTop ?? window.scrollY);
-
-async function shootTall() {
-  await takeTall(1);
-  if (s.tall.status === 'ok' && s.tall.webp.band.empty) await takeTall(2);
-}
-
-async function takeTall(pace) {
-  const t = s.tall;
-  t.status = 'loading';
-  t.k = 0;
-  render();
-  try {
-    const page = await inTab(findScroller);
-    const box = await inTab(scrollerBox);
-    const viewW = await inTab(() => window.innerWidth);
-    const viewH = page.h;
-    const plan = tallFrames(page.H, box ? box.h : viewH, viewW);
-    t.n = plan.targets.length;
-    render();
-    await inTab(wakePage, [Math.min(page.H, plan.height + viewH), pace]);
-    const frames = [];
-    for (const [k, y] of plan.targets.entries()) {
-      t.k = k + 1;
-      render();
-      if (k === 1) await inTab(hideFixed);
-      await scrollTab(y);
-      await sleep(300); // lazy images and scroll animations
-      if (consentHidden) await inTab(hideConsent).catch(() => {}); // a banner that came in on scroll
-      const at = await scrolledTo();
-      frames.push({ y: at, png: await captureTab() });
-    }
-    t.webp = await stitchTall(frames, { viewW, viewH, box, height: plan.height });
-    t.status = t.webp.flat ? 'failed' : 'ok';
-  } catch (err) {
-    console.warn('Trove: tall picture failed', err?.message);
-    t.status = 'failed';
-  } finally {
-    await inTab(showFixed).catch(() => {});
-    await scrollTab(s.page.y).catch(() => {});
-  }
-  render();
+async function startTall(again = false) {
+  const state = await chrome.runtime.sendMessage({ type: 'tall-start', tab: { id: s.tab.id, windowId: s.tab.windowId }, url: s.url, again }).catch(() => null);
+  useTall(state);
 }
 
 async function retryTall() {
-  if (s.tall?.status === 'loading') return;
-  await withoutConsent(shootTall);
+  if (tallComing()) return;
+  await startTall(true);
   const b = el.secs.querySelector('button');
   if (b) focusInCode(b);
   else if (el.secs.contains(document.activeElement) || document.activeElement === document.body) focusPrimary();
 }
 
-// What a save sends with the preview: the tall picture when it came out.
+// What a save sends with the preview: background.js adds the tall picture (waiting for
+// it when it is still coming); a failed one is left out. The edge colour is the
+// screenshot's until the tall picture's replaces it.
 function shotsForSave() {
-  return { tall: s.tall?.status === 'ok' ? s.tall.webp.base64 : undefined };
+  const tall = s.tall && s.tall.status !== 'failed' ? { tallTab: s.tab.id } : {};
+  return { ...tall, edge: s.shotEdge || undefined };
 }
 
 function useShot(webp, flat) {
   s.shotFlat = flat;
+  s.shotEdge = webp.edge || '';
   s.webpB64 = webp.base64;
   s.shotUrl = webp.dataUrl;
   el.shot.dataset.bytes = String(webp.size);
@@ -835,7 +764,8 @@ async function load() {
   }
   s.view = 'ready';
   render();
-  focusPrimary();
+  // Not while the owner is already typing in a field (the form shows while loading).
+  if (!document.activeElement || document.activeElement === document.body || document.activeElement === el.primary) focusPrimary();
 }
 
 function focusPrimary() {
@@ -884,6 +814,14 @@ function finish(res, req) {
   focusInCode(el.primary);
 }
 
+// A save that failed after its popup closed: try it again as it was sent.
+async function resave() {
+  s.view = 'saving';
+  render();
+  const res = await chrome.runtime.sendMessage({ type: 'resave', url: s.url }).catch(() => null);
+  finish(res, null);
+}
+
 function seeInTrove() {
   const r = s.result;
   const id = r ? r.entry.id : s.dup.node.id;
@@ -907,6 +845,7 @@ function primaryAction() {
       break;
     case 'error':
       if (['token', 'access', 'branch', 'notfound'].includes(s.error.kind)) chrome.runtime.openOptionsPage();
+      else if (s.error.action === 'resave') resave();
       else if (s.error.action === 'save') save();
       else load();
       break;
@@ -1010,8 +949,20 @@ async function init() {
   }
   render();
   await capture();
-  // The tall picture comes in while GitHub loads; Save waits for it (a failed one is left out).
-  captureTall();
+  // The tall picture is taken in the background while GitHub loads and the owner picks
+  // the type, tags and folder; Save does not wait for it.
+  startTall();
+  // A save of this page that failed after its popup closed: show its error, with Try again.
+  const lost = await chrome.runtime.sendMessage({ type: 'failed', url: s.url }).catch(() => null);
+  if (lost) {
+    s.mode = lost.mode || 'new';
+    s.name = lost.name || s.name;
+    s.tags = [...(lost.tags || [])];
+    errorState(lost.error, 'resave');
+    render();
+    focusInCode(el.primary);
+    return;
+  }
   // A save of this page may still be running from a popup that was closed.
   const pending = await chrome.runtime.sendMessage({ type: 'pending', url: s.url }).catch(() => false);
   if (pending) {

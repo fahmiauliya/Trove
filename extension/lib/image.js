@@ -53,14 +53,20 @@ export function tallLayout({ frames, viewW, viewH, dpr = 1, box = null, height }
 }
 
 // The frames (PNG data URLs from captureVisibleTab) stitched into the tall picture on an
-// OffscreenCanvas: { base64, dataUrl, size, flat, w, h }. Around a container, the
-// rows under the first screen take the colour of the first frame's bottom-left corner.
+// OffscreenCanvas (it runs in the background service worker too). `height` is the CSS
+// px of page the frames cover, which can be more than the picture holds: long runs of
+// one flat colour below the first screen are cut out (trimPlan) and the page under
+// them moves up. Around a container, the rows under the first screen take the colour
+// of the first frame's bottom-left corner. Returns { base64, dataUrl, size, flat,
+// band, edge, trimmed, more, w, h }: `more` says the picture is short of 1440 rows
+// after a cut, so more of the page would fill it.
 export async function stitchTall(frames, { viewW, viewH, box = null, height }) {
   const bitmaps = await Promise.all(frames.map(async (f) => createImageBitmap(await (await fetch(f.png)).blob())));
   const dpr = bitmaps[0].width / viewW;
+  const scale = TALL.width / viewW;
   const plan = tallLayout({ frames, viewW, viewH, dpr, box, height });
-  const canvas = new OffscreenCanvas(plan.width, plan.height);
-  const ctx = canvas.getContext('2d');
+  const source = new OffscreenCanvas(plan.width, plan.height);
+  const ctx = source.getContext('2d', { willReadFrequently: true });
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
   if (box) {
@@ -71,15 +77,39 @@ export async function stitchTall(frames, { viewW, viewH, box = null, height }) {
   ctx.fillRect(0, 0, plan.width, plan.height);
   for (const op of plan.ops) ctx.drawImage(bitmaps[op.k], op.sx, op.sy, op.sw, op.sh, op.dx, op.dy, op.dw, op.dh);
   for (const b of bitmaps) b.close();
-  const pixels = ctx.getImageData(0, 0, plan.width, plan.height).data;
+
+  const all = ctx.getImageData(0, 0, plan.width, plan.height).data;
+  const cut = trimPlanAt(flatRows(all, plan.width, plan.height), scale, TALL.height);
+  const outH = cut.height;
+  const canvas = new OffscreenCanvas(plan.width, outH);
+  const out = canvas.getContext('2d');
+  let at = 0;
+  for (const [from, to] of cut.segments) {
+    out.drawImage(source, 0, from, plan.width, to - from, 0, at, plan.width, to - from);
+    at += to - from;
+  }
+  const pixels = out.getImageData(0, 0, plan.width, outH).data;
   const flat = isFlat(pixels);
-  const band = emptyBand(pixels, plan.width, plan.height);
+  const band = emptyBand(pixels, plan.width, outH);
+  const edge = edgeColour(pixels, plan.width, outH);
   const blob = await canvas.convertToBlob({ type: 'image/webp', quality: TALL.quality });
   if (blob.type !== 'image/webp') throw new Error('This browser could not encode WebP.');
   const bytes = new Uint8Array(await blob.arrayBuffer());
   let bin = '';
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return { base64: btoa(bin), dataUrl: URL.createObjectURL(blob), size: blob.size, flat, band, w: plan.width, h: plan.height };
+  const base64 = btoa(bin);
+  return {
+    base64,
+    dataUrl: `data:image/webp;base64,${base64}`,
+    size: blob.size,
+    flat,
+    band,
+    edge,
+    trimmed: cut.cuts > 0,
+    more: cut.cuts > 0 && outH < TALL.height,
+    w: plan.width,
+    h: outH,
+  };
 }
 
 export function coverCrop(srcW, srcH, outW = PREVIEW.width, outH = PREVIEW.height) {
@@ -91,7 +121,8 @@ export function coverCrop(srcW, srcH, outW = PREVIEW.width, outH = PREVIEW.heigh
   return { sx: 0, sy: 0, sw: srcW, sh: Math.round(srcW / want) };
 }
 
-// Returns { base64, dataUrl, size, flat, sig } (flat: see isFlat below; sig: see nearlySame). A <canvas> and
+// Returns { base64, dataUrl, size, flat, sig, edge } (flat: see isFlat below; sig: see nearlySame;
+// edge: the colour along its bottom, see edgeColour). A <canvas> and
 // toDataURL give the bytes directly; reading back a Blob (OffscreenCanvas.convertToBlob + arrayBuffer) can
 // stall while the popup opens.
 export async function screenshotToWebp(pngDataUrl, opts = PREVIEW) {
@@ -106,7 +137,9 @@ export async function screenshotToWebp(pngDataUrl, opts = PREVIEW) {
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(img, sx, sy, sw, sh, 0, 0, opts.width, opts.height);
-  const flat = isFlat(ctx.getImageData(0, 0, opts.width, opts.height).data);
+  const pixels = ctx.getImageData(0, 0, opts.width, opts.height).data;
+  const flat = isFlat(pixels);
+  const edge = edgeColour(pixels, opts.width, opts.height);
   const small = document.createElement('canvas');
   small.width = 32;
   small.height = 20;
@@ -116,7 +149,7 @@ export async function screenshotToWebp(pngDataUrl, opts = PREVIEW) {
   const dataUrl = canvas.toDataURL('image/webp', opts.quality);
   if (!dataUrl.startsWith('data:image/webp')) throw new Error('This browser could not encode WebP.');
   const base64 = dataUrl.slice(dataUrl.indexOf(',') + 1);
-  return { base64, dataUrl, flat, sig, size: Math.floor((base64.length * 3) / 4) - (base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0) };
+  return { base64, dataUrl, flat, sig, edge, size: Math.floor((base64.length * 3) / 4) - (base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0) };
 }
 
 // A 32 × 20 grey thumbnail of a capture, as an array of 0–255 values.
@@ -217,4 +250,109 @@ export function emptyBand(rgba, width, height, { tolerance = 10, limit = 0.25 } 
   }
   const share = height ? best.rows / height : 0;
   return { ...best, share, empty: share > limit };
+}
+
+// ---- cutting out empty bands -----------------------------------------------------
+// The owner's rule: no wasted space in the tall picture. Below the first screen
+// (which is always kept as it is), a run of rows that are one flat colour and taller
+// than `minRun` is cut out, leaving `leave` of it (half above the join, half below)
+// so the join doesn't look abrupt, and more of the page fills the picture. In CSS px
+// of page; scale them to the picture (× TALL.width / window width).
+export const TRIM = { keep: 900, minRun: 450, leave: 60, tolerance: 2 };
+
+// Each row's colour when the whole row is one colour, else -1: every pixel within
+// `tolerance` (per channel) of the row's first pixel. Strict on purpose: a row through
+// small text, a thin line or a lone object is not flat, so sparse designs keep their
+// space; only empty paint is cut. Returns an Int32Array of packed 0xRRGGBB.
+export function flatRows(rgba, width, height, { tolerance = TRIM.tolerance } = {}) {
+  const out = new Int32Array(height);
+  for (let y = 0; y < height; y += 1) {
+    const row = y * width * 4;
+    const r = rgba[row];
+    const g = rgba[row + 1];
+    const b = rgba[row + 2];
+    let flat = true;
+    for (let i = row + 4, end = row + width * 4; i < end; i += 4) {
+      if (Math.abs(rgba[i] - r) > tolerance || Math.abs(rgba[i + 1] - g) > tolerance || Math.abs(rgba[i + 2] - b) > tolerance) {
+        flat = false;
+        break;
+      }
+    }
+    out[y] = flat ? (r << 16) | (g << 8) | b : -1;
+  }
+  return out;
+}
+
+const near = (a, b, t) => Math.abs((a >> 16) - (b >> 16)) <= t && Math.abs(((a >> 8) & 255) - ((b >> 8) & 255)) <= t && Math.abs((a & 255) - (b & 255)) <= t;
+
+// What to keep of a stitched source picture (rows from flatRows) so the picture is
+// `want` rows tall: runs of one flat colour (each row within `tolerance` of the run's
+// first row) that start below `keep` and are longer than `minRun` lose all but
+// `leave` rows. All in the picture's rows. Returns { segments: [[from, to]] (source
+// rows, `to` exclusive, in order), height, cuts, cut } with `height` at most `want`.
+// A run that reaches the end of the source is cut too: more source may follow it.
+export function trimPlan(rows, { want, keep, minRun, leave, tolerance = TRIM.tolerance }) {
+  const total = rows.length;
+  const drops = [];
+  let y = Math.max(0, Math.round(keep));
+  while (y < total) {
+    if (rows[y] < 0) {
+      y += 1;
+      continue;
+    }
+    let end = y + 1;
+    while (end < total && rows[end] >= 0 && near(rows[end], rows[y], tolerance)) end += 1;
+    if (end - y > minRun) {
+      const half = Math.round(leave / 2);
+      drops.push([y + half, end === total ? total : end - half]);
+    }
+    y = end;
+  }
+  const segments = [];
+  let at = 0;
+  let height = 0;
+  for (const [from, to] of [...drops, [total, total]]) {
+    if (from > at && height < want) {
+      const take = Math.min(from - at, want - height);
+      segments.push([at, at + take]);
+      height += take;
+    }
+    at = to;
+  }
+  const cut = drops.reduce((n, [a, b]) => n + (b - a), 0);
+  return { segments, height, cuts: drops.length, cut };
+}
+
+// The plan in page px for a picture `scale` × the page (TALL.width / window width).
+export function trimPlanAt(rows, scale, want) {
+  return trimPlan(rows, { want, keep: TRIM.keep * scale, minRun: TRIM.minRun * scale, leave: TRIM.leave * scale });
+}
+
+// The kept rows of `rgba` (width × any height) one under the other.
+export function applyTrim(rgba, width, segments) {
+  const rowBytes = width * 4;
+  const height = segments.reduce((n, [a, b]) => n + (b - a), 0);
+  const out = new Uint8ClampedArray(height * rowBytes);
+  let at = 0;
+  for (const [a, b] of segments) {
+    out.set(rgba.subarray(a * rowBytes, b * rowBytes), at);
+    at += (b - a) * rowBytes;
+  }
+  return { rgba: out, height };
+}
+
+// The colour along the bottom edge of a picture: the median of each channel over its
+// last `rows` rows, as #rrggbb. A card shorter than its picture's slot fills the rest
+// with it.
+export function edgeColour(rgba, width, height, rows = 8) {
+  const from = Math.max(0, height - rows);
+  const ch = [[], [], []];
+  for (let i = from * width * 4; i < height * width * 4; i += 4) {
+    ch[0].push(rgba[i]);
+    ch[1].push(rgba[i + 1]);
+    ch[2].push(rgba[i + 2]);
+  }
+  if (!ch[0].length) return '#ffffff';
+  const med = (a) => a.sort((x, y) => x - y)[a.length >> 1];
+  return `#${ch.map((a) => med(a).toString(16).padStart(2, '0')).join('')}`;
 }

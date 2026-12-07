@@ -177,7 +177,12 @@ try {
   ok((await text(popup, '#path')) === 'Bookmarks', 'folder defaults to the top level');
   ok(await popup.$eval('#shot-hint', (h) => h.hidden), 'a normal page gets no blank-screenshot hint');
 
-  // Bookmarks v2: the top and the tall picture, and the page type.
+  // Bookmarks v2: Save is ready while the tall picture is still being taken in the
+  // background, with a small progress line under the buttons.
+  const early = await popup.evaluate(() => ({ loading: Boolean(document.querySelector('#secs .is-loading')), hint: document.querySelector('#hint').hidden ? '' : document.querySelector('#hint').textContent }));
+  ok(early.loading && /^Taking the tall picture(, \d of \d)?$/.test(early.hint), `Save is ready before the tall picture is in, with the progress line “${early.hint}”`);
+  await popup.waitForFunction(() => document.querySelector('#secs .cap__sec img, #secs .is-failed') && document.querySelector('#hint').hidden, null, { timeout: 30000 });
+  // The top and the tall picture, and the page type.
   const caps = await popup.evaluate(async () => {
     const imgs = [...document.querySelectorAll('#secs .cap__sec img')];
     await Promise.all(imgs.map((i) => i.decode()));
@@ -415,9 +420,9 @@ try {
   );
   tabId = await visit('https://tall-page.test/work');
   popup = await openPopup(tabId);
-  await popup.waitForFunction(() => /^Capturing the page, [123] of 3$/.test(document.querySelector('#primary').textContent.trim()), null, { timeout: 20000, polling: 20 });
-  const capturing = await view(popup);
-  ok(/^Capturing the page, [123] of 3$/.test(capturing) && (await popup.getAttribute('#primary', 'aria-disabled')) === 'true', `while the tall picture is taken, the button says “${capturing}” and waits`);
+  await popup.waitForFunction(() => /^Taking the tall picture, [123] of 3$/.test(document.querySelector('#hint').textContent.trim()), null, { timeout: 20000, polling: 20 });
+  const capturing = await text(popup, '#hint');
+  ok(/^Taking the tall picture, [123] of 3$/.test(capturing) && (await popup.getAttribute('#primary', 'aria-disabled')) === 'false', `while the tall picture is taken, the line says “${capturing}” and Save can be pressed`);
   await shot(popup, '01g-capturing');
   await popup.waitForFunction(() => !document.querySelector('#secs .is-loading'), null, { timeout: 30000 });
   const tallState = await popup.$$eval('#secs .cap__sec', (c) => c.map((x) => (x.classList.contains('is-failed') ? 'failed' : 'ok')).join());
@@ -512,9 +517,62 @@ try {
   await popup.keyboard.press('Escape').catch(() => {});
   await wait(300);
   ok(popup.isClosed(), 'Escape closes the popup while saving');
-  await wait(2500);
+  // It waits for the tall picture first, then the slow commit.
+  for (let i = 0; i < 100 && gh.refs.get(BRANCH) === headBeforeEsc; i += 1) await wait(200);
   net.patchDelay = 0;
   ok(gh.refs.get(BRANCH) !== headBeforeEsc, 'and the save still finished in the background');
+
+  // ---- The tall picture in the background ----
+  // Save pressed while the tall picture is still coming, then the popup closed: the
+  // capture and the commit finish in the background, tall picture included.
+  const longPage = (title) => `<title>${title}</title><body style="margin:0;background:#fafafa">${band(0, '#1d2a6b', title, 900).replace('absolute', 'relative')}${band(0, '#7a2f1d', 'Work', 900).replace('absolute', 'relative')}${band(0, '#164d3a', 'Contact', 900).replace('absolute', 'relative')}</body>`;
+  await context.route('https://bg-save.test/**', (route) => route.fulfill({ contentType: 'text/html', body: longPage('Background save') }));
+  await context.route('https://bg-fail.test/**', (route) => route.fulfill({ contentType: 'text/html', body: longPage('Background failure') }));
+  tabId = await visit('https://bg-save.test/');
+  popup = await openPopup(tabId);
+  await popup.waitForFunction(() => document.querySelector('#primary').getAttribute('aria-disabled') === 'false' && document.querySelector('#secs .is-loading'), null, { timeout: 20000, polling: 20 });
+  const headBeforeBg = gh.refs.get(BRANCH);
+  await popup.click('#primary');
+  await popup.waitForFunction(() => /Finishing the tall picture/.test(document.querySelector('#done').textContent), null, { timeout: 5000, polling: 20 });
+  ok(true, `Save while the tall picture is coming: “${await text(popup, '#done')}”`);
+  await shot(popup, '02b-saving-while-capturing');
+  await popup.keyboard.press('Escape').catch(() => {});
+  await wait(300);
+  ok(popup.isClosed(), 'Escape closes the popup while the tall picture is still being taken');
+  const lastUrl = () => JSON.parse(gh.blobs.get(gh.fileAt(gh.refs.get(BRANCH), BOOKMARKS_PATH)).content).at(-1).url;
+  for (let i = 0; i < 100 && lastUrl() !== 'https://bg-save.test'; i += 1) await wait(200);
+  {
+    const h = gh.refs.get(BRANCH);
+    const e = JSON.parse(gh.blobs.get(gh.fileAt(h, BOOKMARKS_PATH)).content).at(-1);
+    const tf = gh.fileAt(h, 'public/previews/bg-save-test-tall.webp');
+    ok(h !== headBeforeBg && e.url === 'https://bg-save.test' && e.tall === '/previews/bg-save-test-tall.webp' && Boolean(tf) && /^#[0-9a-f]{6}$/.test(e.edge || ''), `the popup closed mid-capture, and the commit still came with the tall picture and edge ${e.edge} (${gh.commits.get(h).message.split('\n')[0]})`);
+    ok((await extPage.evaluate(() => chrome.action.getBadgeText({}))) === '✓', 'the toolbar badge shows ✓');
+  }
+  // The same with GitHub unreachable: the badge shows !, and the next popup on that page
+  // shows the error with Try again, which saves what was sent (tall picture included).
+  tabId = await visit('https://bg-fail.test/');
+  popup = await openPopup(tabId);
+  await popup.waitForFunction(() => document.querySelector('#primary').getAttribute('aria-disabled') === 'false' && document.querySelector('#secs .is-loading'), null, { timeout: 20000, polling: 20 });
+  await popup.click('#types .chip:text-is("Portfolio")');
+  net.offline = true;
+  await popup.click('#primary');
+  await popup.keyboard.press('Escape').catch(() => {});
+  for (let i = 0; i < 100 && (await extPage.evaluate(() => chrome.action.getBadgeText({}))) !== '!'; i += 1) await wait(200);
+  ok((await extPage.evaluate(() => chrome.action.getBadgeText({}))) === '!', 'a background save that fails shows ! on the toolbar badge');
+  net.offline = false;
+  popup = await openPopup(tabId);
+  await popup.waitForSelector('#note.note--alert:not([hidden])', { timeout: 15000 });
+  ok((await text(popup, '#note strong')) === 'Couldn’t reach GitHub.' && (await view(popup)).startsWith('Try again'), 'the next popup on that page shows the error, with Try again');
+  await shot(popup, '05b-error-after-close');
+  const headBeforeRetry = gh.refs.get(BRANCH);
+  await popup.click('#primary');
+  await popup.waitForFunction(() => document.querySelector('#primary').textContent.includes('See it in Trove'), null, { timeout: 15000 });
+  {
+    const h = gh.refs.get(BRANCH);
+    const e = JSON.parse(gh.blobs.get(gh.fileAt(h, BOOKMARKS_PATH)).content).at(-1);
+    ok(h !== headBeforeRetry && e.url === 'https://bg-fail.test' && e.pageType === 'portfolio' && e.tall === '/previews/bg-fail-test-tall.webp' && Boolean(gh.fileAt(h, 'public/previews/bg-fail-test-tall.webp')), 'Try again commits the save as it was sent: its type and tall picture');
+  }
+  await popup.close();
 
   // Wrong token.
   await extPage.evaluate(() => chrome.storage.local.set({ token: 'github_pat_WRONG' }));
