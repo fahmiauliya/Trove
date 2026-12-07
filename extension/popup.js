@@ -99,6 +99,15 @@ const s = {
 
 // ---- helpers ----------------------------------------------------------------
 
+// The popup is opened with a click, so focus moved by code shows no ring until the
+// last input was a key (then the ring helps: it shows where Enter goes).
+let lastInput = 'pointer';
+function focusInCode(target) {
+  if (!target) return;
+  document.body.classList.toggle('quiet-focus', lastInput !== 'key');
+  target.focus({ preventScroll: true });
+}
+
 const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 const node = (tag, attrs = {}, html = '') => {
   const n = document.createElement(tag);
@@ -152,8 +161,16 @@ function formatDate(added) {
 
 // ---- render -----------------------------------------------------------------
 
+let shownView = null;
+function replay(node, cls) {
+  node.classList.remove(cls);
+  void node.offsetWidth; // restart the animation
+  node.classList.add(cls);
+}
+
 function render() {
   const v = s.view;
+  const changed = v !== shownView;
   const editable = v === 'ready' || v === 'already' || v === 'loading';
   el.popup.classList.toggle('is-busy', v === 'saving');
   el.popup.setAttribute('aria-busy', v === 'saving' || v === 'loading' ? 'true' : 'false');
@@ -175,6 +192,11 @@ function render() {
   el.progress.hidden = v !== 'saving';
   renderMessages();
   renderActions();
+  if (changed && shownView !== null) {
+    for (const n of [el.done, el.note, el.hint, $('actions')]) replay(n, 'fade-in');
+    if (v === 'saved') replay(el.badge, 'pop-in');
+  }
+  shownView = v;
 }
 
 function renderCard(editable) {
@@ -222,19 +244,20 @@ function renderCard(editable) {
 }
 
 function folderChip(label, checked, onclick, extra = {}) {
-  return node('button', { type: 'button', class: 'chip', role: 'radio', 'aria-checked': String(checked), onclick, ...extra }, esc(label));
+  return node('button', { type: 'button', class: 'chip', role: 'radio', 'aria-checked': String(checked), 'data-key': `f:${label}`, onclick, ...extra }, esc(label));
 }
 
 function renderFolders() {
   const row = el.folders;
   const keepScroll = row.scrollLeft;
+  const focusKey = row.contains(document.activeElement) ? document.activeElement.dataset.key : null;
   row.textContent = '';
   const loading = s.view === 'loading';
 
   if (s.browse.length) {
     const names = folderNames(s.tree, s.browse);
     row.append(
-      node('button', { type: 'button', class: 'chip chip--back', 'aria-label': `Back from ${names.join(' / ')}`, title: 'Back', onclick: () => browseTo(s.browse.slice(0, -1)) }, `${ICON.back}<span>${esc(names.join(' / '))}</span>`),
+      node('button', { type: 'button', class: 'chip chip--back', 'data-key': 'back', 'aria-label': `Back from ${names.join(' / ')}`, title: 'Back', onclick: () => browseTo(s.browse.slice(0, -1)) }, `${ICON.back}<span>${esc(names.join(' / '))}</span>`),
     );
   } else {
     row.append(folderChip('Bookmarks', !s.folderPath.length && !s.newSelected, () => pickFolder([])));
@@ -256,7 +279,7 @@ function renderFolders() {
       const inside = !s.newSelected && s.folderPath.length > path.length && same(s.folderPath.slice(0, path.length), path);
       const step = node(
         'button',
-        { type: 'button', class: 'chip chip--step', 'aria-label': `Open ${f.name}`, title: `Folders in ${f.name}`, 'data-on': String(checked), onclick: () => { pickFolder(path, false); browseTo(path); } },
+        { type: 'button', class: 'chip chip--step', 'data-key': `s:${f.id}`, 'aria-label': `Open ${f.name}`, title: `Folders in ${f.name}`, 'data-on': String(checked), onclick: () => { pickFolder(path, false); browseTo(path); } },
         ICON.chevron,
       );
       if (inside) chip.setAttribute('aria-checked', 'mixed');
@@ -279,10 +302,11 @@ function renderFolders() {
         label.scrollIntoView({ inline: 'nearest', block: 'nearest' });
       });
     } else {
-      row.append(node('button', { type: 'button', class: 'chip chip--add', 'aria-label': 'New folder', onclick: () => { s.addingFolder = true; render(); } }, `${ICON.plus}New`));
+      row.append(node('button', { type: 'button', class: 'chip chip--add', 'data-key': 'new', 'aria-label': 'New folder', onclick: () => { s.addingFolder = true; render(); } }, `${ICON.plus}New`));
     }
   }
   row.scrollLeft = keepScroll;
+  if (focusKey) (row.querySelector(`[data-key="${CSS.escape(focusKey)}"]`) || row.querySelector('[aria-checked="true"]'))?.focus({ preventScroll: true });
 }
 
 function renderSuggest() {
@@ -299,13 +323,20 @@ function renderSuggest() {
   el.tagChip.classList.toggle('chip--typing', Boolean(q));
 }
 
-function note(kind, icon, title, body) {
+function note(kind, icon, title, body, actions = []) {
   el.note.hidden = false;
   el.note.className = `note${kind ? ` note--${kind}` : ''}`;
   el.note.setAttribute('role', kind === 'alert' ? 'alert' : 'status');
-  el.note.innerHTML = `${icon}<p><strong>${esc(title)}</strong><span></span></p>`;
+  el.note.innerHTML = `${icon}<div class="note__body"><p><strong>${esc(title)}</strong><span></span></p></div>`;
   const span = el.note.querySelector('span');
   for (const part of body) span.append(typeof part === 'string' ? document.createTextNode(part) : part);
+  if (actions.length) {
+    // The action chips get their own row across the whole note.
+    const row = node('div', { class: 'note__actions' });
+    row.append(...actions);
+    el.note.classList.add('note--actions');
+    el.note.append(row);
+  }
 }
 
 function renderMessages() {
@@ -325,23 +356,21 @@ function renderMessages() {
   } else if (v === 'saved') {
     el.done.hidden = false;
     const where = s.result.newName || folderNames(s.tree, s.result.folderPath).at(-1) || 'Bookmarks';
-    const lead = s.mode === 'update' ? `Changes saved in ${where}.` : `Saved to ${where}.`;
-    const tail = s.result.branch === 'main' ? 'It shows on the live site in about a minute.' : `This went to the "${s.result.branch}" branch; the live site shows main.`;
-    el.done.innerHTML = `<strong>${esc(lead)}</strong> ${esc(tail)}`;
+    const lead = s.mode === 'update' ? `Changes saved in ${where}` : `Saved to ${where}`;
+    if (s.result.branch === 'main') el.done.innerHTML = `<strong>${esc(lead)}.</strong> It shows on the live site in about a minute.`;
+    else el.done.innerHTML = `<strong>${esc(lead)}</strong> on the ${esc(s.result.branch)} branch. The live site only shows main.`;
   } else if (v === 'already') {
     if (s.editFields) return;
     const date = formatDate(s.dup.node.added);
-    const edit = node('button', { type: 'button', class: 'link', onclick: () => { s.editFields = true; render(); } }, 'edit its folder and tags');
-    const parts = ['Change the name, ', edit, ' and save again, or open it.'];
+    const actions = [
+      node('button', { type: 'button', class: 'chip', id: 'edit-fields', onclick: () => { s.editFields = true; render(); focusInCode(el.folders.querySelector('[aria-checked="true"]') || el.name); } }, 'Edit folder and tags'),
+    ];
     if (s.webpB64 && s.savedShotUrl) {
-      const swap = node('button', { type: 'button', class: 'link', onclick: () => { s.useNewShot = !s.useNewShot; render(); } }, s.useNewShot ? 'Keep the saved screenshot' : 'Use today’s screenshot');
-      parts.push(' ', swap, '.');
+      actions.push(
+        node('button', { type: 'button', class: 'chip', id: 'swap-shot', 'aria-pressed': String(s.useNewShot), onclick: () => { s.useNewShot = !s.useNewShot; render(); focusInCode($('swap-shot')); } }, s.useNewShot ? 'Keep the saved screenshot' : 'Use today’s screenshot'),
+      );
     }
-    note('', ICON.bookmark, date ? `You saved this on ${date}.` : 'This is already in Trove.', parts);
-    if (!isDirty()) {
-      el.hint.hidden = false;
-      el.hint.textContent = 'Save changes wakes up once something is edited; then Enter saves';
-    }
+    note('', ICON.bookmark, date ? `You saved this on ${date}.` : 'This is already in Trove.', ['Rename it here, or open it in Trove.'], actions);
   } else if (v === 'error') {
     const e = s.error;
     if (e.kind === 'network') note('alert', ICON.offline, 'Couldn’t reach GitHub.', ['Check the connection. Your name, folder and tags are kept.']);
@@ -389,8 +418,14 @@ function addTag(raw) {
 }
 
 function removeTag(tag) {
+  const i = s.tags.indexOf(tag);
+  const hadFocus = el.cardTags.contains(document.activeElement);
   s.tags = s.tags.filter((t) => t !== tag);
   render();
+  if (hadFocus) {
+    const chips = el.cardTags.querySelectorAll('button.tag');
+    (chips[Math.min(i, chips.length - 1)] || el.tagInput).focus({ preventScroll: true });
+  }
 }
 
 function pickFolder(path, rerender = true) {
@@ -504,8 +539,7 @@ async function load() {
 }
 
 function focusPrimary() {
-  const btn = s.view === 'already' && isDirty() ? el.secondary : el.primary;
-  btn.focus({ preventScroll: true });
+  focusInCode(s.view === 'already' && isDirty() ? el.secondary : el.primary);
 }
 
 // ---- saving -----------------------------------------------------------------
@@ -535,7 +569,7 @@ function finish(res, req) {
     s.tags = [...(res.entry.tags || [])];
     s.view = 'saved';
     render();
-    el.primary.focus({ preventScroll: true });
+    focusInCode(el.primary);
     return;
   }
   if (res?.code === 'DUPLICATE') {
@@ -544,7 +578,7 @@ function finish(res, req) {
   }
   errorState(res || { message: 'The save did not finish.', kind: 'other' }, 'save');
   render();
-  el.primary.focus({ preventScroll: true });
+  focusInCode(el.primary);
 }
 
 function seeInTrove() {
@@ -602,12 +636,13 @@ el.name.addEventListener('input', () => {
 });
 el.tagInput.addEventListener('input', renderSuggest);
 
-document.body.classList.add('quiet-focus');
-const loudFocus = () => document.body.classList.remove('quiet-focus');
-document.addEventListener('pointerdown', loudFocus, { once: true });
+document.addEventListener('pointerdown', () => { lastInput = 'pointer'; }, true);
+document.addEventListener('keydown', (e) => {
+  lastInput = 'key';
+  if (e.key === 'Tab') document.body.classList.remove('quiet-focus');
+}, true);
 
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Tab' || e.key.startsWith('Arrow')) loudFocus();
   const t = e.target;
   if (e.key === 'Escape') {
     if (t === el.tagInput && el.tagInput.value) {
@@ -637,7 +672,9 @@ document.addEventListener('keydown', (e) => {
     commitFolder(t.value);
     return;
   }
-  // Enter saves from anywhere (⌘/Ctrl + Enter always does).
+  // Enter on another button, chip or tag ✕ presses that control. Enter in the
+  // name, on the page or on the primary button saves; ⌘/Ctrl + Enter always does.
+  if (!cmd && t instanceof HTMLButtonElement && t !== el.primary) return;
   e.preventDefault();
   if (t.id === 'folder-input') commitFolder(t.value);
   if (t === el.tagInput && el.tagInput.value.trim()) addTag(el.tagInput.value);
@@ -664,7 +701,7 @@ async function init() {
   if (!settings.token) {
     s.view = 'setup';
     render();
-    el.primary.focus();
+    focusInCode(el.primary);
     return;
   }
   render();

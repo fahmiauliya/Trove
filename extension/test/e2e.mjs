@@ -110,6 +110,11 @@ try {
     await cdp.detach();
     return h;
   };
+  // Is a focus ring drawn on this element right now?
+  const ringShown = (popup, sel) => popup.evaluate((q) => {
+    const st = getComputedStyle(document.querySelector(q));
+    return st.outlineStyle !== 'none' && st.outlineWidth !== '0px' && st.outlineColor !== 'rgba(0, 0, 0, 0)';
+  }, sel);
   const text = (popup, sel) => popup.evaluate((s) => document.querySelector(s)?.textContent.replace(/\s+/g, ' ').trim() || '', sel);
 
   // ---- 6. First time: no token ----
@@ -126,7 +131,7 @@ try {
   await extPage.fill('#branch', BRANCH);
   await extPage.click('#test');
   await extPage.waitForSelector('#note.note--ok, #note.note--alert');
-  ok(/Connected to fahmiauliya\/Trove/.test(await text(extPage, '#note')), `options: ${await text(extPage, '#note')}`);
+  ok(/Connected to fahmiauliya\/Trove\..*found on bookmark-test\./.test(await text(extPage, '#note')), `options: ${await text(extPage, '#note')}`);
   await extPage.setViewportSize({ width: 760, height: 760 });
   {
     const cdp = await context.newCDPSession(extPage);
@@ -177,19 +182,45 @@ try {
   await popup.press('#folder-input', 'Enter');
   ok((await text(popup, '#path')) === 'Bookmarks / Productivity', 'New makes a folder inline (created on save)');
   await popup.click('#folders .chip[role="radio"]:text("Bookmarks")');
+
+  // B: Enter on a focused control presses it; it does not save.
+  const headB = gh.refs.get(BRANCH);
+  await popup.focus('#folders .chip[role="radio"]:text("Website Reference")');
+  await popup.keyboard.press('Enter');
+  ok((await text(popup, '#path')) === 'Bookmarks / Website Reference' && (await view(popup)).startsWith('Save to Trove') && gh.refs.get(BRANCH) === headB, 'Enter on a focused folder chip picks the folder (no save)');
+  ok(await popup.evaluate(() => document.activeElement.textContent.trim() === 'Website Reference'), 'focus stays on that chip after the row redraws');
+  await popup.focus('#folders .chip[role="radio"]:text("Bookmarks")');
+  await popup.keyboard.press('Enter');
+  ok((await text(popup, '#path')) === 'Bookmarks', 'Enter on the Bookmarks chip picks the top level');
+  await popup.fill('#tag-input', 'Throwaway');
+  await popup.press('#tag-input', 'Enter');
+  await popup.focus('#card-tags .tag[aria-label="Remove tag Throwaway"]');
+  await popup.keyboard.press('Enter');
+  cardTags = await popup.$$eval('#card-tags .tag', (t) => t.map((x) => x.textContent.trim()));
+  ok(!cardTags.includes('Throwaway') && gh.refs.get(BRANCH) === headB, 'Enter on a tag ✕ removes the tag (no save)');
+  await popup.focus('#suggest .chip:not(.chip--add)');
+  const suggestedTag = await popup.evaluate(() => document.activeElement.textContent.replace('+', '').trim());
+  await popup.keyboard.press('Enter');
+  ok((await popup.$$eval('#card-tags .tag', (t) => t.map((x) => x.textContent.trim()))).includes(suggestedTag) && gh.refs.get(BRANCH) === headB, `Enter on a suggested tag adds it (${suggestedTag})`);
+  await popup.click(`#card-tags .tag[aria-label="Remove tag ${suggestedTag}"]`);
+
   const height = await shot(popup, '01-ready');
   ok(height < 600, `Ready is ${height}px tall (under Chrome's 600px cap)`);
 
   // ---- 2. Saving → 3. Saved ----
   net.patchDelay = 1500;
   const before = gh.refs.get(BRANCH);
-  await popup.keyboard.press('Enter');
+  await popup.click('#primary');
   await popup.waitForFunction(() => document.querySelector('#primary').textContent.includes('Saving'));
-  ok(true, 'Enter saves; the Saving state shows');
+  ok(true, 'Save to Trove (clicked) shows the Saving state');
+  const dim = await popup.evaluate(() => ({ shot: getComputedStyle(document.querySelector('#shot')).opacity, card: getComputedStyle(document.querySelector('#card')).opacity, name: getComputedStyle(document.querySelector('#name')).opacity }));
+  ok(dim.shot === '1' && dim.card === '1' && dim.name === '0.72', `Saving dims the tags, name and path but not the screenshot (${JSON.stringify(dim)})`);
   await shot(popup, '02-saving');
   await popup.waitForFunction(() => document.querySelector('#primary').textContent.includes('See it in Trove'), null, { timeout: 15000 });
   net.patchDelay = 0;
-  ok(/Saved to Bookmarks\. It shows|went to the "bookmark-test" branch/.test(await text(popup, '#done')), `Saved: “${await text(popup, '#done')}”`);
+  ok((await text(popup, '#done')) === 'Saved to Bookmarks on the bookmark-test branch. The live site only shows main.', `Saved: “${await text(popup, '#done')}”`);
+  ok(await popup.evaluate(() => getComputedStyle(document.querySelector('#badge')).animationName === 'pop-in' && getComputedStyle(document.querySelector('#done')).animationName === 'fade-in'), 'the Saved badge pops in and the message crossfades');
+  ok((await popup.evaluate(() => document.activeElement.id)) === 'primary' && !(await ringShown(popup, '#primary')), 'after a clicked save, See it in Trove has focus with no ring at rest');
   await shot(popup, '03-saved');
   let head = gh.refs.get(BRANCH);
   ok(gh.commits.get(head).parents[0] === before, `one commit on ${BRANCH}: “${gh.commits.get(head).message.split('\n')[0]}”`);
@@ -217,14 +248,17 @@ try {
   ok((await popup.getAttribute('#secondary', 'aria-disabled')) === 'true', 'Save changes waits for an edit');
   await popup.waitForTimeout(400);
   await shot(popup, '04-already');
-  await popup.click('#note .link:text("edit its folder and tags")');
+  ok((await text(popup, '#note')).includes('Rename it here, or open it in Trove.') && (await popup.$$eval('#note .chip', (c) => c.map((x) => x.textContent.trim()))).join(' | ') === 'Edit folder and tags | Use today’s screenshot', 'Already: the note has the two action chips');
+  ok(await popup.isHidden('#hint'), 'no hint line under Already saved');
+  await popup.click('#edit-fields');
   const editH = await shot(popup, '04b-already-editing');
-  ok(!(await popup.isHidden('#folder-field')) && editH < 600, `“edit its folder and tags” opens the folder and tag rows (${editH}px tall)`);
+  ok(!(await popup.isHidden('#folder-field')) && editH < 600, `Edit folder and tags opens the folder and tag rows (${editH}px tall)`);
   await popup.fill('#name', 'Linear app');
   ok((await popup.getAttribute('#secondary', 'aria-disabled')) === 'false', 'an edit wakes Save changes');
-  await popup.keyboard.press('Meta+Enter');
+  await popup.press('#name', 'Enter');
   await popup.waitForFunction(() => document.querySelector('#primary').textContent.includes('See it in Trove') && document.querySelector('#close:not([hidden])'), null, { timeout: 15000 });
-  ok(/Changes saved/.test(await text(popup, '#done')), `Save changes: “${await text(popup, '#done')}”`);
+  ok(/Changes saved/.test(await text(popup, '#done')), `Enter in the name field saves the changes: “${await text(popup, '#done')}”`);
+  ok((await ringShown(popup, '#primary')), 'after a keyboard save, the focused See it in Trove shows its ring');
   head = gh.refs.get(BRANCH);
   json = JSON.parse(gh.blobs.get(gh.fileAt(head, BOOKMARKS_PATH)).content);
   ok(json.at(-1).name === 'Linear app' && json.filter((n) => n.url === 'https://linear.app').length === 1, 'the entry was updated in place, not added twice');
@@ -247,6 +281,7 @@ try {
   await popup.waitForSelector('#note.note--alert:not([hidden])');
   ok((await text(popup, '#note strong')) === 'Couldn’t reach GitHub.' && (await view(popup)).startsWith('Try again'), 'offline: “Couldn’t reach GitHub.” with Try again');
   ok((await popup.inputValue('#name')) === 'Example Domain', 'the name is kept');
+  ok((await popup.evaluate(() => document.activeElement.id)) === 'primary' && !(await ringShown(popup, '#primary')), 'the error state focuses Try again with no ring at rest');
   await shot(popup, '05-error-network');
   net.offline = false;
   await popup.click('#primary');
@@ -260,8 +295,10 @@ try {
   await popup.waitForFunction(() => document.querySelector('#primary').getAttribute('aria-disabled') === 'false');
   net.patchDelay = 1500;
   const headBeforeEsc = gh.refs.get(BRANCH);
-  await popup.keyboard.press('Enter');
+  await popup.focus('#folders .chip[role="radio"]:text("Bookmarks")');
+  await popup.keyboard.press('Meta+Enter');
   await popup.waitForFunction(() => document.querySelector('#primary').textContent.includes('Saving'));
+  ok(true, '⌘ Enter saves even with a chip focused');
   await popup.keyboard.press('Escape').catch(() => {});
   await wait(300);
   ok(popup.isClosed(), 'Escape closes the popup while saving');
@@ -275,6 +312,7 @@ try {
   popup = await openPopup(tabId);
   await popup.waitForSelector('#note.note--alert:not([hidden])');
   ok((await text(popup, '#note strong')) === 'GitHub didn’t accept the token.' && (await view(popup)).startsWith('Fix token'), 'wrong token: “GitHub didn’t accept the token.” with Fix token');
+  ok(!(await ringShown(popup, '#primary')), 'the token error focuses Fix token with no ring at rest');
   await shot(popup, '06-error-token');
   await popup.close();
 

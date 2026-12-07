@@ -21,6 +21,7 @@
   --ink-06: rgba(17, 17, 17, 0.06);
   --ink-08: rgba(17, 17, 17, 0.08);
   --ink-10: rgba(17, 17, 17, 0.10);
+  --seam: rgba(17, 17, 17, 0.08);
   --on-dark-16: rgba(255, 255, 255, 0.16);
   --on-dark-30: rgba(255, 255, 255, 0.3);
   --chip-text: #666666;
@@ -112,7 +113,8 @@ input.name:disabled { color: var(--muted); }
 /* A folder with folders inside: the chip and its step-in chevron are one pill */
 .chip-pair { display: inline-flex; flex: none; border-radius: var(--radius-pill); }
 .chip-pair .chip:first-child { border-radius: var(--radius-pill) 0 0 var(--radius-pill); padding-right: var(--space-2); }
-.chip-pair .chip--step { border-radius: 0 var(--radius-pill) var(--radius-pill) 0; padding: 0 var(--space-2) 0 6px; box-shadow: inset 1px 0 0 var(--white); }
+.chip-pair .chip--step { border-radius: 0 var(--radius-pill) var(--radius-pill) 0; padding: 0 var(--space-2) 0 6px; box-shadow: inset 1px 0 0 var(--seam); }
+.chip-pair .chip--step svg { width: 12px; height: 12px; }
 .chip-pair .chip--step[data-on="true"] { background: var(--text); color: var(--white); box-shadow: inset 1px 0 0 var(--on-dark-30); }
 .chip--back { background: var(--white); box-shadow: inset 0 0 0 1px var(--line); color: var(--text); max-width: 200px; }
 .chip--back span { overflow: hidden; text-overflow: ellipsis; }
@@ -134,7 +136,7 @@ kbd { font-family: var(--mono); font-size: var(--text-xs); line-height: 1; paddi
 .hint { margin: calc(var(--space-2) * -1) 0 0; text-align: center; font-size: var(--text-xs); color: var(--muted); }
 
 /* Saving */
-.is-busy .card { opacity: .72; }
+.is-busy .card__tags, .is-busy .name, .is-busy .card__path { opacity: .72; }
 .spinner { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--on-dark-30); border-top-color: var(--white); animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .progress { height: 2px; border-radius: 2px; background: var(--surface); overflow: hidden; margin-top: calc(var(--space-2) * -1); }
@@ -145,12 +147,18 @@ kbd { font-family: var(--mono); font-size: var(--text-xs); line-height: 1; paddi
 .note { display: flex; gap: var(--space-3); align-items: flex-start; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--surface); font-size: var(--text-sm); }
 .note svg { flex: none; width: 16px; height: 16px; margin-top: 1px; }
 .note p { margin: 0; }
+.note__body { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+/* With action chips the note keeps 12px all round, so both 28px chips fit on one row. */
+.note--actions { flex-wrap: wrap; row-gap: var(--space-3); padding: var(--space-3); }
+.note--actions > svg { margin-left: var(--space-1); }
+.note__actions .chip { padding: 0 10px; }
+.note__actions { display: flex; flex-wrap: wrap; gap: var(--space-1); flex-basis: 100%; }
+.note__actions .chip { background: var(--white); color: var(--text); }
+.note__actions .chip:hover { background: var(--surface-hover); }
 .note strong { display: block; font-weight: 500; color: var(--text); }
 .note span { color: var(--chip-text); }
 .note--alert svg { color: var(--alert); }
 .note--ok svg { color: var(--ok); }
-.note .link { display: inline; color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
-.note .link:hover { text-decoration-thickness: 2px; }
 .done-line { margin: 0; font-size: var(--text-sm); color: var(--muted); }
 .done-line strong { color: var(--text); font-weight: 500; }
 
@@ -175,7 +183,15 @@ kbd { font-family: var(--mono); font-size: var(--text-xs); line-height: 1; paddi
 .pair label { font-size: var(--text-xs); color: var(--muted); }
 .pair .input { margin-top: var(--space-1); }
 
+/* State changes: the message line and actions crossfade; the Saved badge pops in.
+   The card and screenshot stay still. */
+.fade-in { animation: fade-in 150ms ease both; }
+.pop-in { animation: pop-in 200ms ease both; }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pop-in { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+
 @media (prefers-reduced-motion: reduce) {
+  .fade-in, .pop-in { animation: none; }
   .spinner, .progress span { animation: none; }
   .progress span { width: 100%; opacity: .4; }
   .button, .disc, .chip, .tag, .name, .card { transition: none; }

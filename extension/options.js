@@ -50,7 +50,7 @@ $('form').addEventListener('submit', async (e) => {
     return;
   }
   test.disabled = true;
-  say('wait', 'Testing…', `Reading ${v.repo} on "${v.branch}".`);
+  say('wait', 'Testing…', `Reading ${v.repo} on ${v.branch}.`);
   try {
     const info = await createClient(v).check();
     await saveSettings(v);
@@ -58,7 +58,7 @@ $('form').addEventListener('submit', async (e) => {
     branch.value = v.branch;
     const b = info.bookmarks === 1 ? 'bookmark' : 'bookmarks';
     const f = info.folders === 1 ? 'folder' : 'folders';
-    say('ok', `Connected to ${info.fullName}.`, `${info.bookmarks} ${b} and ${info.folders} ${f} found on "${v.branch}". You can close this tab.`);
+    say('ok', `Connected to ${info.fullName}.`, `${info.bookmarks} ${b} and ${info.folders} ${f} found on ${v.branch}. You can close this tab.`);
   } catch (err) {
     say('alert', 'Not saved.', err.message);
   } finally {
