@@ -161,8 +161,8 @@ export function tagSlug(tag) {
   return String(tag).trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
-// Items added within the last 14 days get a "New" chip.
-export function isNew(added, now = Date.now()) {
+// Items added within the last 14 days (or `days`) get a "New" chip.
+export function isNew(added, now = Date.now(), days = 14) {
   if (!added) return false;
   // "YYYY-MM-DD" is read as a local date (Date.parse would take it as UTC midnight,
   // which is still in the future for part of that day east of Greenwich).
@@ -170,7 +170,7 @@ export function isNew(added, now = Date.now()) {
   const t = m ? new Date(+m[1], +m[2] - 1, +m[3]).getTime() : Date.parse(added);
   if (Number.isNaN(t)) return false;
   const age = now - t;
-  return age >= 0 && age <= 14 * 24 * 60 * 60 * 1000;
+  return age >= 0 && age <= days * 24 * 60 * 60 * 1000;
 }
 
 // Find the display text of a tag from its slug (first match in the data).

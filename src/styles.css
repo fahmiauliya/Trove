@@ -4004,12 +4004,13 @@ body.is-canvas {
 }
 
 .bm-pill[aria-pressed='true'] .bm-pill__n {
-  color: var(--bm-sep);
+  color: rgba(255, 255, 255, 0.7);
 }
 
-.bm-pill.is-zero,
-.bm-pill.is-zero .bm-pill__n {
-  color: var(--bm-label);
+/* A page type with no bookmarks yet: kept in place, muted. */
+.bm-pills .bm-pill.is-zero:not([aria-pressed='true']),
+.bm-pills .bm-pill.is-zero:not([aria-pressed='true']) .bm-pill__n {
+  color: var(--muted);
 }
 
 /* Tags that are on: black chips with × and Clear all. */

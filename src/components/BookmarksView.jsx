@@ -6,7 +6,7 @@ import { preloadItems } from './PreviewImage.jsx';
 import { ActiveTags, EmptyResult, FiltersButton, FiltersPanel, FiltersSheetBody, PhoneTypeRow, SortMenu, TypePills } from './BookmarkFilters.jsx';
 import { CheckIcon16, DownloadIcon, LinkIcon, OpenIcon, SaveIcon, SavedIcon } from './BookmarkIcons.jsx';
 import { linkEntries, useCardMenu } from './CardMenu.jsx';
-import { countItems, folderBookmarks, folderChildren, folderCountLabel, folderPath, isFolder, itemForNode, tagLabel, tagSlug as slugOf, walkBookmarks } from '../lib/references.js';
+import { countItems, isNew, folderBookmarks, folderChildren, folderCountLabel, folderPath, isFolder, itemForNode, tagLabel, tagSlug as slugOf, walkBookmarks } from '../lib/references.js';
 import { activeCount, bookmarksUnder, clearAll, clearTypes, indexOrder, isFiltering, matches, pageTypeOf, setSaved, sortItems, tagCounts, toggle, typeCounts, typeLabel } from '../lib/bookmarkFilters.js';
 import { FLAGS } from '../lib/flags.js';
 import { toggleSaved, useSaved } from '../lib/saved.js';
@@ -185,6 +185,9 @@ export default function BookmarksView({ tab, folderIds, filter, setFilter, onOpe
   const items = filtering
     ? sortItems(scope.filter((it) => matches(it, filter, savedSet)), filter.sort)
     : sortItems(folderBookmarks(current).map(itemForNode).filter(Boolean), filter.sort);
+  // "New": added in the last 7 days, and never on every tile at once.
+  const fresh = new Set(items.filter((it) => isNew(it.added, Date.now(), 7)).map((it) => it.key));
+  if (fresh.size === items.length) fresh.clear();
   const total = current === tab ? countItems(tab) : scope.length;
   const countText = filtering ? `${items.length} of ${total} bookmark${total === 1 ? '' : 's'}` : current === tab ? `${total} bookmarks` : folderCountLabel(current);
   const tagsInScope = useMemo(() => tagCounts(scope), [scope]);
@@ -300,6 +303,7 @@ export default function BookmarksView({ tab, folderIds, filter, setFilter, onOpe
               key={it.key}
               item={it}
               index={k}
+              fresh={fresh.has(it.key)}
               where={filtering && it.folderNames.length ? `in ${it.folderNames.join(' / ')}` : null}
               activeTags={filter.tags}
               onToggleTag={on.toggleTag}
@@ -354,7 +358,7 @@ export default function BookmarksView({ tab, folderIds, filter, setFilter, onOpe
       </div>
 
       <div className="bm-pills bm-types bm-desk" role="group" aria-label="Page type">
-        <TypePills filter={filter} onToggleType={on.toggleType} onAll={on.allTypes} />
+        <TypePills filter={filter} onToggleType={on.toggleType} onAll={on.allTypes} counts={typeCountsNow} showCounts={false} />
       </div>
       <div className="bm-ptools">
         <FiltersButton count={n} expanded={sheet === 'filters'} onClick={() => setSheet('filters')} />

@@ -21,7 +21,9 @@ export function FiltersButton({ count, expanded, onClick, className = '' }) {
   );
 }
 
-export function TypePills({ filter, onToggleType, onAll, counts = null, withAll = true }) {
+// With `counts`, a type with no bookmarks keeps its place but is drawn muted;
+// choosing it shows the empty result. `showCounts` adds the number to each pill.
+export function TypePills({ filter, onToggleType, onAll, counts = null, showCounts = true, withAll = true }) {
   return (
     <>
       {withAll && (
@@ -30,9 +32,16 @@ export function TypePills({ filter, onToggleType, onAll, counts = null, withAll 
         </button>
       )}
       {PAGE_TYPES.map(([id, label]) => (
-        <button key={id} type="button" className={`bm-pill${counts && !counts[id] ? ' is-zero' : ''}`} aria-pressed={filter.types.includes(id)} onClick={() => onToggleType(id)}>
+        <button
+          key={id}
+          type="button"
+          className={`bm-pill${counts && !counts[id] ? ' is-zero' : ''}`}
+          aria-pressed={filter.types.includes(id)}
+          title={counts && !counts[id] ? 'No bookmarks yet' : undefined}
+          onClick={() => onToggleType(id)}
+        >
           {label}
-          {counts && <span className="bm-pill__n">{counts[id]}</span>}
+          {counts && showCounts && <span className="bm-pill__n">{counts[id]}</span>}
         </button>
       ))}
     </>

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import PreviewImage, { imageState } from './PreviewImage.jsx';
 import { useLongPress } from './CardMenu.jsx';
 import { CheckIcon16, DownloadIcon, ImgIcon, LinkIcon, MoreIcon, OpenIcon, SaveIcon, SavedIcon } from './BookmarkIcons.jsx';
-import { getSlug, isNew, tagSlug } from '../lib/references.js';
+import { getSlug, tagSlug } from '../lib/references.js';
 import { addRecent } from '../lib/search.js';
 import { pageTypeOf, typeLabel } from '../lib/bookmarkFilters.js';
 import { FLAGS } from '../lib/flags.js';
@@ -36,7 +36,9 @@ export function placeActs(tile) {
   const s = top.getBoundingClientRect();
   // A single-picture tile's media is the centred picture itself.
   const m = tile.classList.contains('bm--single') ? s : media.getBoundingClientRect();
-  const y = Math.max(8, Math.min(NAV_CLEAR - m.top, m.height - GROUP_H - 16));
+  // While the tile is still rising in, its 8px offset is not where it will rest.
+  const rising = parseFloat(getComputedStyle(tile).translate.split(' ')[1]) || 0;
+  const y = Math.max(8, Math.min(NAV_CLEAR - (m.top - rising), m.height - GROUP_H - 16));
   acts.style.top = `${Math.round(m.top - t.top + y)}px`;
   acts.style.left = `${Math.round(s.left - t.left + 8)}px`;
   acts.style.width = `${Math.round(s.width - 16)}px`;
@@ -110,7 +112,7 @@ function Capture({ src, item, top = false, eager = false, className = '' }) {
   );
 }
 
-export default function BookmarkTile({ item, index = 0, where = null, activeTags = [], onToggleTag, onMoreTags, onSheet, onMenu }) {
+export default function BookmarkTile({ item, index = 0, fresh = false, where = null, activeTags = [], onToggleTag, onMoreTags, onSheet, onMenu }) {
   const ref = useRef(null);
   const sections = Array.isArray(item.sections) ? item.sections : [];
   const multi = sections.length > 1;
@@ -118,7 +120,6 @@ export default function BookmarkTile({ item, index = 0, where = null, activeTags
   const tags = item.tags || [];
   const shown = tags.slice(0, 3);
   const rest = tags.slice(3);
-  const fresh = isNew(item.added);
   const type = typeLabel(pageTypeOf(item));
   const saved = useSaved();
   const isSaved = saved.has(item.key);
@@ -142,6 +143,7 @@ export default function BookmarkTile({ item, index = 0, where = null, activeTags
       data-key={item.key}
       onPointerEnter={place}
       onFocus={place}
+      onAnimationEnd={place}
       onContextMenu={onMenu ? (e) => onMenu(e, item) : undefined}
       {...press}
     >
