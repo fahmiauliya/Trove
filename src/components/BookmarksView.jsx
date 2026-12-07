@@ -49,7 +49,7 @@ function useRise(ref, key) {
   useEffect(() => {
     const root = ref.current;
     if (!root) return undefined;
-    const tiles = [...root.querySelectorAll('.bm, .ftile')];
+    const tiles = [...root.querySelectorAll('.bm, .bm-ftile')];
     if (typeof IntersectionObserver === 'undefined') {
       tiles.forEach((t) => t.classList.add('is-in'));
       return undefined;
@@ -79,7 +79,7 @@ function FolderTile({ folder, onOpen }) {
   return (
     <button
       type="button"
-      className="ftile"
+      className="bm-ftile"
       onClick={onOpen}
       onPointerEnter={() => {
         clearTimeout(timer.current);
@@ -89,12 +89,12 @@ function FolderTile({ folder, onOpen }) {
       onFocus={warm}
       aria-label={`${folder.name} folder, ${count}`}
     >
-      <span className="ftile__art">
+      <span className="bm-ftile__art">
         <FolderArt folder={folder} />
       </span>
-      <span className="ftile__text">
-        <span className="ftile__name">{folder.name}</span>
-        <span className="ftile__count">{count}</span>
+      <span className="bm-ftile__text">
+        <span className="bm-ftile__name">{folder.name}</span>
+        <span className="bm-ftile__count">{count}</span>
       </span>
     </button>
   );
@@ -300,7 +300,7 @@ export default function BookmarksView({ tab, folderIds, filter, setFilter, onOpe
               key={it.key}
               item={it}
               index={k}
-              where={filtering ? `in ${it.folderNames.length ? it.folderNames.join(' / ') : tab.label}` : null}
+              where={filtering && it.folderNames.length ? `in ${it.folderNames.join(' / ')}` : null}
               activeTags={filter.tags}
               onToggleTag={on.toggleTag}
               onMoreTags={moreTags}
