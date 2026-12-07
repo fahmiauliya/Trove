@@ -1,3 +1,5 @@
+import { bestJoin, joinWindow, JUMP, repeatAtJoin, stuckTiles, toGrey } from './seams.js';
+
 // The screenshot as a preview like the ones `npm run previews` makes:
 // 480 × 300 (16:10) WebP at quality 0.7. The capture is cropped to 16:10 from the
 // top (the first screen of the page), centred sideways, then scaled down.
@@ -10,16 +12,23 @@ export const TALL = { width: 960, height: 1440, quality: 0.75 };
 // How much of the page the tall picture holds, in CSS px, for a window `viewW` wide.
 export const tallPageHeight = (viewW) => Math.round((viewW * TALL.height) / TALL.width);
 
-// Where to scroll for each frame of a stitched tall capture: one screen at a time from
-// the top until `tallPageHeight` (or the end of the page) is covered. The last frame
-// stops at the end of the page, so frames can overlap there. Returns { targets, height }
-// with `height` the CSS px of page the picture will hold.
+// Where to scroll for each frame of a stitched tall capture: two thirds of a screen at
+// a time from the top until `tallPageHeight` (or the end of the page) is covered, as
+// the backfill does. The last third of each frame overlaps the next one, and the join
+// goes where both agree (frameJoins), under anything that stayed put in the window.
+// The last frame stops at the end of the page. Returns { targets, height, step } with
+// `height` the CSS px of page the picture will hold.
+export const frameStep = (viewH) => Math.round((viewH * 2) / 3);
 export function tallFrames(pageH, viewH, viewW) {
   const height = Math.min(pageH, tallPageHeight(viewW));
   const maxScroll = Math.max(0, pageH - viewH);
+  const step = frameStep(viewH);
   const targets = [];
-  for (let y = 0; y < height; y += viewH) targets.push(Math.min(y, maxScroll));
-  return { targets: [...new Set(targets)], height };
+  for (let y = 0; ; y += step) {
+    targets.push(Math.min(y, maxScroll));
+    if (y + viewH >= height || y >= maxScroll) break;
+  }
+  return { targets: [...new Set(targets)], height, step };
 }
 
 // Where each frame goes in the tall picture. `frames` are [{ y }]: how far the page
@@ -27,29 +36,116 @@ export function tallFrames(pageH, viewH, viewW) {
 // `dpr` times the window's `viewW` × `viewH`. The first frame is drawn whole, fixed
 // headers and all. With a `box` (the scrolling container's place in the window, see
 // scrollerBox in page.js) the later frames give only that box, since what is around it
-// doesn't move; without one they are drawn whole, one under the other. A later frame
-// drawn over an earlier one (the last screen stops at the end of the page) has the
-// same page under it. Returns { width, height, ops: [{ k, sx, sy, sw, sh, dx, dy, dw, dh }] }
-// for drawImage(frame k, …).
-export function tallLayout({ frames, viewW, viewH, dpr = 1, box = null, height }) {
+// doesn't move; without one they are drawn whole. Frames are drawn in order, each over
+// the one before from its join down: `joins[k]` is the row (CSS px of the picture)
+// where frame k takes over (see frameJoins); without joins a frame is drawn from its
+// top. Returns { width, height, ops: [{ k, sx, sy, sw, sh, dx, dy, dw, dh }] } for
+// drawImage(frame k, …).
+export function tallLayout({ frames, viewW, viewH, dpr = 1, box = null, height, joins = [] }) {
   const s = TALL.width / viewW;
   const y0 = frames[0]?.y || 0;
   const ops = frames.map((f, k) => {
     const r = k === 0 || !box ? { x: 0, y: 0, w: viewW, h: viewH } : box;
     const shift = k === 0 ? 0 : f.y - y0;
+    const top = r.y + shift; // the picture row of the frame's first row
+    const cut = k > 0 && joins[k] != null ? Math.max(0, Math.min(r.h, Math.round(joins[k] - top))) : 0;
     return {
       k,
       sx: Math.round(r.x * dpr),
-      sy: Math.round(r.y * dpr),
+      sy: Math.round((r.y + cut) * dpr),
       sw: Math.round(r.w * dpr),
-      sh: Math.round(r.h * dpr),
+      sh: Math.round((r.h - cut) * dpr),
       dx: Math.round(r.x * s),
-      dy: Math.round((r.y + shift) * s),
+      dy: Math.round((top + cut) * s),
       dw: Math.round(r.w * s),
-      dh: Math.round(r.h * s),
+      dh: Math.round((r.h - cut) * s),
     };
   });
   return { width: TALL.width, height: Math.round(height * s), ops };
+}
+
+// The rows of the picture (CSS px) each frame's part covers: [top, bottom). The part is
+// the container's box (the whole window without one), in the first frame too: what
+// is around a container is no page.
+export function frameSpans(frames, { viewW, viewH, box = null }) {
+  const r = box || { x: 0, y: 0, w: viewW, h: viewH };
+  const y0 = frames[0]?.y || 0;
+  return frames.map((f) => [r.y + f.y - y0, r.y + f.y - y0 + r.h]);
+}
+
+// A part of a bitmap as grey bytes, `outW` × `outH` (see toGrey in seams.js).
+function greyOf(bitmap, sx, sy, sw, sh, outW, outH) {
+  const c = new OffscreenCanvas(Math.max(1, outW), Math.max(1, outH));
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(bitmap, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  return toGrey(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
+}
+
+// Where each frame takes over from the one before, as the backfill does: inside their
+// overlap, under anything that stayed put in the window between them (stuckTiles: a
+// nav drawn in a canvas, which hideFixed can't hide), on the row where both frames
+// agree best (bestJoin). Returns { joins: [row | null], diffs, stuck: [window points] }.
+export function frameJoins(bitmaps, frames, { viewW, viewH, dpr, box = null }) {
+  const spans = frameSpans(frames, { viewW, viewH, box });
+  const r = box || { x: 0, y: 0, w: viewW, h: viewH };
+  const Q = 4; // the stuck check works at a quarter of the CSS px
+  const quarter = (k) => greyOf(bitmaps[k], r.x * dpr, r.y * dpr, r.w * dpr, r.h * dpr, Math.round(r.w / Q), Math.round(r.h / Q));
+  const joins = [null];
+  const diffs = [0];
+  const stuck = [];
+  let prevQ = frames.length > 1 ? quarter(0) : null;
+  for (let k = 1; k < frames.length; k += 1) {
+    const curQ = quarter(k);
+    const tiles = stuckTiles(prevQ, curQ, Math.round(r.w / Q), Math.round(r.h / Q));
+    prevQ = curQ;
+    for (const t of tiles) stuck.push({ x: r.x + (t.x + t.w / 2) * Q, y: r.y + (t.y + t.h / 2) * Q });
+    // In CSS px from the top of the frame's part (the box).
+    const inFrame = tiles.map((t) => ({ y: t.y * Q, h: t.h * Q }));
+    const win = joinWindow({ prev: spans[k - 1], cur: spans[k], after: joins[k - 1] ?? -Infinity, stuck: inFrame });
+    const n = win.hi - win.lo;
+    if (n < 24) {
+      joins.push(win.lo);
+      diffs.push(null);
+      continue;
+    }
+    // The overlap rows of both frames, one grey row per CSS px, an eighth as wide.
+    const rows = (j) => greyOf(bitmaps[j], r.x * dpr, (r.y + win.lo - spans[j][0]) * dpr, r.w * dpr, n * dpr, Math.round(r.w / 8), n);
+    const best = bestJoin(rows(k - 1), rows(k), Math.round(r.w / 8), n);
+    joins.push(win.lo + best.row);
+    diffs.push(best.diff);
+  }
+  return { joins, diffs, stuck };
+}
+
+// How many frames to keep and how tall the picture is (CSS px). When no join agrees
+// anywhere (every bestJoin diff at or over JUMP), the page is a scene that doesn't
+// scroll with it (Active Theory's WebGL) and every join would show as a seam: the
+// picture ends at the first join, the first screen. One join that jumps among joins
+// that agree (an animation caught mid-way) keeps all the frames: one seam costs less
+// than the rest of the page.
+export function cutAtJump(diffs, joins, height) {
+  const known = diffs.filter((d, i) => i > 0 && d != null);
+  if (!known.length || known.some((d) => d < JUMP)) return { keep: diffs.length, height, cut: null };
+  return { keep: 1, height: Math.min(height, joins[1]), cut: joins[1] };
+}
+
+// The seam check over every join, as the backfill does: { stuck: [window points of
+// things that stayed put], repeats: [joins under which a block shows twice], jumps:
+// [joins where the frames agreed nowhere: an offset or a brightness jump], faults }.
+export function seamFaults(source, { viewW, height, joins, diffs, stuck }) {
+  const Q = 4;
+  const w = Math.round(viewW / Q);
+  const h = Math.round(height / Q);
+  const all = greyOf(source, 0, 0, source.width, source.height, w, h);
+  const repeats = [];
+  const jumps = [];
+  for (let k = 1; k < joins.length; k += 1) {
+    const at = joins[k];
+    if (at == null || at >= height) continue;
+    if (repeatAtJoin(all, w, h, Math.round(at / Q)) >= 0) repeats.push(at);
+    if (diffs[k] != null && diffs[k] >= JUMP) jumps.push(at);
+  }
+  return { stuck, repeats, jumps, faults: (stuck.length ? 1 : 0) + repeats.length + jumps.length };
 }
 
 // The frames (PNG data URLs from captureVisibleTab) stitched into the tall picture on an
@@ -57,14 +153,24 @@ export function tallLayout({ frames, viewW, viewH, dpr = 1, box = null, height }
 // px of page the frames cover, which can be more than the picture holds: long runs of
 // one flat colour below the first screen are cut out (trimPlan) and the page under
 // them moves up. Around a container, the rows under the first screen take the colour
-// of the first frame's bottom-left corner. Returns { base64, dataUrl, size, flat,
-// band, edge, trimmed, more, w, h }: `more` says the picture is short of 1440 rows
-// after a cut, so more of the page would fill it.
-export async function stitchTall(frames, { viewW, viewH, box = null, height }) {
-  const bitmaps = await Promise.all(frames.map(async (f) => createImageBitmap(await (await fetch(f.png)).blob())));
+// of the first frame's bottom-left corner. Frames overlap and are joined where both
+// agree (frameJoins), and every join is checked (seamFaults). Returns { base64,
+// dataUrl, size, flat, band, edge, trimmed, more, w, h, seams, joins }: `more` says the
+// picture is short of 1440 rows after a cut, so more of the page would fill it.
+export async function stitchTall(allFrames, { viewW, viewH, box = null, height: wanted }) {
+  const bitmaps = await Promise.all(allFrames.map(async (f) => createImageBitmap(await (await fetch(f.png)).blob())));
   const dpr = bitmaps[0].width / viewW;
   const scale = TALL.width / viewW;
-  const plan = tallLayout({ frames, viewW, viewH, dpr, box, height });
+  const seam = frameJoins(bitmaps, allFrames, { viewW, viewH, dpr, box });
+  // A join where the two frames agree nowhere would show (an offset, a jump in tone):
+  // the picture ends at the first join instead (cutAtJump).
+  const jump = cutAtJump(seam.diffs, seam.joins, wanted);
+  const allDiffs = seam.diffs.slice(1).map((d) => (d == null ? null : Math.round(d * 10) / 10));
+  const { keep, height } = jump;
+  const frames = allFrames.slice(0, keep);
+  seam.joins = seam.joins.slice(0, keep);
+  seam.diffs = seam.diffs.slice(0, keep);
+  const plan = tallLayout({ frames, viewW, viewH, dpr, box, height, joins: seam.joins });
   const source = new OffscreenCanvas(plan.width, plan.height);
   const ctx = source.getContext('2d', { willReadFrequently: true });
   ctx.imageSmoothingEnabled = true;
@@ -77,6 +183,7 @@ export async function stitchTall(frames, { viewW, viewH, box = null, height }) {
   ctx.fillRect(0, 0, plan.width, plan.height);
   for (const op of plan.ops) ctx.drawImage(bitmaps[op.k], op.sx, op.sy, op.sw, op.sh, op.dx, op.dy, op.dw, op.dh);
   for (const b of bitmaps) b.close();
+  const seams = frames.length > 1 ? seamFaults(source, { viewW, height, ...seam }) : { stuck: [], repeats: [], jumps: [], faults: 0 };
 
   const all = ctx.getImageData(0, 0, plan.width, plan.height).data;
   const cut = trimPlanAt(flatRows(all, plan.width, plan.height), scale, TALL.height);
@@ -89,7 +196,7 @@ export async function stitchTall(frames, { viewW, viewH, box = null, height }) {
     at += to - from;
   }
   const pixels = out.getImageData(0, 0, plan.width, outH).data;
-  const flat = isFlat(pixels);
+  const flat = isFlat(pixels, TALL_FLAT);
   const band = emptyBand(pixels, plan.width, outH);
   const edge = edgeColour(pixels, plan.width, outH);
   const blob = await canvas.convertToBlob({ type: 'image/webp', quality: TALL.quality });
@@ -109,6 +216,12 @@ export async function stitchTall(frames, { viewW, viewH, box = null, height }) {
     more: cut.cuts > 0 && outH < TALL.height,
     w: plan.width,
     h: outH,
+    seams,
+    // Where the picture ended at a jump (null when it didn't): the caller retakes once,
+    // since a fade-in still running can make one take jump where the next agrees.
+    jumpCut: jump.cut,
+    joins: seam.joins.slice(1),
+    diffs: allDiffs, // every join's, those past a jump cut too
   };
 }
 
@@ -178,6 +291,11 @@ export function nearlySame(a, b, limit = 2) {
 // public/previews: Immersive Garden's loading screen is 99.9 %, its pale home page
 // 95 %, and the sparsest real page (Time Re:imagined, white type on black) 98.4 %.
 export const FLAT = { share: 0.99, tolerance: 8 };
+// The tall picture is twice as wide, so thin type covers a smaller share of it: Time
+// Re:imagined's dark lobby is 99.2 % one colour at 960 px and was turned away as blank.
+// A loading screen is still well above this (Immersive Garden's: 99.9 %); none of the
+// 88 tall pictures in public/previews comes near it.
+export const TALL_FLAT = { share: 0.997, tolerance: 8 };
 
 export function isFlat(rgba, opts = FLAT) {
   const { share = FLAT.share, tolerance = FLAT.tolerance } = opts;

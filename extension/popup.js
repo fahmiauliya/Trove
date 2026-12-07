@@ -24,6 +24,7 @@ import {
 import { createClient } from './lib/github.js';
 import { captureSettled, retakeShot, screenshotToWebp } from './lib/image.js';
 import { captureTab as captureWindow, withoutConsent as cleanWhile } from './lib/tall.js';
+import { SAVE_PREFIX } from './lib/saves.js';
 import { getSettings } from './lib/settings.js';
 
 // The public site (Vercel deploys it from main).
@@ -564,7 +565,8 @@ function renderMessages() {
     else if (e.kind === 'token' && fromFile()) note('alert', ICON.lock, 'GitHub didn’t accept the token.', ['The token in extension/config.local.json may have expired or lost access to the Trove repo. Put a new one in that file, then reload the extension.']);
     else if (e.kind === 'token') note('alert', ICON.lock, 'GitHub didn’t accept the token.', ['It may have expired or lost access to the Trove repo.']);
     else if (e.kind === 'access') note('alert', ICON.lock, 'The token can’t write to the Trove repo.', [fromFile() ? 'The token in extension/config.local.json needs Contents: Read and write on that repository.' : 'Give it Contents: Read and write on that repository.']);
-    else note('alert', ICON.alert, e.kind === 'branch' || e.kind === 'notfound' ? 'Check the settings.' : 'Something went wrong.', [e.message]);
+    else if (e.kind === 'interrupted') note('alert', ICON.alert, 'Not saved to GitHub.', [e.message]);
+    else note('alert', ICON.alert, e.kind === 'branch' || e.kind === 'notfound' ? 'Check the settings.' : 'Not saved. Something went wrong.', [e.message]);
   }
 }
 
@@ -700,11 +702,18 @@ async function retryTall() {
   else if (el.secs.contains(document.activeElement) || document.activeElement === document.body) focusPrimary();
 }
 
-// What a save sends with the preview: background.js adds the tall picture (waiting for
-// it when it is still coming); a failed one is left out. The edge colour is the
-// screenshot's until the tall picture's replaces it.
+// What a save sends with the preview. The tall picture goes with it when the popup
+// already has it: the copy in background.js is gone if Chrome stopped the worker in
+// the meantime (it does after about 30 s idle). While it is still coming, the tab goes
+// instead and background.js waits for it (or takes it again). A failed one is left
+// out. The edge colour is the screenshot's until the tall picture's replaces it.
 function shotsForSave() {
-  const tall = s.tall && s.tall.status !== 'failed' ? { tallTab: s.tab.id } : {};
+  const t = s.tall;
+  if (t?.status === 'ok' && t.webp?.dataUrl) {
+    const base64 = t.webp.dataUrl.slice(t.webp.dataUrl.indexOf(',') + 1);
+    return { tall: base64, trimmed: Boolean(t.webp.trimmed), edge: t.webp.edge || s.shotEdge || undefined };
+  }
+  const tall = t && t.status !== 'failed' ? { tallTab: s.tab.id, tallWindow: s.tab.windowId } : {};
   return { ...tall, edge: s.shotEdge || undefined };
 }
 
@@ -802,6 +811,59 @@ function focusPrimary() {
 
 // ---- saving -----------------------------------------------------------------
 
+// While it is open the popup holds a port to background.js, so a save that fails
+// after it closed gets a notification there (and one that fails while it is open does
+// not). Chrome drops the port when it stops the worker; it is opened again to save.
+let port = null;
+function holdPort() {
+  if (port || !s.url) return;
+  try {
+    port = chrome.runtime.connect({ name: 'popup' });
+    port.onDisconnect.addListener(() => { port = null; });
+    port.postMessage({ url: s.url });
+  } catch {
+    port = null;
+  }
+}
+
+// Esc (or Done) while a save is being handed over waits until it is written down:
+// from then on background.js runs it whether or not the popup is open.
+let handingOver = null;
+function closePopup() {
+  if (handingOver) handingOver.finally(() => window.close());
+  else window.close();
+}
+
+// Sends a save to background.js and waits for its answer. A save is first written down
+// (lib/saves.js): that write wakes the worker, so the save runs even if the popup is
+// closed right away and the worker had been stopped (before, Chrome dropped the message
+// and nothing happened). The answer can still fail to come: Chrome may stop the worker
+// before it replies ("The message port closed…"), which used to leave the popup on
+// Saving for good. Then the popup waits for the save a new worker is running, or asks
+// what became of it, and shows that.
+async function ask(msg) {
+  holdPort();
+  if (msg.type === 'save') {
+    msg.req.id = msg.req.id || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    handingOver = chrome.storage.local
+      .set({ [`${SAVE_PREFIX}${normalizeUrl(msg.req.url)}`]: { state: 'queued', req: msg.req, at: Date.now() } })
+      .catch((err) => console.warn('Trove: could not hand the save over', err?.message))
+      .finally(() => { handingOver = null; });
+    await handingOver;
+  }
+  try {
+    const res = await chrome.runtime.sendMessage(msg);
+    if (res) return res;
+  } catch (err) {
+    console.warn('Trove: no answer to the save', err?.message);
+  }
+  const later = await chrome.runtime.sendMessage({ type: 'wait', url: s.url }).catch(() => null);
+  if (later) return later;
+  const lost = await chrome.runtime.sendMessage({ type: 'failed', url: s.url }).catch(() => null);
+  if (lost?.error) return lost.error;
+  return { ok: false, kind: 'interrupted', message: 'The save did not finish: the extension stopped before GitHub answered. Try again.' };
+}
+
 async function save() {
   if (s.view === 'ready' && !s.name.trim()) return;
   if (el.tagInput.value.trim()) addTag(el.tagInput.value);
@@ -820,8 +882,7 @@ async function save() {
   };
   s.view = 'saving';
   render();
-  const res = await chrome.runtime.sendMessage({ type: 'save', req });
-  finish(res, req);
+  finish(await ask({ type: 'save', req }), req);
 }
 
 function finish(res, req) {
@@ -847,8 +908,7 @@ function finish(res, req) {
 async function resave() {
   s.view = 'saving';
   render();
-  const res = await chrome.runtime.sendMessage({ type: 'resave', url: s.url }).catch(() => null);
-  finish(res, null);
+  finish(await ask({ type: 'resave', url: s.url }), null);
 }
 
 // Open in Trove: the bookmark's own page. Just saved, it is live after the site
@@ -896,7 +956,7 @@ el.primary.addEventListener('click', () => {
   else primaryAction();
 });
 el.secondary.addEventListener('click', () => {
-  if (s.view === 'saved') window.close();
+  if (s.view === 'saved') closePopup();
   else if (s.view === 'already' && isDirty()) save();
 });
 el.settings.addEventListener('click', () => chrome.runtime.openOptionsPage());
@@ -934,7 +994,7 @@ document.addEventListener('keydown', (e) => {
       render();
       return;
     }
-    window.close();
+    closePopup();
     return;
   }
   if (e.key !== 'Enter' || e.isComposing) return;
@@ -984,6 +1044,7 @@ async function init() {
     focusInCode(el.primary);
     return;
   }
+  holdPort();
   render();
   await capture();
   // The tall picture is taken in the background while GitHub loads and the owner picks

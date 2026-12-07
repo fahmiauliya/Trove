@@ -242,7 +242,8 @@
       "Scroll trigger",
       "Product"
     ],
-    "edge": "#422e25"
+    "tall": "/previews/cartier-com-fr-fr-watchesandwonders-tall.webp",
+    "edge": "#3a2d20"
   },
   {
     "type": "bookmark",
@@ -611,7 +612,7 @@
     "id": "time-reimagined",
     "name": "Time Reimagined",
     "url": "https://time-reimagined.heredesign.com/lobby",
-    "tags": [],
+    "tall": "/previews/time-reimagined-heredesign-com-lobby-tall.webp",
     "edge": "#000000"
   },
   {
@@ -1047,9 +1048,9 @@
       "Studio",
       "Scroll trigger"
     ],
-    "edge": "#8d688e",
-    "pageType": "portfolio",
-    "typeGuessed": true
+    "tall": "/previews/activetheory-net-work-tall.webp",
+    "edge": "#11151c",
+    "pageType": "portfolio"
   },
   {
     "type": "bookmark",
