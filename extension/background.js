@@ -14,6 +14,7 @@ import { normalizeUrl, planSave, planUpdate } from './lib/core.js';
 import { createClient } from './lib/github.js';
 import { getSettings } from './lib/settings.js';
 import { shootTall } from './lib/tall.js';
+import { listenForNotes, withPopupNote } from './lib/notes.js';
 
 const pending = new Map(); // normalised URL → Promise of the save result
 const talls = new Map(); // tab id → { url, status, k, n, webp, error, promise }
@@ -91,7 +92,7 @@ async function runSave(req) {
   const message = (entry) =>
     `${req.mode === 'update' ? 'Bookmark updated' : 'Bookmark'}: ${entry.name}\n\n${entry.url}\nSaved with the Trove extension.`;
   // req.tall: the tall picture's WebP bytes (base64), or nothing to keep the bookmark's as it is.
-  const res = await client.save({ plan, webp: req.webp || null, tall: req.tall || null, message });
+  const res = await client.save({ plan: withPopupNote(plan, req.note), webp: req.webp || null, tall: req.tall || null, message });
   await chrome.storage.local.set({ lastFolder: res.folderPath });
   return { ok: true, entry: res.entry, folderPath: res.folderPath, commitSha: res.commitSha, branch: settings.branch, repo: settings.repo };
 }
@@ -124,6 +125,9 @@ function save(req) {
   pending.set(key, job);
   return job;
 }
+
+// Notes from the site's bookmark page (lib/notes.js).
+listenForNotes();
 
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   switch (msg?.type) {

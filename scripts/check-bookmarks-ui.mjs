@@ -157,6 +157,123 @@ try {
     check((await page.locator('.bsheet').count()) === 0, `Esc closes the sheet at ${width}`);
     await ctx.close();
   }
+
+  // ---- The bookmark page (/bookmarks/<id>) ----
+  // Notes are seeded through the owner's "not yet live" copy in localStorage (the same
+  // path a saved note takes), so the real data file stays as it is.
+  const seed = (notes) => (n) => {
+    localStorage.setItem('trove:notes-pending', JSON.stringify({ linear: { notes: n, at: Date.now() } }));
+  };
+  const NOTES = [
+    { id: 'p1', text: 'Saved from the popup: calm dark hero', date: '2026-12-07' },
+    { id: 'a1', text: 'Headline in two tones, first line grey', date: '2026-12-07', x: 8, y: 12 },
+    { id: 'a2', text: 'Product screenshot sits right under the fold', date: '2026-12-07', x: 70, y: 30 },
+    { id: 'a3', text: 'Logo row in grey under the product picture', date: '2026-12-07', x: 99, y: 0 },
+  ];
+  {
+    // From a card: its page, then Back returns to the same filters and scroll spot.
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.goto(`${base}?sort=oldest#bookmarks`);
+    await page.waitForSelector('.bm-grid');
+    const card = page.locator('.bm__name').nth(7);
+    await card.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
+    const before = await page.evaluate(() => ({ y: window.scrollY, href: location.href }));
+    const name = await card.textContent();
+    await card.click();
+    await page.waitForSelector('.bp-intro h1');
+    check(/\/bookmarks\/[^/?#]+$/.test(new URL(page.url()).pathname) && (await page.textContent('.bp-intro h1')) === name, 'a card opens its own page at /bookmarks/<id>', page.url());
+    await page.click('.bp-back');
+    await page.waitForSelector('.bm-grid');
+    await page.waitForTimeout(300);
+    const after = await page.evaluate(() => ({ y: window.scrollY, href: location.href }));
+    check(after.href === before.href && Math.abs(after.y - before.y) < 4, 'Back returns to the same filters and scroll spot', JSON.stringify({ before, after }));
+    await page.close();
+  }
+  {
+    // Visitor: notes to read, nothing to add.
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.addInitScript(seed(), NOTES);
+    await page.goto(`${base}bookmarks/linear`);
+    await page.waitForSelector('.bp-pin');
+    const v = await page.evaluate(() => ({
+      pins: document.querySelectorAll('.bp-pin').length,
+      add: [...document.querySelectorAll('.bp-dock button')].some((b) => b.textContent.includes('Add note')),
+      count: document.querySelector('.bp-dock .bp-count').textContent,
+      inside: [...document.querySelectorAll('.bp-pin')].every((p) => {
+        const r = p.getBoundingClientRect();
+        const s = document.querySelector('.bp-shot').getBoundingClientRect();
+        return r.left >= s.left - 0.5 && r.right <= s.right + 0.5 && r.top >= s.top - 0.5;
+      }),
+    }));
+    check(v.pins === 3 && v.count === '4' && !v.add, 'visitor: 3 pins, Notes 4 (one from the extension), no Add note', JSON.stringify(v));
+    check(v.inside, 'pins at the picture\'s edge stay inside it');
+    await page.click('.bp-pin >> nth=0');
+    check(await page.isVisible('.bp-pop .bp-card__text'), 'a pin opens its note in a card next to it');
+    check((await page.locator('.bp-pop [aria-label="Note actions"]').count()) === 0, 'visitor: no edit menu on the note');
+    await page.click('[aria-label="Next note"]');
+    check((await page.textContent('.bp-pop .bp-card__text')).startsWith('Product screenshot'), 'next goes to the following pin');
+    await page.keyboard.press('Escape');
+    await page.click('text=Notes');
+    const rows = await page.locator('.bp-list .bp-row').allTextContents();
+    check(rows.length === 4 && rows[0].includes('Saved from the popup') && (await page.locator('.bp-list .bp-row >> nth=0 >> .bp-num--pen').count()) === 1, 'the list shows the extension\'s note first, with a pen icon', JSON.stringify(rows));
+    await page.click('.bp-list .bp-row >> nth=3');
+    await page.waitForTimeout(700);
+    check(await page.evaluate(() => document.querySelector('.bp-pin.is-sel')?.textContent === '3'), 'a note in the list selects its pin');
+    await page.close();
+  }
+  {
+    // Owner (dev: ?owner=1): add, edit, delete with Undo.
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.addInitScript(seed(), NOTES);
+    await page.goto(`${base}bookmarks/linear?owner=1`);
+    await page.waitForSelector('.bp-pin');
+    const shot = await page.locator('.bp-shot').boundingBox();
+    await page.mouse.click(shot.x + shot.width * 0.5, shot.y + 400);
+    await page.waitForSelector('.bp-pop textarea');
+    check(await page.evaluate(() => document.activeElement?.tagName === 'TEXTAREA'), 'owner: a click on the picture opens a focused composer');
+    await page.keyboard.type('A new note from the check');
+    await page.keyboard.press('Meta+Enter');
+    await page.waitForTimeout(300);
+    check((await page.locator('.bp-pin').count()) === 4 && (await page.textContent('.bp-dock .bp-count')) === '5', 'owner: ⌘↵ saves the note and its pin appears');
+    await page.click('.bp-pin >> nth=0');
+    await page.click('.bp-pop [aria-label="Note actions"]');
+    await page.click('.bp-menu >> text=Delete');
+    check((await page.locator('.bp-pin').count()) === 3 && (await page.textContent('.bp-toast')).includes('Note deleted'), 'owner: Delete removes the note at once, with an Undo toast');
+    await page.click('.bp-toast__undo');
+    check((await page.locator('.bp-pin').count()) === 4, 'Undo brings the note back');
+    await page.close();
+  }
+  {
+    // Opened at a note (search's "Open at note"), and a page that is not live yet.
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.addInitScript(seed(), NOTES);
+    await page.goto(`${base}bookmarks/linear?note=2`);
+    await page.waitForSelector('.bp-pop');
+    check((await page.textContent('.bp-pop .bp-card__text')).startsWith('Product screenshot'), '?note=2 opens the page at pin 2');
+    await page.goto(`${base}bookmarks/not-there-yet?new=1`);
+    await page.waitForSelector('.bp-missing__box');
+    check((await page.textContent('.bp-missing__box')).includes('Adding this bookmark'), 'a page opened before it is live says "Adding this bookmark…"');
+    await page.close();
+  }
+  for (const width of [360, 390]) {
+    const ctx = await browser.newContext({ viewport: { width, height: 800 }, isMobile: true, hasTouch: true });
+    const page = await ctx.newPage();
+    await page.addInitScript(seed(), NOTES);
+    await page.goto(`${base}bookmarks/linear?owner=1`);
+    await page.waitForSelector('.bp-pin');
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    check(wide <= 0, `bookmark page: no sideways scroll at ${width}`, `${wide}px too wide`);
+    const small = await page.evaluate(() => [...document.querySelectorAll('.bp-dock a, .bp-dock button, .bp-mbar button')].map((b) => b.getBoundingClientRect()).filter((r) => r.height < 44).length);
+    check(small === 0, `bookmark page: bar buttons 44px tall at ${width}`);
+    await page.tap('.bp-dock [aria-label^="Notes"]');
+    await page.waitForSelector('.bp-sheet .bp-row');
+    check((await page.locator('.bp-sheet .bp-row').count()) === 4, `phone: Notes opens the list in a bottom sheet at ${width}`);
+    await page.tap('.bp-sheet .bp-row >> nth=1');
+    await page.waitForTimeout(700);
+    check(await page.isVisible('.bp-mcard'), `phone: a note in the sheet jumps to its pin and shows it above the bar at ${width}`);
+    await ctx.close();
+  }
 } finally {
   await browser.close();
   await server.close();

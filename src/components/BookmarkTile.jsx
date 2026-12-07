@@ -6,6 +6,7 @@ import { Card, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getSlug } from '../lib/references.js';
 import { addRecent } from '../lib/search.js';
+import { bookmarkPath, openBookmark } from '../lib/bookmarkRoute.js';
 import { pageTypeOf, typeLabel } from '../lib/bookmarkFilters.js';
 import { bestImageSrc, dataEdge, edgeColour, pictureLayouts } from '../lib/bookmarkPicture.js';
 
@@ -14,7 +15,7 @@ import { bestImageSrc, dataEdge, edgeColour, pictureLayouts } from '../lib/bookm
 // The picture is 2:3, edge to edge with 12px corners, always showing the page from
 // its top (see lib/bookmarkPicture.js for which picture). Nothing sits on it: no
 // tags, no New badge. Under it, 12px down, the name (16px, one line, the link,
-// stretched over the whole card) and the page type in grey.
+// stretched over the whole card, opens the bookmark's page) and the page type in grey.
 //
 // Desktop: hover or keyboard focus shades the picture from the top, underlines the
 // name and shows a glass group in the picture's top corners: Copy link and
@@ -173,7 +174,18 @@ export default function BookmarkTile({ item, index = 0, where = null, onCopy, on
 
       <CardFooter className="bm__foot px-0">
         <div className="bm__text">
-          <a className="bm__name" href={item.url} target="_blank" rel="noopener noreferrer" title={item.name} onClick={() => addRecent(`item:${item.key}`)}>
+          <a
+            className="bm__name"
+            href={bookmarkPath(item.id)}
+            title={item.name}
+            onClick={(e) => {
+              addRecent(`item:${item.key}`);
+              // A plain click opens the bookmark's page here; ⌘/Ctrl or middle click a new tab.
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+              e.preventDefault();
+              openBookmark(item);
+            }}
+          >
             {item.name}
           </a>
           <span className="bm__meta">

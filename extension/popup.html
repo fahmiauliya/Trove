@@ -53,6 +53,13 @@
       </div>
     </div>
 
+    <!-- An optional note: on the bookmark page it is listed first, with a pen icon (lib/notes.js). -->
+    <div class="notebox" id="note-box" hidden>
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 2.5 13.5 5.5 5.5 13.5H2.5V10.5z"/></svg>
+      <textarea id="note-input" rows="1" maxlength="280" placeholder="Add a note (optional)" aria-label="Note (optional). Enter saves, Shift+Enter starts a new line." spellcheck="true"></textarea>
+      <p class="notebox__text" id="note-text" hidden></p>
+    </div>
+
     <div class="progress" id="progress" aria-hidden="true" hidden><span></span></div>
     <p class="done-line" id="done" role="status" hidden></p>
     <div class="note" id="note" hidden></div>

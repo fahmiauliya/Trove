@@ -192,9 +192,9 @@ try {
     const a = i.getBoundingClientRect();
     const b = (i.id === 'shot' ? i : i.parentElement).getBoundingClientRect();
     const cs = getComputedStyle(i);
-    return Math.abs(a.width - b.width) < 1 && Math.abs(a.height - b.height) < 1 && Math.abs(a.width / a.height - 1.6) < (i.id === 'shot' ? 0.02 : 9) && cs.objectFit === 'cover' && cs.objectPosition.endsWith(' 0%');
+    return Math.abs(a.width - b.width) < 1 && Math.abs(a.height - b.height) < 1 && Math.abs(a.width / a.height - (document.querySelector('#popup.has-notebox') ? 2 : 1.6)) < (i.id === 'shot' ? 0.02 : 9) && cs.objectFit === 'cover' && cs.objectPosition.endsWith(' 0%');
   }));
-  ok((await slotFill()).join() === 'true,true', `both captures fill their slots (the top at 16:10), cover from the top: ${(await slotFill()).join(', ')}`);
+  ok((await slotFill()).join() === 'true,true', `both captures fill their slots (the top at 16:10, 2:1 beside the note box), cover from the top: ${(await slotFill()).join(', ')}`);
   ok(caps.cap && caps.slots === 1 && caps.imgs.join() === '960x1440', `the top and the tall picture (960 × 1440) show side by side (${JSON.stringify(caps)})`);
   const typeChips = () => popup.$$eval('#types .chip', (c) => c.map((x) => `${x.textContent.trim()}${x.getAttribute('aria-checked') === 'true' ? '*' : ''}`));
   ok((await typeChips()).join(' | ') === 'Landing* | Portfolio | Blog Post | 10 more' && !(await popup.isHidden('#type-guess')), `page type guessed from the address: ${(await typeChips()).join(' | ')}`);
@@ -258,6 +258,18 @@ try {
 
   const height = await shot(popup, '01-ready');
   ok(height < 600, `Ready is ${height}px tall (under Chrome's 600px cap)`);
+  ok(!(await popup.isHidden('#note-box')) && (await popup.getAttribute('#note-input', 'placeholder')) === 'Add a note (optional)', 'an empty “Add a note (optional)” box under the tags');
+
+  // The note box: Shift+Enter is a new line, the button reads Save with note, and the
+  // popup stays under 600px while it is three lines tall.
+  await popup.click('#note-input');
+  await popup.keyboard.type('The issue list feels instant.');
+  await popup.keyboard.press('Shift+Enter');
+  await popup.keyboard.type('Dark, calm, one accent.');
+  ok((await popup.inputValue('#note-input')) === 'The issue list feels instant.\nDark, calm, one accent.' && gh.refs.get(BRANCH) === headB, 'Shift+Enter in the note starts a new line (no save)');
+  ok((await view(popup)).startsWith('Save with note'), `with a note the button reads “${await view(popup)}”`);
+  const noteH = await shot(popup, '01d-ready-note');
+  ok(noteH <= 600, `typing a note: ${noteH}px tall (the screenshot gets smaller, Chrome's cap is 600px)`);
 
   // ---- 2. Saving → 3. Saved ----
   net.patchDelay = 1500;
@@ -267,18 +279,21 @@ try {
   ok(true, 'Save to Trove (clicked) shows the Saving state');
   const dim = await popup.evaluate(() => ({ shot: getComputedStyle(document.querySelector('#shot')).opacity, card: getComputedStyle(document.querySelector('#card')).opacity, name: getComputedStyle(document.querySelector('#name')).opacity }));
   ok(dim.shot === '1' && dim.card === '1' && dim.name === '0.72', `Saving dims the tags, name and path but not the screenshot (${JSON.stringify(dim)})`);
+  ok((await popup.evaluate(() => document.querySelector('#note-input').disabled)) && (await text(popup, '#done')) === 'Uploading the screenshot and saving your note.', `Saving locks the note: “${await text(popup, '#done')}”`);
   await shot(popup, '02-saving');
-  await popup.waitForFunction(() => document.querySelector('#primary').textContent.includes('See it in Trove'), null, { timeout: 15000 });
+  await popup.waitForFunction(() => document.querySelector('#primary').textContent.includes('Open in Trove'), null, { timeout: 15000 });
   net.patchDelay = 0;
   ok((await text(popup, '#done')) === 'Saved to Bookmarks as a Landing page on the bookmark-test branch. The live site only shows main.', `Saved: “${await text(popup, '#done')}”`);
   ok(await popup.evaluate(() => getComputedStyle(document.querySelector('#badge')).animationName === 'pop-in' && getComputedStyle(document.querySelector('#done')).animationName === 'fade-in'), 'the Saved badge pops in and the message crossfades');
-  ok((await popup.evaluate(() => document.activeElement.id)) === 'primary' && !(await ringShown(popup, '#primary')), 'after a clicked save, See it in Trove has focus with no ring at rest');
+  ok((await popup.evaluate(() => document.activeElement.id)) === 'primary' && !(await ringShown(popup, '#primary')), 'after a clicked save, Open in Trove has focus with no ring at rest');
+  ok((await text(popup, '#note-text')) === 'The issue list feels instant. Dark, calm, one accent.' && (await popup.isHidden('#note-input')), 'Saved shows the note under the card');
   await shot(popup, '03-saved');
   let head = gh.refs.get(BRANCH);
   ok(gh.commits.get(head).parents[0] === before, `one commit on ${BRANCH}: “${gh.commits.get(head).message.split('\n')[0]}”`);
   let json = JSON.parse(gh.blobs.get(gh.fileAt(head, BOOKMARKS_PATH)).content);
   const entry = json.at(-1);
   ok(entry.name === 'Linear' && entry.url === 'https://linear.app' && /^\d{4}-\d{2}-\d{2}$/.test(entry.added) && entry.tags.length === 2, `entry: ${JSON.stringify(entry)}`);
+  ok(entry.notes?.length === 1 && entry.notes[0].text === 'The issue list feels instant.\nDark, calm, one accent.' && entry.notes[0].date === entry.added && !('x' in entry.notes[0]), `the note is saved with the bookmark, without a spot: ${JSON.stringify(entry.notes)}`);
   const webp = Buffer.from(gh.blobs.get(gh.fileAt(head, 'public/previews/linear-app.webp')).content, 'base64');
   ok(webp.subarray(8, 12).toString() === 'WEBP', `public/previews/linear-app.webp is a WebP (${webp.length} bytes)`);
   writeFileSync(join(OUT, 'linear-app.webp'), webp);
@@ -287,14 +302,14 @@ try {
   ok(entry.pageType === 'landing' && entry.tall === '/previews/linear-app-tall.webp' && !entry.sections && tallBytes.subarray(8, 12).toString() === 'WEBP', `the entry carries the page type and the tall picture, committed as public/previews/linear-app-tall.webp (${Math.round(tallBytes.length / 1024)} KB)`);
   if (tallBytes.length) writeFileSync(join(OUT, 'linear-app-tall.webp'), tallBytes);
   writeFileSync(join(OUT, 'bookmarks.json'), `${JSON.stringify(json, null, 2)}\n`);
-  // After a save, Enter opens See it in Trove.
+  // After a save, Enter opens Open in Trove.
   await popup.keyboard.press('Enter').catch(() => {}); // the popup closes itself
   let trovePage;
   for (let i = 0; i < 50 && !trovePage; i += 1) {
     await wait(100);
     trovePage = context.pages().find((p) => p.url().includes('trove-collection'));
   }
-  ok(trovePage && trovePage.url().startsWith('https://trove-collection.vercel.app/?show=linear#bookmarks'), `See it in Trove opens ${trovePage?.url()}`);
+  ok(trovePage && trovePage.url() === 'https://trove-collection.vercel.app/bookmarks/linear?new=1', `Open in Trove opens ${trovePage?.url()}`);
   await trovePage?.close();
 
   // ---- 4. Already saved: edit and save changes ----
@@ -312,9 +327,9 @@ try {
   await popup.fill('#name', 'Linear app');
   ok((await popup.getAttribute('#secondary', 'aria-disabled')) === 'false', 'an edit wakes Save changes');
   await popup.press('#name', 'Enter');
-  await popup.waitForFunction(() => document.querySelector('#primary').textContent.includes('See it in Trove') && document.querySelector('#close:not([hidden])'), null, { timeout: 15000 });
+  await popup.waitForFunction(() => document.querySelector('#primary').textContent.includes('Open in Trove') && document.querySelector('#close:not([hidden])'), null, { timeout: 15000 });
   ok(/Changes saved/.test(await text(popup, '#done')), `Enter in the name field saves the changes: “${await text(popup, '#done')}”`);
-  ok((await ringShown(popup, '#primary')), 'after a keyboard save, the focused See it in Trove shows its ring');
+  ok((await ringShown(popup, '#primary')), 'after a keyboard save, the focused Open in Trove shows its ring');
   head = gh.refs.get(BRANCH);
   json = JSON.parse(gh.blobs.get(gh.fileAt(head, BOOKMARKS_PATH)).content);
   ok(json.at(-1).name === 'Linear app' && json.filter((n) => n.url === 'https://linear.app').length === 1, 'the entry was updated in place, not added twice');
@@ -487,6 +502,62 @@ try {
   await shot(popup, '01j-inner-scroll');
   await popup.close();
 
+  // ---- Notes from the site's bookmark page (content script trove-page.js) ----
+  {
+    // A stand-in for the site on a local dev server: the content script runs there.
+    const SITE_URL = 'http://127.0.0.1:5199/bookmarks/linear';
+    await context.route('http://127.0.0.1:5199/**', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Trove</title><p>Trove</p>' }));
+    await context.route('https://not-trove.test/**', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><p>Other site</p>' }));
+    // Says hello, then (with a change) sends it once it knows it is the owner's browser.
+    const pageTalk = (pg, op) => pg.evaluate((change) => new Promise((resolve) => {
+      const seen = {};
+      const id = `w${Math.random().toString(36).slice(2)}`;
+      let sent = false;
+      const done = () => {
+        clearTimeout(timer);
+        window.removeEventListener('message', on);
+        resolve(seen);
+      };
+      const timer = setTimeout(done, change ? 15000 : 2500);
+      const on = (e) => {
+        const d = e.data;
+        if (!d || d.source !== 'trove-extension') return;
+        if (d.type === 'owner') {
+          seen.owner = d.owner;
+          if (!change) done();
+          else if (!sent) {
+            sent = true;
+            window.postMessage({ source: 'trove-site', type: 'notes-write', id, op: change }, location.origin);
+          }
+        }
+        if (d.type === 'notes-result' && d.id === id) {
+          seen.result = d;
+          done();
+        }
+      };
+      window.addEventListener('message', on);
+      window.postMessage({ source: 'trove-site', type: 'hello' }, location.origin);
+    }), op);
+    const sitePage = await context.newPage();
+    await sitePage.goto(SITE_URL);
+    await sitePage.waitForTimeout(500);
+    const hello = await pageTalk(sitePage, null);
+    ok(hello.owner === true, 'on the Trove site the page learns “owner” (the token itself never reaches it)');
+    const beforeNote = gh.refs.get(BRANCH);
+    const added = await pageTalk(sitePage, { action: 'add', bookmarkId: 'linear', note: { id: 'e2e1', text: 'Pinned from the page', date: '2026-12-07', x: 40, y: 20 } });
+    const headNote = gh.refs.get(BRANCH);
+    const linearNow = JSON.parse(gh.blobs.get(gh.fileAt(headNote, BOOKMARKS_PATH)).content).find((n) => n.id === 'linear');
+    ok(added.result?.ok && headNote !== beforeNote && linearNow.notes.some((n) => n.id === 'e2e1' && n.x === 40 && n.y === 20), `a note added on the page is committed: “${gh.commits.get(headNote).message.split('\n')[0]}”`);
+    const removed = await pageTalk(sitePage, { action: 'delete', bookmarkId: 'linear', noteId: 'e2e1' });
+    const afterDel = JSON.parse(gh.blobs.get(gh.fileAt(gh.refs.get(BRANCH), BOOKMARKS_PATH)).content).find((n) => n.id === 'linear');
+    ok(removed.result?.ok && !afterDel.notes.some((n) => n.id === 'e2e1'), 'a note deleted on the page is removed from the repo');
+    await sitePage.goto('https://not-trove.test/');
+    await sitePage.waitForTimeout(500);
+    const other = await pageTalk(sitePage, null);
+    ok(other.owner === undefined, 'another site gets no answer (the content script runs on Trove only)');
+    await sitePage.close();
+  }
+
   // ---- 5. Errors ----
   tabId = await visit('https://example.com');
   popup = await openPopup(tabId);
@@ -500,7 +571,7 @@ try {
   await shot(popup, '05-error-network');
   net.offline = false;
   await popup.click('#primary');
-  await popup.waitForFunction(() => document.querySelector('#primary').textContent.includes('See it in Trove'), null, { timeout: 15000 });
+  await popup.waitForFunction(() => document.querySelector('#primary').textContent.includes('Open in Trove'), null, { timeout: 15000 });
   ok(true, 'Try again saves once the connection is back');
   await popup.close();
 
@@ -566,7 +637,7 @@ try {
   await shot(popup, '05b-error-after-close');
   const headBeforeRetry = gh.refs.get(BRANCH);
   await popup.click('#primary');
-  await popup.waitForFunction(() => document.querySelector('#primary').textContent.includes('See it in Trove'), null, { timeout: 15000 });
+  await popup.waitForFunction(() => document.querySelector('#primary').textContent.includes('Open in Trove'), null, { timeout: 15000 });
   {
     const h = gh.refs.get(BRANCH);
     const e = JSON.parse(gh.blobs.get(gh.fileAt(h, BOOKMARKS_PATH)).content).at(-1);
