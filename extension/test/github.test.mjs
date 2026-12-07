@@ -2,7 +2,7 @@
 // preview and the JSON, a retry when the branch moves, and clear errors.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createClient, fromBase64 } from '../lib/github.js';
+import { createClient, fromBase64, COMMIT_IDENTITY } from '../lib/github.js';
 import { planSave, BOOKMARKS_PATH } from '../lib/core.js';
 import { fakeGitHub, fileText, TOKEN } from './fake-github.mjs';
 
@@ -31,6 +31,15 @@ test('a save is one commit with the preview and the JSON on the chosen branch', 
 
   // One ref update only, and the token never leaves the Authorization header.
   assert.equal(gh.calls.filter((c) => c.method === 'PATCH').length, 1);
+  // The commit is authored and committed as Fahmi Auliya with the noreply email, never the token owner's profile.
+  const commitCall = gh.calls.find((c) => c.method === 'POST' && c.path === '/git/commits');
+  const payload = JSON.parse(commitCall.body);
+  const me = { name: 'Fahmi Auliya', email: '219526211+fahmiauliya@users.noreply.github.com' };
+  assert.deepEqual(payload.author, me);
+  assert.deepEqual(payload.committer, me);
+  assert.deepEqual(COMMIT_IDENTITY, me);
+  // GitHub updates a branch only at /git/refs/heads/… (plural): the singular path 404s.
+  assert.deepEqual(gh.calls.filter((c) => c.method === 'PATCH').map((c) => c.path), ['/git/refs/heads/bookmark-test']);
   for (const c of gh.calls) assert.ok(!String(c.body || '').includes(TOKEN));
 });
 

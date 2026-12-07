@@ -55,10 +55,12 @@ export function fakeGitHub({ branch = 'bookmark-test', status = {}, moveOnce = f
 
     if (method === 'GET' && path === '') return reply(200, { full_name: 'fahmiauliya/Trove', private: true, permissions: { push: true } });
     let m;
-    if ((m = /^\/git\/ref\/heads\/(.+)$/.exec(path))) {
-      const name = decodeURIComponent(m[1]);
+    // Like GitHub: GET works on /git/ref/heads/<name>, PATCH only on /git/refs/heads/<name>.
+    if ((m = /^\/git\/(ref|refs)\/heads\/(.+)$/.exec(path))) {
+      const name = decodeURIComponent(m[2]);
       if (!refs.has(name)) return reply(404, { message: 'Not Found' });
       if (method === 'GET') return reply(200, { object: { sha: refs.get(name) } });
+      if (method !== 'PATCH' || m[1] !== 'refs') return reply(404, { message: 'Not Found' });
       if (moveOnce) {
         // Someone else commits first: the branch moves under us.
         moveOnce = false;

@@ -54,6 +54,10 @@ export function fromBase64(b64) {
   return new TextDecoder().decode(bytes);
 }
 
+// Every save is authored and committed as this identity, whatever account the token belongs to
+// (without it GitHub uses the token owner's profile name and primary email).
+export const COMMIT_IDENTITY = Object.freeze({ name: 'Fahmi Auliya', email: '219526211+fahmiauliya@users.noreply.github.com' });
+
 export function createClient({ token, repo = 'fahmiauliya/Trove', branch = 'main', fetch: f = globalThis.fetch.bind(globalThis) }) {
   if (!token) throw new GitHubError('No GitHub token yet. Put it in extension/config.local.json, or open Options and paste it.', 0, 'token');
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new GitHubError(`"${repo}" is not a repository name like owner/repo.`, 0, 'notfound');
@@ -83,7 +87,11 @@ export function createClient({ token, repo = 'fahmiauliya/Trove', branch = 'main
     return res.status === 204 ? null : res.json();
   }
 
-  const refPath = `/git/ref/heads/${branch.split('/').map(encodeURIComponent).join('/')}`;
+  // GitHub reads a branch at /git/ref/heads/<name> but updates it only at /git/refs/heads/<name>
+  // (plural); a PATCH to the singular path is a 404.
+  const branchPath = `heads/${branch.split('/').map(encodeURIComponent).join('/')}`;
+  const refPath = `/git/ref/${branchPath}`;
+  const updateRefPath = `/git/refs/${branchPath}`;
 
   // The branch head and the tree it points at.
   async function head() {
@@ -180,11 +188,11 @@ export function createClient({ token, repo = 'fahmiauliya/Trove', branch = 'main
         const commit = await call(
           'POST',
           '/git/commits',
-          { message: message(p.entry), tree: tree.sha, parents: [current.commitSha] },
+          { message: message(p.entry), tree: tree.sha, parents: [current.commitSha], author: { ...COMMIT_IDENTITY }, committer: { ...COMMIT_IDENTITY } },
           'the commit',
         );
         try {
-          await call('PATCH', refPath, { sha: commit.sha, force: false }, 'ref');
+          await call('PATCH', updateRefPath, { sha: commit.sha, force: false }, 'ref');
           return { entry: p.entry, folderPath: p.folderPath, commitSha: commit.sha, previewPath: p.previewPath };
         } catch (err) {
           if (err.kind !== 'conflict') throw err;
