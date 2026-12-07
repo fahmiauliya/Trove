@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bestJoin, JUMP, repeatAtJoin, stuckTiles } from '../lib/seams.mjs';
+import { bestJoin, joinWindow, JUMP, repeatAtJoin, stuckTiles } from '../lib/seams.mjs';
 
 // A grey picture filled by f(x, y).
 const pic = (w, h, f) => {
@@ -71,4 +71,47 @@ test('bestJoin: no agreeing row is a jump (tone shift across the whole overlap)'
   const j = bestJoin(a, b, w, n);
   assert.ok(j.diff >= JUMP);
   assert.equal(j.row, 30);
+});
+
+// Frames 600 rows apart in a 900-row window: frame 0 covers [0, 900), frame 1 [600, 1500).
+const prev = [0, 900];
+const cur = [600, 1500];
+
+test('joinWindow: nothing stuck, the join goes anywhere in the overlap', () => {
+  assert.deepEqual(joinWindow({ prev, cur }), { lo: 600, hi: 900 });
+  // At least 8 rows under the join before.
+  assert.deepEqual(joinWindow({ prev, cur, after: 640 }), { lo: 648, hi: 900 });
+});
+
+test('joinWindow: a nav that stayed put at the top (drawn in a canvas) is left under the join, so it shows once', () => {
+  // Active Theory: "WORK — CONTACT" in the top 80 rows of every frame.
+  assert.deepEqual(joinWindow({ prev, cur, stuck: [{ y: 16, h: 64 }] }), { lo: 684, hi: 900 });
+});
+
+test('joinWindow: a chat button stuck at the bottom keeps the join above it', () => {
+  assert.deepEqual(joinWindow({ prev, cur, stuck: [{ y: 820, h: 48 }] }), { lo: 600, hi: 816 });
+});
+
+test('joinWindow: stuck things that leave no room put the join under the top one', () => {
+  const w = joinWindow({ prev, cur, stuck: [{ y: 0, h: 260 }, { y: 640, h: 260 }] });
+  assert.equal(w.lo, w.hi);
+  assert.ok(w.lo >= 860 && w.lo <= 900, JSON.stringify(w));
+});
+
+test('bestJoin + joinWindow: overlapping frames of a page join where both agree, below a stuck nav', () => {
+  // Two frames of one page 600 rows apart, a nav painted at the top of each; the first
+  // frame is darker in its lowest rows (a scroll animation caught halfway), so they
+  // agree best above those rows, and not inside the nav.
+  const w = 24;
+  const shade = (y) => 40 + ((y * 7) % 97);
+  const frame = (scroll, dim) => pic(w, 900, (x, y) => (y < 80 ? 250 : Math.max(0, shade(y + scroll) - (y > 820 ? dim : 0))));
+  const a = frame(0, 30);
+  const b = frame(600, 0);
+  const win = joinWindow({ prev, cur, stuck: [{ y: 0, h: 80 }] });
+  const n = win.hi - win.lo;
+  const rows = (g, top) => g.slice((win.lo - top) * w, (win.lo - top + n) * w);
+  const j = bestJoin(rows(a, 0), rows(b, 600), w, n);
+  const at = win.lo + j.row;
+  assert.ok(at >= 684 && at < 815, `join at ${at}`);
+  assert.ok(j.diff < JUMP, `they agree there (${j.diff})`);
 });

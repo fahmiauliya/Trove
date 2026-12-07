@@ -61,7 +61,7 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { BOOKMARKS_PATH, getSlug, PREVIEW_DIR } from '../extension/lib/core.js';
 import { applyTrim, captureSettled, edgeColour, emptyBand, flatRows, isFlat, nearlySame, signature, TALL, tallPageHeight, trimPlanAt } from '../extension/lib/image.js';
-import { findScroller, hideConsent, hideFixed, hideScrollbars, scrollerBox, scrollPage, wakePage } from '../extension/lib/page.js';
+import { findScroller, hideAt, hideConsent, hideFixed, hideScrollbars, scrollerBox, scrollPage, wakePage } from '../extension/lib/page.js';
 import { guessType } from './lib/guess-page-type.mjs';
 import { bestJoin, JUMP, repeatAtJoin, stuckTiles, toGrey } from './lib/seams.mjs';
 
@@ -194,25 +194,6 @@ async function stillShot(page, opts = {}) {
   }
   return png;
 }
-
-// After the first frame: hides what sits at these window points (found by the seam
-// check as staying put while the page scrolls), like hideFixed does for fixed elements.
-const hideAt = (points) => {
-  const area = window.innerWidth * window.innerHeight;
-  let n = 0;
-  for (const { x, y } of points) {
-    const el = document.elementsFromPoint(x, y).find((e) => {
-      if (e === document.documentElement || e === document.body || e.hasAttribute('data-trove-fixed')) return false;
-      const r = e.getBoundingClientRect();
-      return r.width * r.height < area * 0.35;
-    });
-    if (!el) continue;
-    el.setAttribute('data-trove-fixed', el.style.getPropertyValue('visibility') || '');
-    el.style.setProperty('visibility', 'hidden', 'important');
-    n += 1;
-  }
-  return n;
-};
 
 // Opens the page and gets it ready: loaded, past any bot check, banners and scrollbars
 // hidden, not a loading screen. Returns { context, page, signals, banner } or throws.

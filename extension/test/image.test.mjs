@@ -157,18 +157,37 @@ test('nearlySame: missing or mismatched thumbnails are never the same', () => {
   assert.equal(nearlySame([1, 2], [1, 2, 3]), false);
 });
 
-test('tallFrames: a long page at 1440 × 900 takes three screens for 2160 px', async () => {
+test('tallFrames: frames two thirds of a screen apart (a third overlaps), as the backfill takes them', async () => {
   const { tallFrames, tallPageHeight } = await import('../lib/image.js');
   assert.equal(tallPageHeight(1440), 2160);
-  assert.deepEqual(tallFrames(10000, 900, 1440), { targets: [0, 900, 1800], height: 2160 });
-  // A smaller window needs more screens; the picture keeps the 2:3 shape.
-  assert.deepEqual(tallFrames(10000, 700, 1280), { targets: [0, 700, 1400], height: 1920 });
+  assert.deepEqual(tallFrames(10000, 900, 1440), { targets: [0, 600, 1200, 1800], height: 2160, step: 600 });
+  // A smaller window needs more frames; the picture keeps the 2:3 shape.
+  assert.deepEqual(tallFrames(10000, 700, 1280), { targets: [0, 467, 934, 1401], height: 1920, step: 467 });
 });
 
 test('tallFrames: a shorter page gives the whole page, the last frame at its end', async () => {
   const { tallFrames } = await import('../lib/image.js');
-  assert.deepEqual(tallFrames(2000, 900, 1440), { targets: [0, 900, 1100], height: 2000 });
-  assert.deepEqual(tallFrames(900, 900, 1440), { targets: [0], height: 900 });
+  assert.deepEqual(tallFrames(2000, 900, 1440), { targets: [0, 600, 1100], height: 2000, step: 600 });
+  assert.deepEqual(tallFrames(900, 900, 1440), { targets: [0], height: 900, step: 600 });
+});
+
+test('tallLayout: with joins, each later frame is drawn from its join down', async () => {
+  const { tallLayout } = await import('../lib/image.js');
+  // Frames at 0, 600, 1200: frame 1 takes over at row 700 (100 rows into it, under a
+  // nav that stayed put), frame 2 at row 1250.
+  const L = tallLayout({ frames: [{ y: 0 }, { y: 600 }, { y: 1200 }], viewW: 1440, viewH: 900, dpr: 2, height: 2100, joins: [null, 700, 1250] });
+  assert.deepEqual(L.ops.map((o) => [o.sy, o.sh, o.dy, o.dh]), [
+    [0, 1800, 0, 600],
+    [200, 1600, 467, 533],
+    [100, 1700, 833, 567],
+  ]);
+});
+
+test('frameSpans: the rows each frame part covers, the container box in the first frame too', async () => {
+  const { frameSpans } = await import('../lib/image.js');
+  assert.deepEqual(frameSpans([{ y: 0 }, { y: 600 }], { viewW: 1440, viewH: 900 }), [[0, 900], [600, 1500]]);
+  const box = { x: 150, y: 70, w: 1140, h: 800 };
+  assert.deepEqual(frameSpans([{ y: 0 }, { y: 533 }], { viewW: 1440, viewH: 900, box }), [[70, 870], [603, 1403]]);
 });
 
 test('tallLayout: three window frames at 2x stack into 960 × 1440', async () => {
@@ -305,4 +324,21 @@ test('applyTrim and edgeColour: the kept rows stacked, and the bottom colour', (
   assert.equal(edgeColour(out.rgba, w, out.height), '#010203');
   const { px: mixed, h } = bands(w, [{ h: 8, colour: [250, 0, 0], draw: (x) => (x === 0 ? [0, 0, 255] : undefined) }]);
   assert.equal(edgeColour(mixed, w, h), '#fa0000'); // the median ignores a stray column
+});
+
+test('cutAtJump: a picture whose joins agree nowhere ends at the first join', async () => {
+  const { cutAtJump } = await import('../lib/image.js');
+  // Linear, Stripe: every join agrees (diff about 0): all frames, the full height.
+  assert.deepEqual(cutAtJump([0, 0.2, 0.3, 0], [null, 685, 1222, 1806], 2160), { keep: 4, height: 2160, cut: null });
+  // Active Theory (a WebGL scene that doesn't move with the scroll): no join agrees, so
+  // the first screen only, up to where frame 2 would have taken over.
+  assert.deepEqual(cutAtJump([0, 10.8, 12.9, 12.8], [null, 892, 1476, 1955], 2160), { keep: 1, height: 892, cut: 892 });
+  // One join that jumps among joins that agree (Linear right after load: an animation
+  // caught mid-way) keeps every frame.
+  assert.deepEqual(cutAtJump([0, 8.9, 1.2, 0], [null, 558, 1091, 1624], 2160), { keep: 4, height: 2160, cut: null });
+  // A join with no overlap to compare (null) counts for neither.
+  assert.deepEqual(cutAtJump([0, null], [null, 900], 1500), { keep: 2, height: 1500, cut: null });
+  assert.deepEqual(cutAtJump([0, 9, null], [null, 600, 1200], 1500), { keep: 1, height: 600, cut: 600 });
+  // One frame: nothing to join.
+  assert.deepEqual(cutAtJump([0], [null], 800), { keep: 1, height: 800, cut: null });
 });

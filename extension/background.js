@@ -38,7 +38,7 @@ function tallState(job) {
     k: job.k,
     n: job.n,
     error: job.error || '',
-    webp: w ? { dataUrl: w.dataUrl, size: w.size, w: w.w, h: w.h, trimmed: w.trimmed, edge: w.edge } : null,
+    webp: w ? { dataUrl: w.dataUrl, size: w.size, w: w.w, h: w.h, trimmed: w.trimmed, edge: w.edge, jumpCut: w.jumpCut, joins: w.joins, diffs: w.diffs, seams: w.seams && { stuck: w.seams.stuck.length, repeats: w.seams.repeats, jumps: w.seams.jumps } } : null,
   };
 }
 

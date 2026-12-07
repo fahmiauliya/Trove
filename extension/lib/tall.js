@@ -2,17 +2,22 @@
 // keeps going when the popup closes and a save can wait for it there.
 //
 // The top of the page in the card's 2:3 shape: 2160 px of it in a 1440 px window,
-// one screen at a time with captureVisibleTab. The page is first scrolled slowly
-// down and back so lazy images and scroll-in animations are drawn; fixed and sticky
-// elements show in the first screen only; a page that scrolls a container is
-// scrolled through it. Long runs of one flat colour below the first screen are cut
+// two thirds of a screen at a time with captureVisibleTab, by the backfill's rules
+// (scripts/backfill-tall.mjs). The page is first scrolled slowly down and back so lazy
+// images and scroll-in animations are drawn. Before every frame after the first,
+// whatever is fixed or sticky then is hidden (also what turns fixed further down), so
+// it shows once. Frames overlap by a third and are joined on the row where both agree,
+// under anything that stayed put in the window, and every join is checked (image.js,
+// seams.js); something still stuck (a label that is not fixed) is hidden and the page
+// taken once more. A page that scrolls a container is scrolled through it. Long runs of one flat colour below the first screen are cut
 // out (stitchTall) and more screens are taken to fill the picture. A picture still
 // holding a large empty band is taken once more, slower. Then the reader's scroll
 // position comes back.
 
-import { stitchTall, TALL, tallFrames } from './image.js';
+import { frameStep, stitchTall, TALL, tallFrames } from './image.js';
 import {
   findScroller,
+  hideAt,
   hideConsent,
   hideFixed,
   hideScrollbars,
@@ -73,7 +78,7 @@ const MAX_SOURCE = 3;
 
 // One tall picture of the tab. `progress({ k, n })` is told each frame (it throws to
 // stop the capture). Resolves to the stitchTall result, or throws.
-export async function takeTall(tab, { pace = 1, progress = () => {} } = {}) {
+export async function takeTall(tab, { pace = 1, progress = () => {}, hide = null } = {}) {
   const run = (func, args) => inTab(tab.id, func, args);
   const page = await run(findScroller);
   if (!page) throw new Error('The page could not be read.');
@@ -90,9 +95,14 @@ export async function takeTall(tab, { pace = 1, progress = () => {} } = {}) {
     await run(wakePage, [Math.min(page.H, plan.height + viewH), pace]);
     const shoot = async (y) => {
       progress({ k: frames.length + 1, n });
-      if (frames.length === 1) await run(hideFixed);
+      // After the first frame: hide what is fixed or sticky, every time, before and after
+      // the scroll (a header that turns fixed further down, a section pinned only lower
+      // on the page), so it shows once.
+      if (frames.length >= 1) await run(hideFixed);
+      if (frames.length === 1 && hide?.length) await run(hideAt, [hide]);
       await run(scrollPage, [y]);
       await sleep(300 * pace); // lazy images and scroll animations
+      if (frames.length >= 1) await run(hideFixed);
       await run(hideConsent).catch(() => {}); // a banner that came in on scroll
       frames.push({ y: await at(), png: await captureTab(tab.windowId) });
     };
@@ -115,7 +125,8 @@ export async function takeTall(tab, { pace = 1, progress = () => {} } = {}) {
       const target = Math.min(page.H, covered + need, MAX_SOURCE * plan.height);
       const maxScroll = Math.max(0, page.H - frameH);
       const more = [];
-      for (let y = frames.at(-1).y + frameH; y < target; y += frameH) more.push(Math.min(y, maxScroll));
+      const step = frameStep(frameH);
+      for (let y = frames.at(-1).y + step; y - step + frameH < target; y += step) more.push(Math.min(y, maxScroll));
       if (target > frames.at(-1).y + frameH && !more.length) more.push(maxScroll);
       const fresh = [...new Set(more)].filter((y) => y > frames.at(-1).y);
       if (!fresh.length) break;
@@ -142,12 +153,26 @@ export async function takeTall(tab, { pace = 1, progress = () => {} } = {}) {
   }
 }
 
-// The tall picture with one slower try when it still holds a large empty band (content
-// that had not drawn yet). Resolves to { status: 'ok' | 'failed', webp?, error? }.
+// The tall picture, with the backfill's second tries: something that stayed put in the
+// window while the page scrolled (stuckTiles) is hidden and the page taken again, and
+// one that still holds a large empty band (content that had not drawn yet) is taken
+// again slower; the take with fewer faults at the joins is kept. Resolves to
+// { status: 'ok' | 'failed', webp?, error? }.
 export async function shootTall(tab, progress) {
   return withoutConsent(tab.id, async () => {
     try {
       let webp = await takeTall(tab, { pace: 1, progress });
+      if (webp.jumpCut != null && !webp.flat) {
+        // Ended at a join whose frames agreed nowhere. A page still fading in does that
+        // once; a WebGL scene that doesn't scroll does it every time. Retake slower and
+        // keep the taller picture.
+        const again = await takeTall(tab, { pace: 2, progress }).catch(() => null);
+        if (again && !again.flat && again.h > webp.h) webp = again;
+      }
+      if (webp.seams?.stuck.length && !webp.flat) {
+        const again = await takeTall(tab, { pace: 1, progress, hide: webp.seams.stuck }).catch(() => null);
+        if (again && !again.flat && again.seams.faults < webp.seams.faults) webp = again;
+      }
       if (webp.band.empty && !webp.flat) {
         const again = await takeTall(tab, { pace: 2, progress }).catch(() => null);
         if (again && !again.flat && again.band.share < webp.band.share) webp = again;

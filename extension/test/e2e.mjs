@@ -433,9 +433,9 @@ try {
   );
   tabId = await visit('https://tall-page.test/work');
   popup = await openPopup(tabId);
-  await popup.waitForFunction(() => /^Taking the tall picture, [123] of 3$/.test(document.querySelector('#hint').textContent.trim()), null, { timeout: 20000, polling: 20 });
+  await popup.waitForFunction(() => /^Taking the tall picture, [1-4] of 4$/.test(document.querySelector('#hint').textContent.trim()), null, { timeout: 20000, polling: 20 });
   const capturing = await text(popup, '#hint');
-  ok(/^Taking the tall picture, [123] of 3$/.test(capturing) && (await popup.getAttribute('#primary', 'aria-disabled')) === 'false', `while the tall picture is taken, the line says “${capturing}” and Save can be pressed`);
+  ok(/^Taking the tall picture, [1-4] of 4$/.test(capturing) && (await popup.getAttribute('#primary', 'aria-disabled')) === 'false', `while the tall picture is taken, the line says “${capturing}” and Save can be pressed`);
   await shot(popup, '01g-capturing');
   await popup.waitForFunction(() => !document.querySelector('#secs .is-loading'), null, { timeout: 30000 });
   const tallState = await popup.$$eval('#secs .cap__sec', (c) => c.map((x) => (x.classList.contains('is-failed') ? 'failed' : 'ok')).join());
@@ -498,6 +498,107 @@ try {
   const after = await site.evaluate(() => ({ shown: getComputedStyle(document.getElementById('cookies')).display !== 'none', top: document.getElementById('main').scrollTop, marks: document.querySelectorAll('[data-trove-hidden], #trove-hide-consent').length }));
   ok(after.shown && after.top === 0 && after.marks === 0, `afterwards the cookie bar is back and the container is where it was (${JSON.stringify(after)})`);
   await shot(popup, '01j-inner-scroll');
+  await popup.close();
+
+  // The backfill's join rules. Like Active Theory: the page is drawn in a canvas behind a
+  // fixed, full-window scroll container, nav and all ("WORK — CONTACT", magenta here),
+  // so hideFixed can't hide the nav and it stays put in every frame. The frames overlap
+  // and the joins go under it: it shows once, and the stripes run on across the joins.
+  await context.route('https://canvas-nav.test/**', (route) => route.fulfill({ contentType: 'text/html', body: `<title>Canvas nav</title><body style="margin:0;overflow:hidden">
+    <canvas id="c" style="position:absolute;top:0;left:0;width:100vw;height:100vh"></canvas>
+    <div id="fx" style="position:fixed;inset:0;overflow-y:auto"><div style="height:8000px"></div></div>
+    <script>
+      const c = document.getElementById('c'); c.width = innerWidth; c.height = innerHeight;
+      const g = c.getContext('2d'); const fx = document.getElementById('fx');
+      function draw() {
+        const t = fx.scrollTop;
+        for (let y = -(t % 40); y < innerHeight; y += 40) {
+          const row = Math.floor((y + t) / 40);
+          g.fillStyle = 'hsl(' + ((row * 47) % 360) + ' 45% ' + (25 + (row % 4) * 12) + '%)';
+          g.fillRect(0, y, innerWidth, 40);
+          g.fillStyle = '#fff';
+          for (let x = (row * 97) % 160; x < innerWidth; x += 160) g.fillRect(x, y + 12, 50, 14);
+        }
+        g.fillStyle = '#ff00ff'; g.fillRect(innerWidth - 300, 16, 260, 44);
+        g.fillStyle = '#000'; g.font = '700 20px sans-serif'; g.fillText('WORK  —  CONTACT', innerWidth - 270, 46);
+      }
+      fx.addEventListener('scroll', draw); draw();
+    </script></body>` }));
+  // A scene that doesn't scroll with the page: the canvas redraws its own picture as the
+  // container scrolls (here: its colours shift), so no two frames agree anywhere. The
+  // picture ends at the first join instead of showing a seam: the first screen, nav once.
+  await context.route('https://canvas-scene.test/**', (route) => route.fulfill({ contentType: 'text/html', body: `<title>Canvas scene</title><body style="margin:0;overflow:hidden">
+    <canvas id="c" style="position:absolute;top:0;left:0;width:100vw;height:100vh"></canvas>
+    <div id="fx" style="position:fixed;inset:0;overflow-y:auto"><div style="height:8000px"></div></div>
+    <script>
+      const c = document.getElementById('c'); c.width = innerWidth; c.height = innerHeight;
+      const g = c.getContext('2d'); const fx = document.getElementById('fx');
+      function draw() {
+        const t = fx.scrollTop;
+        for (let y = 0; y < innerHeight; y += 40) {
+          g.fillStyle = 'hsl(' + ((y + t / 3) % 360) + ' 60% ' + (20 + ((y / 40 + Math.floor(t / 97)) % 5) * 12) + '%)';
+          g.fillRect(0, y, innerWidth, 40);
+        }
+        g.fillStyle = '#ff00ff'; g.fillRect(innerWidth - 300, 16, 260, 44);
+      }
+      fx.addEventListener('scroll', draw); draw();
+    </script></body>` }));
+  // And a header that sits in the page, then turns fixed 700 px down (blue).
+  await context.route('https://late-fixed.test/**', (route) => route.fulfill({ contentType: 'text/html', body: `<title>Late fixed</title><body style="margin:0;background:#fafafa">
+    ${band(0, '#1d6b2a', 'Intro', 300).replace('absolute', 'relative')}<header id="hdr" style="height:60px;left:0;right:0;top:0;background:#0050ff"></header>
+    ${band(0, '#7a2f1d', 'Work', 900).replace('absolute', 'relative')}${band(0, '#5a1d6b', 'More', 900).replace('absolute', 'relative')}${band(0, '#164d3a', 'Contact', 900).replace('absolute', 'relative')}
+    <script>addEventListener('scroll', () => { document.getElementById('hdr').style.position = scrollY > 700 ? 'fixed' : 'static'; });</script></body>` }));
+  // The picture rows (of 1440) that hold a colour, from the tall picture in the popup.
+  const rowsWith = (popup, rgb) => popup.$eval('#secs .cap__sec img', async (img, [r, g, b]) => {
+    await img.decode().catch(() => {});
+    const c = document.createElement('canvas');
+    c.width = img.naturalWidth;
+    c.height = img.naturalHeight;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(img, 0, 0);
+    const d = ctx.getImageData(0, 0, c.width, c.height).data;
+    const rows = [];
+    for (let y = 0; y < c.height; y += 1) {
+      let n = 0;
+      for (let x = 0; x < c.width; x += 1) {
+        const i = (y * c.width + x) * 4;
+        if (Math.abs(d[i] - r) < 30 && Math.abs(d[i + 1] - g) < 30 && Math.abs(d[i + 2] - b) < 30) n += 1;
+      }
+      if (n > 20) rows.push(y);
+    }
+    return { rows, h: c.height };
+  }, rgb);
+  const bands = (rows) => rows.reduce((acc, y) => (acc.length && y - acc.at(-1).to <= 2 ? (acc.at(-1).to = y, acc) : [...acc, { from: y, to: y }]), []);
+
+  tabId = await visit('https://canvas-nav.test/');
+  popup = await openPopup(tabId);
+  await popup.waitForFunction(() => document.querySelector('#secs .cap__sec img, #secs .is-failed'), null, { timeout: 60000 });
+  {
+    const { rows, h } = await rowsWith(popup, [255, 0, 255]);
+    const navBands = bands(rows);
+    ok(h > 1000 && navBands.length === 1 && navBands[0].from < 30, `a nav drawn in a canvas (stays put while the page scrolls) shows once in the tall picture: ${JSON.stringify(navBands)} of ${h} rows`);
+  }
+  await shot(popup, '01k-canvas-nav');
+  await popup.close();
+
+  tabId = await visit('https://canvas-scene.test/');
+  popup = await openPopup(tabId);
+  await popup.waitForFunction(() => document.querySelector('#secs .cap__sec img, #secs .is-failed'), null, { timeout: 90000 });
+  {
+    const { rows, h } = await rowsWith(popup, [255, 0, 255]);
+    const navBands = bands(rows);
+    ok(h > 300 && h < 1000 && navBands.length === 1 && navBands[0].from < 30, `a scene that doesn't scroll with the page ends at the first join, no seam: ${h} rows, nav ${JSON.stringify(navBands)}`);
+  }
+  await popup.close();
+
+  tabId = await visit('https://late-fixed.test/');
+  popup = await openPopup(tabId);
+  await popup.waitForFunction(() => document.querySelector('#secs .cap__sec img, #secs .is-failed'), null, { timeout: 60000 });
+  {
+    const { rows, h } = await rowsWith(popup, [0, 0x50, 0xff]);
+    const hdr = bands(rows);
+    ok(h > 1000 && hdr.length === 1 && hdr[0].from > 200 && hdr[0].to < 300, `a header that turns fixed further down shows once, where it sits in the page: ${JSON.stringify(hdr)} of ${h} rows`);
+  }
   await popup.close();
 
   // ---- 5. Errors ----
