@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CheckIcon16, ChevIcon, FilterIcon, XIcon16 } from './BookmarkIcons.jsx';
 import { PAGE_TYPES, typeLabel } from '../lib/bookmarkFilters.js';
-import { FLAGS } from '../lib/flags.js';
 
 // The Bookmarks toolbar parts: page-type pills (wrapping on desktop, one scrolling
 // row on phones), the Sort menu, the inline Filters panel (desktop and tablet), the
@@ -183,19 +182,8 @@ function FolderChoices({ folders, currentIds, rootCount, onOpenFolder }) {
   );
 }
 
-function SavedSwitch({ filter, onSaved }) {
-  if (!FLAGS.save) return null;
-  return (
-    <button type="button" className="bm-switch" role="switch" aria-checked={filter.saved} onClick={() => onSaved(!filter.saved)}>
-      Only bookmarks I saved
-      <span className="bm-switch__track" />
-    </button>
-  );
-}
-
 // Desktop and tablet: an inline panel under the pills, so nothing is covered and the
-// results stay in view. Tags (all must match), folder, and (behind the Save flag)
-// Only bookmarks I saved.
+// results stay in view. Tags (all must match) and folder.
 export function FiltersPanel({ filter, tags, folders, currentIds, rootCount, matchCount, on, onClose }) {
   return (
     <section className="bm-fpanel" aria-label="Filters" id="bm-filters">
@@ -205,12 +193,6 @@ export function FiltersPanel({ filter, tags, folders, currentIds, rootCount, mat
       <div className="bm-fpanel__col">
         <FolderChoices folders={folders} currentIds={currentIds} rootCount={rootCount} onOpenFolder={on.openFolder} />
       </div>
-      {FLAGS.save && (
-        <div className="bm-fpanel__col">
-          <h3 className="bm-fsec__title">Show</h3>
-          <SavedSwitch filter={filter} onSaved={on.saved} />
-        </div>
-      )}
       <div className="bm-fpanel__foot">
         <span aria-live="polite">
           {matchCount} bookmark{matchCount === 1 ? '' : 's'} match
@@ -228,7 +210,7 @@ export function FiltersPanel({ filter, tags, folders, currentIds, rootCount, mat
   );
 }
 
-// Phones: the Filters sheet's content. Sort, page type, tags, folder, saved.
+// Phones: the Filters sheet's content. Sort, page type, tags, folder.
 export function FiltersSheetBody({ filter, tags, typeCounts, folders, currentIds, rootCount, on }) {
   return (
     <>
@@ -257,11 +239,6 @@ export function FiltersSheetBody({ filter, tags, typeCounts, folders, currentIds
       <div className="bm-fsec">
         <FolderChoices folders={folders} currentIds={currentIds} rootCount={rootCount} onOpenFolder={on.openFolder} />
       </div>
-      {FLAGS.save && (
-        <div className="bm-fsec">
-          <SavedSwitch filter={filter} onSaved={on.saved} />
-        </div>
-      )}
     </>
   );
 }
@@ -293,7 +270,7 @@ export function EmptyResult({ filter, labelOf, scopeName, alone, on }) {
   const types = filter.types.map(typeLabel);
   const tags = filter.tags.map(labelOf);
   const noun = types.length ? `${joinAnd(types, 'or')} pages` : 'bookmarks';
-  const title = `No ${noun}${tags.length ? ` tagged ${joinAnd(tags)}` : ''}${filter.saved ? ' that you saved' : ''}`;
+  const title = `No ${noun}${tags.length ? ` tagged ${joinAnd(tags)}` : ''}`;
   // A page type nobody has used yet says so, instead of a generic "nothing matches".
   const zero = alone.filter((a) => a.key.startsWith('type:') && a.count === 0).map((a) => a.short);
   const many = !zero.length && alone.length > 1;

@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import PreviewImage, { imageState } from './PreviewImage.jsx';
 import { useLongPress } from './CardMenu.jsx';
-import { CheckIcon16, DownloadIcon, ImgIcon, LinkIcon, MoreIcon, OpenIcon, SaveIcon, SavedIcon } from './BookmarkIcons.jsx';
+import { CheckIcon16, DownloadIcon, ImgIcon, LinkIcon, MoreIcon, OpenIcon } from './BookmarkIcons.jsx';
 import { getSlug, tagSlug } from '../lib/references.js';
 import { addRecent } from '../lib/search.js';
 import { pageTypeOf, typeLabel } from '../lib/bookmarkFilters.js';
-import { FLAGS } from '../lib/flags.js';
-import { toggleSaved, useSaved } from '../lib/saved.js';
 
 // One bookmark as a grey tile (Bookmarks v2).
 //
@@ -16,7 +14,7 @@ import { toggleSaved, useSaved } from '../lib/saved.js';
 // (the link, stretched over the tile) and the page type.
 //
 // Desktop: hover or keyboard focus shows a glass group in the top capture's
-// corners (Save behind a flag, Copy, Download, and Open in a disc). The group never
+// corners (Copy, Download, and Open in a disc). The group never
 // hides under the floating nav: see placeActs. Phones: no tags on the tile and a ⋯
 // button (or a long press) that opens the action sheet.
 
@@ -121,8 +119,6 @@ export default function BookmarkTile({ item, index = 0, fresh = false, where = n
   const shown = tags.slice(0, 3);
   const rest = tags.slice(3);
   const type = typeLabel(pageTypeOf(item));
-  const saved = useSaved();
-  const isSaved = saved.has(item.key);
   const [copied, setCopied] = useState(false);
   const copyTimer = useRef(null);
   useEffect(() => () => clearTimeout(copyTimer.current), []);
@@ -200,12 +196,6 @@ export default function BookmarkTile({ item, index = 0, fresh = false, where = n
 
       <div className="bm__acts">
         <span className="bm__group glass">
-          {FLAGS.save && (
-            <button type="button" className="bm-act" aria-pressed={isSaved} onClick={() => toggleSaved(item.key)}>
-              {isSaved ? <SavedIcon /> : <SaveIcon />}
-              <span>{isSaved ? 'Saved' : 'Save'}</span>
-            </button>
-          )}
           <button type="button" className={`bm-act${copied ? ' is-done' : ''}`} onClick={copy} aria-label={copied ? 'Link copied' : `Copy link to ${item.name}`}>
             {copied ? <CheckIcon16 /> : <LinkIcon />}
             <span className="bm-act__label" aria-hidden="true">

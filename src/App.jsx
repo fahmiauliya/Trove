@@ -35,8 +35,8 @@ export default function App() {
   // Tag filter for the current tab, mirrored in the URL as ?tag=slug.
   // (The Bookmarks tab reads ?tag= as one of its own tag filters instead.)
   const [tag, setTagState] = useState(() => (parseHash(window.location.hash).tabId === 'bookmarks' ? null : new URLSearchParams(window.location.search).get('tag') || null));
-  // Bookmarks filters (page types, tags, sort, saved), mirrored in the URL as
-  // ?type=landing,pricing&tags=grid,3d&sort=oldest&saved=1.
+  // Bookmarks filters (page types, tags, sort), mirrored in the URL as
+  // ?type=landing,pricing&tags=grid,3d&sort=oldest.
   const [bmFilter, setBmFilterState] = useState(() => (parseHash(window.location.hash).tabId === 'bookmarks' ? readFilter(window.location.search) : EMPTY_FILTER));
   const bmFilterRef = useRef(bmFilter);
   const setBmFilter = useCallback((next) => {

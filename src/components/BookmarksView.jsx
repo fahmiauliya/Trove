@@ -4,12 +4,10 @@ import BottomSheet from './BottomSheet.jsx';
 import { FolderArt } from './FolderCard.jsx';
 import { preloadItems } from './PreviewImage.jsx';
 import { ActiveTags, EmptyResult, FiltersButton, FiltersPanel, FiltersSheetBody, PhoneTypeRow, SortMenu, TypePills } from './BookmarkFilters.jsx';
-import { CheckIcon16, DownloadIcon, LinkIcon, OpenIcon, SaveIcon, SavedIcon } from './BookmarkIcons.jsx';
+import { CheckIcon16, DownloadIcon, LinkIcon, OpenIcon } from './BookmarkIcons.jsx';
 import { linkEntries, useCardMenu } from './CardMenu.jsx';
 import { countItems, isNew, folderBookmarks, folderChildren, folderCountLabel, folderPath, isFolder, itemForNode, tagLabel, tagSlug as slugOf, walkBookmarks } from '../lib/references.js';
-import { activeCount, bookmarksUnder, clearAll, clearTypes, indexOrder, isFiltering, matches, pageTypeOf, setSaved, sortItems, tagCounts, toggle, typeCounts, typeLabel } from '../lib/bookmarkFilters.js';
-import { FLAGS } from '../lib/flags.js';
-import { toggleSaved, useSaved } from '../lib/saved.js';
+import { activeCount, bookmarksUnder, clearAll, clearTypes, indexOrder, isFiltering, matches, pageTypeOf, sortItems, tagCounts, toggle, typeCounts, typeLabel } from '../lib/bookmarkFilters.js';
 import { useRowHeightCheck } from '../lib/layoutChecks.js';
 
 // The Bookmarks tab (v2).
@@ -22,7 +20,7 @@ import { useRowHeightCheck } from '../lib/layoutChecks.js';
 // Without filters the current folder shows its subfolders as compact tiles, then its
 // own bookmarks. With any filter on, every bookmark in the folder at any depth that
 // matches is listed in one grid and each tile says which folder it is in. Filters
-// live in the URL (?type=…&tags=…&sort=oldest&saved=1), the folder in the hash.
+// live in the URL (?type=…&tags=…&sort=oldest), the folder in the hash.
 
 const phoneQuery = '(max-width: 640px)';
 const isPhone = () => typeof matchMedia !== 'undefined' && matchMedia(phoneQuery).matches;
@@ -103,8 +101,6 @@ function FolderTile({ folder, onOpen }) {
 // Phones: the ⋯ sheet for one bookmark: the site, its type and address, its tags
 // (tap to filter) and the actions.
 function ActionSheetBody({ item, filter, onToggleTag, onCopy, onClose }) {
-  const saved = useSaved();
-  const isSaved = saved.has(item.key);
   return (
     <>
       <div className="bm-sheet-site">
@@ -135,13 +131,7 @@ function ActionSheetBody({ item, filter, onToggleTag, onCopy, onClose }) {
         </div>
       )}
       <div className="bm-alist" role="menu" aria-label={`Actions for ${item.name}`}>
-        {FLAGS.save && (
-          <button type="button" className="bm-menu__item" role="menuitem" onClick={() => toggleSaved(item.key)} data-autofocus>
-            {isSaved ? <SavedIcon /> : <SaveIcon />}
-            {isSaved ? 'Saved' : 'Save'}
-          </button>
-        )}
-        <button type="button" className="bm-menu__item" role="menuitem" onClick={onCopy} data-autofocus={FLAGS.save ? undefined : true}>
+        <button type="button" className="bm-menu__item" role="menuitem" onClick={onCopy} data-autofocus>
           <LinkIcon />
           Copy link
         </button>
@@ -169,7 +159,6 @@ export default function BookmarksView({ tab, folderIds, filter, setFilter, onOpe
   const gridRef = useRef(null);
   const regionRef = useRef(null);
   const { openMenu, element: menuEl } = useCardMenu();
-  const savedSet = useSaved();
   const [panel, setPanel] = useState(false);
   const [sheet, setSheet] = useState(null); // null | 'filters' | { item }
   const [toast, setToast] = useState(false);
@@ -183,7 +172,7 @@ export default function BookmarksView({ tab, folderIds, filter, setFilter, onOpe
   const scope = useMemo(() => bookmarksUnder(current), [current]);
   const folders = filtering ? [] : folderChildren(current);
   const items = filtering
-    ? sortItems(scope.filter((it) => matches(it, filter, savedSet)), filter.sort)
+    ? sortItems(scope.filter((it) => matches(it, filter)), filter.sort)
     : sortItems(folderBookmarks(current).map(itemForNode).filter(Boolean), filter.sort);
   // "New": added in the last 7 days, and never on every tile at once.
   const fresh = new Set(items.filter((it) => isNew(it.added, Date.now(), 7)).map((it) => it.key));
@@ -191,7 +180,7 @@ export default function BookmarksView({ tab, folderIds, filter, setFilter, onOpe
   const total = current === tab ? countItems(tab) : scope.length;
   const countText = filtering ? `${items.length} of ${total} bookmark${total === 1 ? '' : 's'}` : current === tab ? `${total} bookmarks` : folderCountLabel(current);
   const tagsInScope = useMemo(() => tagCounts(scope), [scope]);
-  const typeCountsNow = typeCounts(scope, filter, savedSet);
+  const typeCountsNow = typeCounts(scope, filter);
   const folderList = useMemo(() => allFolders(tab), [tab]);
   const n = activeCount(filter);
 
@@ -223,7 +212,7 @@ export default function BookmarksView({ tab, folderIds, filter, setFilter, onOpe
   }, []);
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
-  const viewKey = JSON.stringify([folderIds, filter.types, filter.tags, filter.sort, filter.saved]);
+  const viewKey = JSON.stringify([folderIds, filter.types, filter.tags, filter.sort]);
   const folderKey = folderIds.join('/');
 
   const on = useMemo(
@@ -233,7 +222,6 @@ export default function BookmarksView({ tab, folderIds, filter, setFilter, onOpe
       toggleTag: (slug) => setFilter((f) => toggle(f, 'tag', slug)),
       clear: () => setFilter((f) => clearAll(f)),
       sort: (s) => setFilter((f) => ({ ...f, sort: s })),
-      saved: (v) => setFilter((f) => setSaved(f, v)),
       openFolder: (ids) => onOpenFolder(ids),
     }),
     [setFilter, onOpenFolder]
@@ -284,7 +272,6 @@ export default function BookmarksView({ tab, folderIds, filter, setFilter, onOpe
   const alone = [
     ...filter.types.map((id) => ({ key: `type:${id}`, short: typeLabel(id), phrase: `${typeLabel(id)} pages`, count: scope.filter((it) => pageTypeOf(it) === id).length, only: () => setFilter((f) => ({ ...clearAll(f), types: [id], order: [`type:${id}`] })) })),
     ...filter.tags.map((slug) => ({ key: `tag:${slug}`, short: tagLabel(slug), phrase: `tagged ${tagLabel(slug)}`, count: scope.filter((it) => matches(it, { types: [], tags: [slug] })).length, only: () => setFilter((f) => ({ ...clearAll(f), tags: [slug], order: [`tag:${slug}`] })) })),
-    ...(filter.saved ? [{ key: 'saved', short: 'saved', phrase: 'saved', count: scope.filter((it) => savedSet.has(it.key)).length, only: () => setFilter((f) => setSaved(clearAll(f), true)) }] : []),
   ];
 
   const results = (

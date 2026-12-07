@@ -1,7 +1,7 @@
 // Bookmarks v2: page types, filters and sort, and their place in the URL.
 //
-// A filter is { types: ['landing'], tags: ['grid'], sort: 'recent' | 'oldest', saved: false }.
-// In the URL: ?type=landing,pricing&tags=grid,3d&sort=oldest&saved=1, anything at its
+// A filter is { types: ['landing'], tags: ['grid'], sort: 'recent' | 'oldest' }.
+// In the URL: ?type=landing,pricing&tags=grid,3d&sort=oldest, anything at its
 // default left out. The older ?tag=slug (one tag) is still read.
 //
 // Bookmarks without a page type count as "Other": they show under All and Other only
@@ -29,8 +29,8 @@ export const pageTypeOf = (item) => (TYPE_IDS.has(item?.pageType) ? item.pageTyp
 
 // `order` remembers in which order filters were turned on, so Esc can clear the
 // last one; it is not part of the URL.
-export const EMPTY_FILTER = Object.freeze({ types: [], tags: [], sort: 'recent', saved: false, order: [] });
-const FILTER_PARAMS = ['type', 'tags', 'tag', 'sort', 'saved'];
+export const EMPTY_FILTER = Object.freeze({ types: [], tags: [], sort: 'recent', order: [] });
+const FILTER_PARAMS = ['type', 'tags', 'tag', 'sort'];
 
 const list = (v) => (v || '').split(',').map((s) => s.trim()).filter(Boolean);
 
@@ -38,9 +38,8 @@ export function readFilter(search) {
   const q = new URLSearchParams(search);
   const types = [...new Set(list(q.get('type')).filter((t) => TYPE_IDS.has(t)))];
   const tags = [...new Set([...list(q.get('tags')), ...list(q.get('tag'))].map(tagSlug).filter(Boolean))];
-  const saved = q.get('saved') === '1';
-  const order = [...types.map((t) => `type:${t}`), ...tags.map((t) => `tag:${t}`), ...(saved ? ['saved'] : [])];
-  return { types, tags, sort: q.get('sort') === 'oldest' ? 'oldest' : 'recent', saved, order };
+  const order = [...types.map((t) => `type:${t}`), ...tags.map((t) => `tag:${t}`)];
+  return { types, tags, sort: q.get('sort') === 'oldest' ? 'oldest' : 'recent', order };
 }
 
 // Turn one page type or tag on or off.
@@ -54,7 +53,6 @@ export function toggle(f, kind, id) {
     order: on ? f.order.filter((x) => x !== token) : [...f.order, token],
   };
 }
-export const setSaved = (f, saved) => ({ ...f, saved, order: saved ? [...f.order.filter((x) => x !== 'saved'), 'saved'] : f.order.filter((x) => x !== 'saved') });
 export const clearTypes = (f) => ({ ...f, types: [], order: f.order.filter((x) => !x.startsWith('type:')) });
 export const clearAll = (f) => ({ ...EMPTY_FILTER, sort: f.sort });
 
@@ -62,7 +60,6 @@ export const clearAll = (f) => ({ ...EMPTY_FILTER, sort: f.sort });
 export function popLast(f) {
   const last = f.order[f.order.length - 1];
   if (!last) return f;
-  if (last === 'saved') return setSaved(f, false);
   const [kind, ...rest] = last.split(':');
   return toggle(f, kind, rest.join(':'));
 }
@@ -74,7 +71,6 @@ export function writeFilter(href, f) {
   if (f.types.length) url.searchParams.set('type', f.types.join(','));
   if (f.tags.length) url.searchParams.set('tags', f.tags.join(','));
   if (f.sort !== 'recent') url.searchParams.set('sort', f.sort);
-  if (f.saved) url.searchParams.set('saved', '1');
   // Keep the commas readable.
   return url.toString().replace(/%2C/g, ',');
 }
@@ -85,7 +81,7 @@ export const clearFilterParams = (href) => {
   return url.toString();
 };
 
-export const activeCount = (f) => f.types.length + f.tags.length + (f.saved ? 1 : 0);
+export const activeCount = (f) => f.types.length + f.tags.length;
 export const isFiltering = (f) => activeCount(f) > 0;
 
 // Every bookmark item under a folder at any depth, in folder order (a folder's own
@@ -128,13 +124,12 @@ export function sortItems(items, sort) {
   return sort === 'oldest' ? out : out.reverse();
 }
 
-export function matches(item, f, savedSet) {
+export function matches(item, f) {
   if (f.types.length && !f.types.includes(pageTypeOf(item))) return false;
   if (f.tags.length) {
     const own = new Set((item.tags || []).map(tagSlug));
     if (!f.tags.every((t) => own.has(t))) return false;
   }
-  if (f.saved && !(savedSet && savedSet.has(item.key))) return false;
   return true;
 }
 
@@ -152,9 +147,9 @@ export function tagCounts(items) {
 }
 
 // Counts for each page type, with the other active filters (not the types) applied.
-export function typeCounts(items, f, savedSet) {
+export function typeCounts(items, f) {
   const without = { ...f, types: [] };
   const counts = Object.fromEntries(PAGE_TYPES.map(([id]) => [id, 0]));
-  for (const it of items) if (matches(it, without, savedSet)) counts[pageTypeOf(it)] += 1;
+  for (const it of items) if (matches(it, without)) counts[pageTypeOf(it)] += 1;
   return counts;
 }
