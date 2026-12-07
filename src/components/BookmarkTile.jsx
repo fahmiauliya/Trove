@@ -7,13 +7,13 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { getSlug } from '../lib/references.js';
 import { addRecent } from '../lib/search.js';
 import { pageTypeOf, typeLabel } from '../lib/bookmarkFilters.js';
-import { bestImageSrc, coversLittle, dataEdge, edgeColour, pictureLayouts } from '../lib/bookmarkPicture.js';
+import { bestImageSrc, dataEdge, edgeColour, pictureLayouts, sideRoom, zoomFor } from '../lib/bookmarkPicture.js';
 
 // One bookmark as a tall card (Bookmarks v3, on shadcn/ui's Card).
 //
 // The picture is 2:3, edge to edge with 12px corners, showing the page from its top,
-// or centre-cropped to fill the card when it is a one-screen picture that would
-// cover less than 2/3 of it (see lib/bookmarkPicture.js). Nothing sits on it: no
+// or, when it is a one-screen picture that would cover less than 2/3 of it, zoomed
+// gently from the top (at most 1.5x, centred; see lib/bookmarkPicture.js). Nothing sits on it: no
 // tags, no New badge. Under it, 12px down, the name (16px, one line, the link,
 // stretched over the whole card) and the page type in grey.
 //
@@ -74,14 +74,14 @@ export async function downloadImage(item) {
 
 export const copyLink = (item) => navigator.clipboard?.writeText(item.url).catch(() => {});
 
-// Pictures known to cover less than 2/3 of the card (by their natural size), by src.
-const cropped = new Map();
+// The zoom of each loaded picture (1 for most; see zoomFor), by src.
+const zooms = new Map();
 
 // The 2:3 picture. A Skeleton (animate-pulse) while the first picture loads, then
 // a 220ms fade; a picture seen before paints at once. Pictures sit at the top at
 // full width; below a short one the card takes the page's bottom-edge colour. A
-// lone picture that covers less than 2/3 of the card is centre-cropped to fill it
-// instead (coversLittle in lib/bookmarkPicture.js). If the first picture of a
+// lone picture that covers less than 2/3 of the card is zoomed by at most 1.5x,
+// centred, its top at the top and the edge colour below (zoomFor). If the first picture of a
 // layout fails, the next layout is tried; when none is left: an image icon, the
 // domain set large and "Preview not available", in the same box.
 function Picture({ item, eager = false }) {
@@ -100,7 +100,7 @@ function Picture({ item, eager = false }) {
   const edge = dataEdge(item) || sampled;
   const shown = layout?.srcs.filter((src) => !broken.has(src)) || [];
   const last = shown.at(-1);
-  const crop = shown.length === 1 && cropped.get(shown[0]) === true;
+  const zoom = shown.length === 1 ? zooms.get(shown[0]) || 1 : 1;
   const [, setMeasured] = useState(0);
 
   useEffect(() => {
@@ -119,8 +119,9 @@ function Picture({ item, eager = false }) {
 
   const onLoad = (src, k) => (e) => {
     const img = e.currentTarget;
-    if (!cropped.has(src) && img.naturalWidth) {
-      cropped.set(src, coversLittle(img.naturalWidth, img.naturalHeight));
+    if (!zooms.has(src) && img.naturalWidth) {
+      const { naturalWidth: w, naturalHeight: h } = img;
+      zooms.set(src, zoomFor(w, h, zoomFor(w, h, 0.5) > 1 ? sideRoom(img) : null));
       setMeasured((n) => n + 1);
     }
     if (src === last && !dataEdge(item)) setSampled(edgeColour(img));
@@ -141,9 +142,9 @@ function Picture({ item, eager = false }) {
   };
 
   return (
-    <div className={`bm__top bm-pic bm-pic--${layout.kind}${crop ? ' is-crop' : ''}${loaded ? ' is-loaded' : ''}${instant.current ? ' is-instant' : ''}`}>
+    <div className={`bm__top bm-pic bm-pic--${layout.kind}${zoom > 1 ? ' is-zoom' : ''}${loaded ? ' is-loaded' : ''}${instant.current ? ' is-instant' : ''}`}>
       {!loaded && <Skeleton className="bm-pic__skel" aria-hidden="true" />}
-      <div className="bm-pic__frame" style={edge && !crop ? { backgroundColor: edge } : undefined}>
+      <div className="bm-pic__frame" style={{ backgroundColor: edge || undefined, '--pic-zoom': zoom > 1 ? zoom.toFixed(4) : undefined }}>
         {shown.map((src, k) => (
           <img
             key={src}

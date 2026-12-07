@@ -6,9 +6,10 @@
 //   - the hover action group stays 8px below the floating nav;
 //   - the tall cards: 2:3, the page from its top, nothing on the picture, no Save,
 //     and 4, 3, 2 or 1 per row by width;
-//   - a picture covering less than 2/3 of its card (by its natural size) is
-//     centre-cropped to fill it, one covering 2/3 or more stays at the top with the
-//     edge colour below: on the real data, and on two stand-in pictures;
+//   - a picture covering less than 2/3 of its card (by its natural size) is zoomed
+//     by at most 1.5x, centred, top at the top, edge colour below, never so far that
+//     its logo and nav leave the card; one covering 2/3 or more stays at the top,
+//     unzoomed, with the edge colour below: on the real data and on stand-ins;
 //   - the page never scrolls sideways at 360 and 390.
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
@@ -55,33 +56,26 @@ const loadAllPictures = async () => {
 };
 
 // Every card picture: its kind, ratio, how much of the card its pictures cover at
-// full width (`cover`, from their natural sizes; null with no picture loaded),
-// whether it is cropped, whether it is laid out right for that, and any grey gap.
+// full width (`cover`, from their natural sizes; null with no picture loaded), its
+// zoom, whether it is laid out right for that zoom, and any grey gap.
 const readPictures = () =>
   [...document.querySelectorAll('.bm-pic')].map((p) => {
     const b = p.getBoundingClientRect();
     const kind = (p.className.match(/bm-pic--(\w+)/) || [])[1] || (p.classList.contains('is-missing') ? 'missing' : '?');
     const imgs = [...p.querySelectorAll('img')].filter((i) => i.complete && i.naturalWidth);
-    const crop = p.classList.contains('is-crop');
-    const cover = imgs.length ? imgs.reduce((h, i) => h + (b.width * i.naturalHeight) / i.naturalWidth, 0) / b.height : null;
     const frame = p.querySelector('.bm-pic__frame');
-    let ok;
-    if (crop) {
-      // One picture filling the card, centre-cropped, no edge band behind it.
-      const i = imgs[0];
-      const a = i?.getBoundingClientRect();
-      const cs = i && getComputedStyle(i);
-      ok = imgs.length === 1 && Math.abs(a.width - b.width) < 1.5 && Math.abs(a.height - b.height) < 1.5 && Math.abs(a.top - b.top) < 1
-        && cs.objectFit === 'cover' && cs.objectPosition === '50% 50%' && !frame.style.backgroundColor;
-    } else {
-      ok = imgs.every((i, k) => {
-        const a = i.getBoundingClientRect();
-        return Math.abs(a.width - b.width) < 1.5 && (k > 0 || Math.abs(a.top - b.top) < 1) && Math.abs(a.height - (a.width * i.naturalHeight) / i.naturalWidth) < 1.5;
-      });
-    }
+    const zoom = p.classList.contains('is-zoom') ? parseFloat(frame.style.getPropertyValue('--pic-zoom')) : 1;
+    const cover = imgs.length ? imgs.reduce((h, i) => h + (b.width * i.naturalHeight) / i.naturalWidth, 0) / b.height : null;
+    // Each picture zoom × the card's width, centred, at its own height; the first at the top.
+    const ok = zoom >= 1 && zoom <= 1.5001 && (zoom === 1 || imgs.length === 1) && imgs.every((i, k) => {
+      const a = i.getBoundingClientRect();
+      return Math.abs(a.width - zoom * b.width) < 1.5 && Math.abs(a.left + a.width / 2 - (b.left + b.width / 2)) < 1
+        && (k > 0 || Math.abs(a.top - b.top) < 1) && Math.abs(a.height - (a.width * i.naturalHeight) / i.naturalWidth) < 1.5;
+    });
     const covered = imgs.reduce((h, i) => h + i.getBoundingClientRect().height, 0);
-    const gap = !crop && kind !== 'missing' && imgs.length > 0 && covered < b.height - 1 && (!frame || getComputedStyle(frame).backgroundColor === 'rgb(244, 244, 244)');
-    return { kind, ratio: +(b.width / b.height).toFixed(3), cover: cover === null ? null : +cover.toFixed(3), crop, ok, gap, name: p.closest('.bm').querySelector('.bm__name').textContent };
+    const gap = kind !== 'missing' && imgs.length > 0 && covered < b.height - 1 && (!frame || getComputedStyle(frame).backgroundColor === 'rgb(244, 244, 244)');
+    const img = imgs[0]?.getBoundingClientRect();
+    return { kind, ratio: +(b.width / b.height).toFixed(3), cover: cover === null ? null : +cover.toFixed(3), zoom, ok, gap, box: [b.left, b.width], img: img && [img.left, img.width], name: p.closest('.bm').querySelector('.bm__name').textContent };
   });
 
 try {
@@ -137,17 +131,17 @@ try {
     // more (at full width, by its natural size) shows the page from its top: full
     // width at its own height (never zoomed), the first at the top, and never a grey
     // gap: below it the frame takes the page's bottom-edge colour. A lone picture
-    // that covers less is centre-cropped to fill the whole card, with no edge band.
+    // that covers less is zoomed by at most 1.5x, centred, the top still at the top.
     await page.evaluate(loadAllPictures);
     const pics = await page.evaluate(readPictures);
     const off = pics.filter((p) => Math.abs(p.ratio - 2 / 3) > 0.01 || !p.ok);
     const gaps = pics.filter((p) => p.gap);
     const kinds = [...new Set(pics.map((p) => p.kind))];
-    const crops = pics.filter((p) => p.crop);
-    check(pics.length > 10 && !off.length, `${pics.length} cards are 2:3: ${pics.length - crops.length} show the page from the top, full width, never zoomed; ${crops.length} short ones are centre-cropped to fill (${kinds.join(', ')})`, JSON.stringify(off.slice(0, 3)));
-    check(!gaps.length, 'no grey gap under a picture that covers 2/3 or more (the page\'s edge colour fills the card)', JSON.stringify(gaps.slice(0, 3)));
-    const wrongCrop = pics.filter((p) => p.cover !== null && p.crop !== p.cover < 2 / 3);
-    check(!wrongCrop.length, 'centre crop exactly when a lone picture covers less than 2/3 of its card', JSON.stringify(wrongCrop.slice(0, 3)));
+    const zoomed = pics.filter((p) => p.zoom > 1);
+    check(pics.length > 10 && !off.length, `${pics.length} cards are 2:3 and show the page from the top: ${pics.length - zoomed.length} at full width, ${zoomed.length} short ones zoomed ${zoomed.map((p) => `${p.name} ${p.zoom.toFixed(2)}x`).join(', ') || '(none)'} (${kinds.join(', ')})`, JSON.stringify(off.slice(0, 3)));
+    check(!gaps.length, 'no grey gap under a picture shorter than its card (the page\'s edge colour fills it)', JSON.stringify(gaps.slice(0, 3)));
+    const wrongZoom = pics.filter((p) => p.cover !== null && p.cover >= 2 / 3 && p.zoom !== 1);
+    check(!wrongZoom.length, 'only a lone picture covering less than 2/3 of its card is zoomed', JSON.stringify(wrongZoom.slice(0, 3)));
     // Nothing on the picture (no tags, no New badge), and no Save anywhere.
     const extra = await page.evaluate(() => ({
       onPic: document.querySelectorAll('.bm .bm-tag, .bm .card__new').length,
@@ -157,25 +151,34 @@ try {
     await page.close();
   }
 
-  // Both cases on stand-in pictures, whatever the data holds: the first card's
-  // picture served as 960 × 600 (covers 0.42 of the card: centre-cropped) and the
-  // second's as 960 × 1000 (covers 0.69: at the top, the edge colour below).
+  // Stand-in pictures in the first three cards, whatever the data holds, each white
+  // with a dark "nav" bar in its top band:
+  //   a. 960 × 600 (covers 0.42), nav from x 180 to 780: zoomed the full 1.5x;
+  //   b. 960 × 600, logo at x 12 and nav ending 12px from the right: barely zoomed,
+  //      and both stay inside the card;
+  //   c. 960 × 1000 (covers 0.69): not zoomed, at the top, the edge colour below.
   {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-    const stand = async (w, h, rgb) => sharp({ create: { width: w, height: h, channels: 3, background: rgb } }).webp().toBuffer();
-    const short = await stand(960, 600, { r: 200, g: 40, b: 40 });
-    const tallish = await stand(960, 1000, { r: 40, g: 40, b: 200 });
+    const stand = (w, h, bars) => sharp({ create: { width: w, height: h, channels: 3, background: '#ffffff' } })
+      .composite(bars.map(([x0, x1]) => ({ input: { create: { width: x1 - x0, height: 24, channels: 3, background: '#222222' } }, left: x0, top: 24 })))
+      .webp().toBuffer();
+    const bodies = [await stand(960, 600, [[180, 780]]), await stand(960, 600, [[12, 80], [700, 948]]), await stand(960, 1000, [[180, 780]])];
     await page.goto(`${base}#bookmarks`);
     await page.waitForSelector('.bm-pic img');
-    const srcs = await page.evaluate(() => [...document.querySelectorAll('.bm-pic')].slice(0, 2).map((p) => p.querySelector('img')?.getAttribute('src')));
-    await page.route((u) => u.pathname === srcs[0], (r) => r.fulfill({ contentType: 'image/webp', body: short }));
-    await page.route((u) => u.pathname === srcs[1], (r) => r.fulfill({ contentType: 'image/webp', body: tallish }));
+    const srcs = await page.evaluate(() => [...document.querySelectorAll('.bm-pic')].slice(0, 3).map((p) => p.querySelector('img')?.getAttribute('src')));
+    for (const [k, src] of srcs.entries()) await page.route((u) => u.pathname === src, (r) => r.fulfill({ contentType: 'image/webp', body: bodies[k] }));
     await page.reload();
     await page.waitForSelector('.bm-pic img');
     await page.evaluate(loadAllPictures);
-    const [a, b] = (await page.evaluate(readPictures)).slice(0, 2);
-    check(a.crop && a.ok && a.cover < 2 / 3, 'a stand-in picture covering 0.42 of the card is centre-cropped to fill it', JSON.stringify(a));
-    check(!b.crop && b.ok && !b.gap && b.cover >= 2 / 3, 'a stand-in picture covering 0.69 stays at the top with the edge colour below', JSON.stringify(b));
+    const [a, b, c] = (await page.evaluate(readPictures)).slice(0, 3);
+    // Where a picture's x (in its 960 px) lands, against the card's sides.
+    const inCard = (p, x) => {
+      const at = p.img[0] + (x / 960) * p.img[1];
+      return at >= p.box[0] - 0.5 && at <= p.box[0] + p.box[1] + 0.5;
+    };
+    check(a.ok && !a.gap && Math.abs(a.zoom - 1.5) < 0.001 && inCard(a, 180) && inCard(a, 780), 'a short stand-in with its nav well inside is zoomed 1.5x, centred, nav in view, edge colour below', JSON.stringify(a));
+    check(b.ok && !b.gap && b.zoom < 1.06 && inCard(b, 12) && inCard(b, 948), 'a short stand-in with its logo and nav at the edges is barely zoomed and keeps both in view', JSON.stringify(b));
+    check(c.ok && !c.gap && c.zoom === 1 && c.cover >= 2 / 3, 'a stand-in covering 0.69 is not zoomed: at the top, the edge colour below', JSON.stringify(c));
     await page.close();
   }
 

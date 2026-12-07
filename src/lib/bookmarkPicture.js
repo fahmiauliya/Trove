@@ -15,10 +15,12 @@
 // shorter than the card, the rest is filled with the page's own bottom-edge colour
 // (item.edge, "#rrggbb", or else sampled from the picture's last rows in the
 // browser: edgeColour below). A single picture that would cover less than 2/3
-// (a one-screen capture, 16:10 or so) is centre-cropped to fill the whole card
-// instead (coversLittle below), so the card is not mostly a band of edge colour.
-// This only applies to the grid's cards: the phone sheet and Download keep the
-// full picture.
+// (a one-screen capture, 16:10 or so) is zoomed gently instead, so the card is not
+// mostly a band of edge colour: by at most 1.5x, centred horizontally, the page's
+// top still at the card's top, the edge colour below what is left. The zoom also
+// stops before the logo and nav in the picture's top band reach the card's sides,
+// so they stay readable (zoomFor and sideRoom below). This only applies to the
+// grid's cards: the phone sheet and Download keep the full picture.
 // A layout whose first picture fails to load gives way to the next one, so a
 // `tall` entry that arrives before its file does no harm. When all fail, the card
 // shows "Preview not available".
@@ -52,12 +54,59 @@ export function pictureLayouts(item) {
 
 // The card's height over its width (2:3).
 export const CARD_RATIO = 3 / 2;
-// Below this share of the card's height a single picture is centre-cropped.
-export const CROP_BELOW = 2 / 3;
+// Below this share of the card's height a single picture is zoomed.
+export const ZOOM_BELOW = 2 / 3;
+// The most a short picture is zoomed.
+export const MAX_ZOOM = 1.5;
 
 // Would a picture of this natural size, shown at the card's full width, cover less
-// than CROP_BELOW of the card's height? (Less tall than wide, for a 2:3 card.)
-export const coversLittle = (w, h) => w > 0 && h > 0 && h / w / CARD_RATIO < CROP_BELOW;
+// than ZOOM_BELOW of the card's height? (Less tall than wide, for a 2:3 card.)
+export const coversLittle = (w, h) => w > 0 && h > 0 && h / w / CARD_RATIO < ZOOM_BELOW;
+
+// How much to zoom a lone picture of natural size w × h: 1 unless it covers little;
+// else enough to fill the card's height, but at most MAX_ZOOM, and no more than keeps
+// the content of its top band in view: `room` is the share of the width left empty
+// on the nearer side of that band (sideRoom), and a centred zoom z hides (z − 1) / 2z
+// of the width on each side, keeping SIDE_GAP of the card clear beside that content.
+// With room unknown (null) the picture is not zoomed.
+export const SIDE_GAP = 0.01;
+export function zoomFor(w, h, room) {
+  if (!coversLittle(w, h) || room == null) return 1;
+  const fill = (CARD_RATIO * w) / h;
+  const free = Math.max(0, room - SIDE_GAP);
+  const keep = free >= 0.5 ? MAX_ZOOM : 1 / (1 - 2 * free);
+  return Math.max(1, Math.min(MAX_ZOOM, fill, keep));
+}
+
+// The share of a loaded picture's width that is empty at the sides of its top band
+// (the top 10% of the width in rows: where a page's logo and nav sit), on the side
+// with less: a column counts as content where any row differs clearly from that
+// row's own colour at the picture's edge. null if the picture can't be read.
+export function sideRoom(img) {
+  if (!img?.naturalWidth) return null;
+  try {
+    const W = 240;
+    const rows = Math.max(1, Math.min(img.naturalHeight, Math.round(img.naturalWidth * 0.1)));
+    const H = Math.max(1, Math.round((rows * W) / img.naturalWidth));
+    const c = document.createElement('canvas');
+    c.width = W;
+    c.height = H;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(img, 0, 0, img.naturalWidth, rows, 0, 0, W, H);
+    const { data } = g.getImageData(0, 0, W, H);
+    const px = (x, y) => (y * W + x) * 4;
+    const differs = (i, j) => Math.abs(data[i] - data[j]) + Math.abs(data[i + 1] - data[j + 1]) + Math.abs(data[i + 2] - data[j + 2]) > 36;
+    let left = W;
+    let right = W;
+    for (let y = 0; y < H; y += 1) {
+      for (let x = 0; x < left; x += 1) if (differs(px(x, y), px(0, y))) { left = x; break; }
+      for (let x = 0; x < right; x += 1) if (differs(px(W - 1 - x, y), px(W - 1, y))) { right = x; break; }
+    }
+    return Math.min(left, right) / W;
+  } catch {
+    return null;
+  }
+}
 
 // The best single picture of the page, for Download and the phone sheet.
 export const bestImageSrc = (item) => pictureLayouts(item)[0]?.srcs[0] || null;
