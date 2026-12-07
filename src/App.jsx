@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { tabs } from './data/references.js';
 import { flattenItems, hashFor, isTree, parseHash, tagLabel, tagSlug } from './lib/references.js';
 import { EMPTY_FILTER, clearFilterParams, isFiltering, popLast, readFilter, writeFilter } from './lib/bookmarkFilters.js';
@@ -16,6 +16,10 @@ import LogoPreview from './components/LogoPreview.jsx';
 import RandomDialog from './components/RandomDialog.jsx';
 import RequestDialog from './components/RequestDialog.jsx';
 import VisualsCanvas from './components/canvas/VisualsCanvas.jsx';
+import { NAV_EVENT, bookmarkPath, navigate, parseBookmarkPath, takeGridReturn } from './lib/bookmarkRoute.js';
+
+// The bookmark page (/bookmarks/<id>) loads on its own, so the tabs' first load stays as it was.
+const BookmarkPage = lazy(() => import('./components/BookmarkPage.jsx'));
 
 const allItems = flattenItems();
 
@@ -30,6 +34,10 @@ export default function App() {
   // The active tab and bookmark folder follow the URL hash
   // (#bookmarks, #bookmarks/galleries/awards, #components, ...).
   const [route, setRoute] = useState(() => parseHash(window.location.hash));
+  // A bookmark's own page: /bookmarks/<id> (null on the tabs).
+  const [pageId, setPageId] = useState(() => parseBookmarkPath(window.location.pathname));
+  const pageIdRef = useRef(pageId);
+  pageIdRef.current = pageId;
   const tabId = route.tabId;
   const [dialog, setDialog] = useState(null); // null | 'random' | 'request'
   // Tag filter for the current tab, mirrored in the URL as ?tag=slug.
@@ -78,11 +86,21 @@ export default function App() {
     return map;
   }, [tab]);
 
+  // From a bookmark page back to the tabs: the address becomes "/" (plus the hash
+  // that follows), so the hash routing below works as before.
+  const leavePage = useCallback(() => {
+    if (!pageIdRef.current) return;
+    window.history.pushState(null, '', `/${window.location.hash || '#bookmarks'}`);
+    pageIdRef.current = null;
+    setPageId(null);
+  }, []);
+
   // Switch tab: update the hash (so back/forward works) and jump to the list
   // if the reader has already scrolled past the intro.
   const selectTab = useCallback((id) => {
     // eslint-disable-next-line no-use-before-define
     const target = tabs.some((t) => t.id === id) ? id : tabs[0].id;
+    leavePage();
     setTag(null);
     bmFilterRef.current = EMPTY_FILTER;
     setBmFilterState(EMPTY_FILTER);
@@ -125,8 +143,47 @@ export default function App() {
     };
     sync();
     window.addEventListener('hashchange', sync);
-    return () => window.removeEventListener('hashchange', sync);
+    // Moving between the tabs and a bookmark page (pushState, and the browser's back
+    // and forward): the page id, the folder and the Bookmarks filters follow the address.
+    const syncPath = () => {
+      const id = parseBookmarkPath(window.location.pathname);
+      pageIdRef.current = id;
+      setPageId(id);
+      if (id) return;
+      sync();
+      const next = parseHash(window.location.hash);
+      if (next.tabId === 'bookmarks') {
+        const f = readFilter(window.location.search);
+        bmFilterRef.current = f;
+        setBmFilterState(f);
+      }
+    };
+    window.addEventListener('popstate', syncPath);
+    window.addEventListener(NAV_EVENT, syncPath);
+    return () => {
+      window.removeEventListener('hashchange', sync);
+      window.removeEventListener('popstate', syncPath);
+      window.removeEventListener(NAV_EVENT, syncPath);
+    };
   }, []);
+
+  // Back on the grid from a bookmark page: the same scroll spot, and a brief ring on
+  // the card the page was opened from.
+  const wasPage = useRef(pageId);
+  useLayoutEffect(() => {
+    const from = wasPage.current;
+    wasPage.current = pageId;
+    if (!from || pageId) return;
+    const back = takeGridReturn();
+    if (!back) return;
+    window.scrollTo({ top: back.y });
+    requestAnimationFrame(() => {
+      const el = document.querySelector(`[data-key="${CSS.escape(back.key)}"]`);
+      if (!el) return;
+      el.classList.add('is-back');
+      setTimeout(() => el.classList.remove('is-back'), 600);
+    });
+  }, [pageId]);
 
   // Page title: "Galleries / Awards · Bookmarks · Trove", "Components · Trove", …
   const folderNames = useMemo(() => (isTree(tab) ? route.folderIds.map((id, i) => {
@@ -135,8 +192,9 @@ export default function App() {
     return nodes.find((n) => n.id === id)?.name || id;
   }) : []), [tab, route.folderIds]);
   useEffect(() => {
+    if (pageId) return;
     document.title = [folderNames.length ? folderNames.join(' / ') : null, tab.label, 'Trove'].filter(Boolean).join(' · ');
-  }, [tab, folderNames]);
+  }, [tab, folderNames, pageId]);
 
   // Keyboard shortcuts.
   useEffect(() => {
@@ -151,6 +209,7 @@ export default function App() {
       }
       if (e.key === 'Escape') {
         if (dialog) setDialog(null);
+        else if (pageIdRef.current) return; // the bookmark page handles its own Esc
         else if (tab.id === 'bookmarks' && isFiltering(bmFilterRef.current) && !document.querySelector('.bsheet-root, .cmenu')) setBmFilter(popLast(bmFilterRef.current));
         else if (tag && !e.target?.closest?.('[data-canvas]')) setTag(null);
         return;
@@ -208,20 +267,23 @@ export default function App() {
     revealPending();
   }, [route, revealPending]);
   const goToFolder = useCallback((ids) => {
+    leavePage();
     const next = hashFor('bookmarks', ids);
     if (window.location.hash !== next) window.location.hash = next;
     window.scrollTo({ top: 0 });
   }, []);
   const focusCanvas = useCallback((canvasId) => {
+    leavePage();
     requestCanvasFocus(canvasId, isCanvas);
     if (!isCanvas) window.location.hash = hashFor('visuals');
-  }, [isCanvas]);
+  }, [isCanvas, leavePage]);
   const showItem = useCallback(
     (entry) => {
       if (entry.kind === 'visual') {
         focusCanvas(entry.canvasId);
         return;
       }
+      leavePage();
       setTag(null);
       if (entry.kind === 'bookmark') setBmFilter((f) => ({ ...EMPTY_FILTER, sort: f.sort }));
       pendingShow.current = entry.item.key;
@@ -229,7 +291,7 @@ export default function App() {
       if (window.location.hash !== next) window.location.hash = next;
       else revealPending();
     },
-    [focusCanvas, revealPending, setTag, setBmFilter]
+    [focusCanvas, revealPending, setTag, setBmFilter, leavePage]
   );
   const revealItem = useCallback(
     (item) => {
@@ -242,7 +304,12 @@ export default function App() {
     },
     [revealPending, setTag, setBmFilter]
   );
-  const searchActions = useMemo(() => ({ selectTab, goToFolder, focusCanvas, showItem, openRequest: () => setDialog('request') }), [selectTab, goToFolder, focusCanvas, showItem]);
+  // Search's "In your notes": the bookmark page, at that note.
+  const openNote = useCallback((entry) => {
+    navigate(bookmarkPath(entry.bookmarkId, entry.noteRef));
+    window.scrollTo({ top: 0 });
+  }, []);
+  const searchActions = useMemo(() => ({ selectTab, goToFolder, focusCanvas, showItem, openNote, openRequest: () => setDialog('request') }), [selectTab, goToFolder, focusCanvas, showItem, openNote]);
 
   // Fade behind the floating pills once the list page has scrolled a little.
   const [scrolled, setScrolled] = useState(false);
@@ -265,6 +332,17 @@ export default function App() {
   }, [tag, isCanvas]);
 
   if (logoPreview) return <LogoPreview />;
+
+  if (pageId) {
+    return (
+      <SearchProvider tabId="bookmarks" actions={searchActions}>
+        <Header onLogo={goHome} activeTab="bookmarks" onSelectTab={selectTab} />
+        <Suspense fallback={null}>
+          <BookmarkPage key={pageId} id={pageId} onNavigate={(url) => navigate(url)} />
+        </Suspense>
+      </SearchProvider>
+    );
+  }
 
   return (
     <TagFilterContext.Provider value={{ tag, setTag }}>

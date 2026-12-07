@@ -65,6 +65,9 @@ const el = {
   primary: $('primary'),
   secondary: $('secondary'),
   hint: $('hint'),
+  noteBox: $('note-box'),
+  noteInput: $('note-input'),
+  noteText: $('note-text'),
 };
 
 const ICON = {
@@ -122,6 +125,7 @@ const s = {
   error: null, // { kind, message, action: 'load' | 'save' }
   result: null, // { entry, folderPath, branch }
   mode: 'new',
+  noteText: '', // the optional note (new bookmarks only)
 };
 
 // ---- helpers ----------------------------------------------------------------
@@ -277,6 +281,7 @@ function render() {
     renderSuggest();
   }
 
+  renderNote(fields);
   el.progress.hidden = v !== 'saving';
   renderMessages();
   renderActions();
@@ -285,6 +290,26 @@ function render() {
     if (v === 'saved') replay(el.badge, 'pop-in');
   }
   shownView = v;
+}
+
+// The note box: under the tags while saving a new bookmark; locked while saving; the
+// saved note under the card afterwards. While a note is typed the screenshot gets
+// smaller so the popup stays under Chrome's 600px.
+const hasNote = () => s.mode === 'new' && Boolean(s.noteText.trim());
+function renderNote(fields) {
+  const v = s.view;
+  const saved = v === 'saved' && Boolean(s.result?.note);
+  const editing = s.mode === 'new' && ((fields && !s.typesOpen) || v === 'saving');
+  el.noteBox.hidden = !(editing || saved);
+  el.noteInput.hidden = saved;
+  el.noteText.hidden = !saved;
+  if (saved) el.noteText.textContent = s.result.note;
+  el.noteInput.disabled = v === 'saving';
+  if (document.activeElement !== el.noteInput && el.noteInput.value !== s.noteText) el.noteInput.value = s.noteText;
+  el.noteBox.classList.toggle('notebox--saved', saved);
+  el.noteBox.classList.toggle('notebox--typing', editing && hasNote());
+  el.popup.classList.toggle('is-noting', (editing && hasNote()) || saved);
+  el.popup.classList.toggle('has-notebox', editing);
 }
 
 function renderCard(editable) {
@@ -504,9 +529,11 @@ function renderMessages() {
     el.done.textContent =
       s.mode === 'update' && !(s.useNewShot && s.webpB64)
         ? `Saving the changes to ${chosenLabel()}.`
-        : tallComing()
-          ? `Finishing the tall picture, then adding it to ${chosenLabel()}.`
-          : `Uploading the screenshot and adding it to ${chosenLabel()}.`;
+        : hasNote()
+          ? 'Uploading the screenshot and saving your note.'
+          : tallComing()
+            ? `Finishing the tall picture, then adding it to ${chosenLabel()}.`
+            : `Uploading the screenshot and adding it to ${chosenLabel()}.`;
     el.hint.hidden = false;
     el.hint.textContent = 'Esc closes, saving carries on';
   } else if ((v === 'ready' || v === 'already') && tallComing()) {
@@ -517,7 +544,8 @@ function renderMessages() {
     el.done.hidden = false;
     const where = s.result.newName || folderNames(s.tree, s.result.folderPath).at(-1) || 'Bookmarks';
     const lead = s.mode === 'update' ? `Changes saved in ${where}` : `Saved to ${where} as ${/^[aeiou]/i.test(pageTypeLabel(s.pageType)) ? 'an' : 'a'} ${pageTypeLabel(s.pageType)} page`;
-    if (s.result.branch === 'main') el.done.innerHTML = `<strong>${esc(lead)}.</strong> It shows on the live site in about a minute.`;
+    if (s.result.note && s.result.branch === 'main') el.done.innerHTML = `<strong>Saved to ${esc(where)} with your note.</strong> The page is live in about a minute.`;
+    else if (s.result.branch === 'main') el.done.innerHTML = `<strong>${esc(lead)}.</strong> It shows on the live site in about a minute.`;
     else el.done.innerHTML = `<strong>${esc(lead)}</strong> on the ${esc(s.result.branch)} branch. The live site only shows main.`;
   } else if (v === 'already') {
     if (s.editFields) return;
@@ -553,15 +581,15 @@ function renderActions() {
   const v = s.view;
   el.secondary.hidden = true;
   if (v === 'loading') setButton(el.primary, { label: 'Save to Trove', kbd: '↵', dark: true, disabled: true });
-  else if (v === 'ready') setButton(el.primary, { label: 'Save to Trove', kbd: '↵', dark: true, disabled: !s.name.trim() });
+  else if (v === 'ready') setButton(el.primary, { label: hasNote() ? 'Save with note' : 'Save to Trove', kbd: '↵', dark: true, disabled: !s.name.trim() });
   else if (v === 'saving') setButton(el.primary, { label: 'Saving', dark: true, disabled: true, spinner: true });
   else if (v === 'saved') {
     setButton(el.secondary, { label: 'Done', kbd: 'esc' });
-    setButton(el.primary, { label: 'See it in Trove', kbd: '↵', dark: true });
+    setButton(el.primary, { label: 'Open in Trove', kbd: '↵', dark: true });
   } else if (v === 'already') {
     const dirty = isDirty();
     setButton(el.secondary, { label: 'Save changes', kbd: dirty ? '↵' : '', dark: dirty, disabled: !dirty });
-    setButton(el.primary, { label: 'See it in Trove', kbd: dirty ? '' : '↵', dark: !dirty });
+    setButton(el.primary, { label: 'Open in Trove', kbd: dirty ? '' : '↵', dark: !dirty });
   } else if (v === 'error') {
     const label = s.error.kind === 'token' || s.error.kind === 'access' ? 'Fix token' : s.error.kind === 'branch' || s.error.kind === 'notfound' ? 'Open settings' : 'Try again';
     setButton(el.primary, { label, kbd: '↵', dark: true });
@@ -850,6 +878,7 @@ async function save() {
     // An older bookmark keeps no type until one is picked (no guessed types on old entries).
     pageType: s.mode === 'new' || !s.typeGuessed ? s.pageType : undefined,
     ...(s.mode === 'new' || s.useNewShot ? shotsForSave() : {}),
+    note: hasNote() ? s.noteText.trim() : '',
   };
   s.view = 'saving';
   render();
@@ -858,7 +887,7 @@ async function save() {
 
 function finish(res, req) {
   if (res?.ok) {
-    s.result = { ...res, newName: req?.newFolder || '' };
+    s.result = { ...res, newName: req?.newFolder || '', note: req?.note || '' };
     s.name = res.entry.name;
     s.tags = [...(res.entry.tags || [])];
     s.view = 'saved';
@@ -882,11 +911,12 @@ async function resave() {
   finish(await ask({ type: 'resave', url: s.url }), null);
 }
 
+// Open in Trove: the bookmark's own page. Just saved, it is live after the site
+// rebuilds (about a minute); ?new=1 makes the page say so instead of "not found".
 function seeInTrove() {
   const r = s.result;
   const id = r ? r.entry.id : s.dup.node.id;
-  const path = r ? r.folderPath : s.dup.path;
-  chrome.tabs.create({ url: `${SITE}/?show=${encodeURIComponent(id)}#${['bookmarks', ...path].join('/')}` });
+  chrome.tabs.create({ url: `${SITE}/bookmarks/${encodeURIComponent(id)}${r ? '?new=1' : ''}` });
   window.close();
 }
 
@@ -937,6 +967,11 @@ el.name.addEventListener('input', () => {
   if (s.view === 'already') renderMessages();
 });
 el.tagInput.addEventListener('input', renderSuggest);
+el.noteInput.addEventListener('input', () => {
+  const had = hasNote();
+  s.noteText = el.noteInput.value;
+  if (had !== hasNote()) render();
+});
 
 document.addEventListener('pointerdown', () => { lastInput = 'pointer'; }, true);
 document.addEventListener('keydown', (e) => {
@@ -964,6 +999,8 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.key !== 'Enter' || e.isComposing) return;
   const cmd = e.metaKey || e.ctrlKey;
+  // In the note box Shift+Enter starts a new line; Enter saves like everywhere else.
+  if (t === el.noteInput && e.shiftKey) return;
   if (!cmd && t === el.tagInput && el.tagInput.value.trim()) {
     e.preventDefault();
     addTag(el.tagInput.value);

@@ -6,12 +6,14 @@
 import { tabs } from '../data/references.js';
 import { allItems, folderStats, getSlug, isFolder, isTree, itemForNode, tagSlug, walkBookmarks } from './references.js';
 import { sectionColors } from '../components/canvas/sections.js';
+import { displayNotes } from './notes.js';
+import { pageTypeOf, typeLabel } from './bookmarkFilters.js';
 
 export const RECENT_KEY = 'trove:recent';
 const CANVAS_KEY = 'rooted:visuals-canvas:v5';
-export const GROUPS = ['Folders', 'Bookmarks', 'Components', 'Open Source', 'Visuals', 'Tags'];
+export const GROUPS = ['Folders', 'Bookmarks', 'In your notes', 'Components', 'Open Source', 'Visuals', 'Tags'];
 export const SCOPES = [{ id: 'all', label: 'All' }, ...tabs.map((t) => ({ id: t.id, label: t.label }))];
-export const GROUP_SCOPE = { Folders: 'bookmarks', Bookmarks: 'bookmarks', Components: 'components', 'Open Source': 'open-source', Visuals: 'visuals' };
+export const GROUP_SCOPE = { Folders: 'bookmarks', Bookmarks: 'bookmarks', 'In your notes': 'bookmarks', Components: 'components', 'Open Source': 'open-source', Visuals: 'visuals' };
 
 const KIND_OF_TAB = { bookmarks: 'bookmark', components: 'component', 'open-source': 'open-source', visuals: 'visual' };
 const GROUP_OF = { folder: 'Folders', bookmark: 'Bookmarks', component: 'Components', 'open-source': 'Open Source', visual: 'Visuals', section: 'Visuals', text: 'Visuals', tag: 'Tags' };
@@ -148,6 +150,28 @@ function buildBase() {
       fields: [field(item.name, 5), ...(item.tags || []).map((t) => field(t, 3)), field(item.folderNames ? item.folderNames.join(' ') : item.sectionTitle, 2), field(item.description || '', 1), field(item.domain, 1)],
     };
     entries.push(e);
+    // The bookmark's notes: found by their own text only ("In your notes").
+    if (item.tabId === 'bookmarks') {
+      for (const n of displayNotes(item.notes)) {
+        entries.push({
+          id: `note:${item.id}:${n.id}`,
+          kind: 'note',
+          group: 'In your notes',
+          scope: 'bookmarks',
+          name: item.name,
+          path: n.num == null ? 'Note' : `Note ${n.num}`,
+          text: n.text,
+          num: n.num,
+          spot: n.num == null ? null : { x: n.x, y: n.y },
+          typeLabel: typeLabel(pageTypeOf(item)),
+          bookmarkId: item.id,
+          noteRef: n.num == null ? n.id : String(n.num),
+          item,
+          domain: item.domain,
+          fields: [field(n.text, 3)],
+        });
+      }
+    }
     for (const t of item.tags || []) {
       const slug = tagSlug(t);
       if (!tagMap.has(slug)) tagMap.set(slug, { label: t, items: [] });

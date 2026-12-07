@@ -8,6 +8,7 @@ import SiteIcon from './SiteIcon.jsx';
 import SheetMenu from './canvas/SheetMenu.jsx';
 import { CloseIcon, FolderIcon, SearchIcon, TextIcon } from './Icons.jsx';
 import { FolderArt } from './FolderCard.jsx';
+import { bestImageSrc } from '../lib/bookmarkPicture.js';
 
 // ------------------------------------------------------------
 // Search. The header pill widens and becomes the input (SearchField), the
@@ -221,6 +222,10 @@ export function SearchProvider({ tabId, actions, children }) {
         case 'tag':
           addChip(e.slug);
           break;
+        case 'note':
+          actions.openNote?.(e);
+          closeSearch();
+          break;
         default:
           break;
       }
@@ -337,6 +342,29 @@ function Preview({ e, s, onOpen }) {
   if (!e) return s && !s.emptyState && s.rows.length === 0 ? <NoResults s={s} /> : <p className="spv__hint">Type to search, or use #tag</p>;
   let art = null;
   let line = '';
+  if (e.kind === 'note') {
+    const src = bestImageSrc(e.item);
+    // The 16:10 box shows the part of the 2:3 picture around the pin, the pin about
+    // 45% down (less near the picture's top and bottom).
+    const y = e.spot ? e.spot.y / 100 : 0;
+    const imgH = 1.5;
+    const boxH = 0.625;
+    const off = Math.min(imgH - boxH, Math.max(0, imgH * y - 0.45 * boxH));
+    const pinTop = ((imgH * y - off) / boxH) * 100;
+    return (
+      <div className="spv spv--note" key={e.id}>
+        <span className="spv__shot spv__crop" style={src ? { backgroundImage: `url("${src}")`, backgroundPosition: `0 ${(off / (imgH - boxH)) * 100}%` } : undefined}>
+          {e.spot && <span className="spv__pin" style={{ left: `min(${e.spot.x}%, calc(100% - 22px))`, top: `max(22px, ${pinTop}%)` }}>{e.num}</span>}
+        </span>
+        <p className="spv__name">{e.name}</p>
+        <p className="spv__meta">{e.path} · {e.typeLabel}</p>
+        <p className="spv__desc spv__desc--note">{e.text}</p>
+        <div className="spv__actions">
+          <button type="button" className="button button--dark button--small" onMouseDown={(ev) => ev.preventDefault()} onClick={onOpen}>Open at note</button>
+        </div>
+      </div>
+    );
+  }
   if (isLink(e)) {
     art = <span className="spv__shot"><PreviewImage item={e.item} className="card__img" lazy={false} /></span>;
     line = e.item.description || e.path;
@@ -452,7 +480,7 @@ export function SearchPanel() {
                       id={`sopt-${row.i}`}
                       role="option"
                       aria-selected={row.i === s.active}
-                      className={`srow${row.i === s.active ? ' is-active' : ''}`}
+                      className={`srow${row.e.kind === 'note' ? ' srow--note' : ''}${row.i === s.active ? ' is-active' : ''}`}
                       onMouseMove={() => s.setActive(row.i)}
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => s.activate(row)}
@@ -463,8 +491,20 @@ export function SearchPanel() {
                       onContextMenu={(e) => s.touch && e.preventDefault()}
                     >
                       <RowIcon e={row.e} />
-                      <Name text={row.e.kind === 'tag' ? `#${row.e.name}` : row.e.name} qwords={g.name === 'Recent' || g.name === 'Jump to' ? [] : qwords} />
-                      <span className="srow__path">{row.meta ?? row.e.path}</span>
+                      {row.e.kind === 'note' ? (
+                        <span className="srow__note">
+                          <span className="srow__name">{row.e.name}</span>
+                          <span className="srow__notetext">
+                            <span className="srow__pin">{row.e.num ?? '✎'}</span>
+                            <Name text={row.e.text} qwords={qwords} />
+                          </span>
+                        </span>
+                      ) : (
+                        <>
+                          <Name text={row.e.kind === 'tag' ? `#${row.e.name}` : row.e.name} qwords={g.name === 'Recent' || g.name === 'Jump to' ? [] : qwords} />
+                          <span className="srow__path">{row.meta ?? row.e.path}</span>
+                        </>
+                      )}
                     </div>
                   )
                 )}
@@ -495,7 +535,7 @@ export function SearchPanel() {
 
         <div className="skeys hide-on-touch" aria-hidden="true">
           <span><kbd>↑↓</kbd> Navigate</span>
-          <span><kbd>↵</kbd> Open</span>
+          <span><kbd>↵</kbd> {s.activeRow?.e?.kind === 'note' ? 'Open at note' : 'Open'}</span>
           <span><kbd>{isMac ? '⌘↵' : 'Ctrl ↵'}</kbd> Show in Trove</span>
           <span><kbd>Tab</kbd> Scope</span>
           <span><kbd>Esc</kbd> Close</span>

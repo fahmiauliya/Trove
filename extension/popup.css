@@ -249,3 +249,28 @@ kbd { font-family: var(--mono); font-size: var(--text-xs); line-height: 1; paddi
 .chip--more { background: var(--white); box-shadow: inset 0 0 0 1px var(--line); color: var(--text); }
 .chip--more:hover { background: var(--surface); }
 @media (prefers-reduced-motion: reduce) { .cap__sec.is-loading { animation: none; } }
+
+/* The note box (optional): one line at rest, three while typing. Typing shrinks the
+   screenshot so the popup stays under Chrome's 600px; the saved note sits under the card. */
+.notebox { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--white); box-shadow: inset 0 0 0 1px var(--line); transition: box-shadow var(--ease-hover); }
+.notebox:hover { box-shadow: inset 0 0 0 1px var(--faint); }
+.notebox:focus-within, .notebox--typing { box-shadow: inset 0 0 0 1px var(--text); }
+.notebox svg { flex: none; width: 14px; height: 14px; margin-top: 3px; color: var(--muted); }
+.notebox textarea { flex: 1; min-width: 0; height: 20px; padding: 0; border: 0; outline: none; resize: none; background: transparent; font: inherit; font-size: var(--text-md); line-height: 20px; color: var(--text); }
+.notebox textarea:focus-visible { outline: 2px solid transparent; }
+.notebox textarea::placeholder { color: var(--faint); }
+.notebox textarea:disabled { color: var(--muted); }
+.notebox--typing textarea { height: 60px; }
+.notebox--saved { box-shadow: inset 0 0 0 1px var(--line); }
+.notebox__text { flex: 1; min-width: 0; margin: 0; font-size: var(--text-md); line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.is-busy .notebox { opacity: .72; }
+/* Room for the box (Ready was already 598px with two rows of tags): 8px between the
+   parts, 12px inside the card, and a shorter screenshot row (the top of the page, same
+   width, so the blank-screen note wraps the same). While a note is typed the screenshots
+   shrink to a thumbnail, half as wide. */
+.popup.has-notebox { gap: var(--space-2); }
+.popup.has-notebox .card { padding-top: var(--space-3); padding-bottom: var(--space-3); }
+.popup.has-notebox .card__media--cap #shot, .popup.has-notebox .card__media--cap .card__media--empty { aspect-ratio: 2 / 1; }
+.popup.has-notebox.is-noting .card__media--cap { width: 50%; margin: 0 auto; }
+.popup.has-notebox.is-noting .card__media--cap #shot, .popup.has-notebox.is-noting .card__media--cap .card__media--empty { aspect-ratio: 16 / 10; }
+.popup.has-notebox.is-noting .card__media:not(.card__media--cap) img, .popup.has-notebox.is-noting .card__media:not(.card__media--cap) .card__media--empty { width: 40%; }

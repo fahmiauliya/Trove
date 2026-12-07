@@ -6,6 +6,7 @@ import { Card, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getSlug } from '../lib/references.js';
 import { addRecent } from '../lib/search.js';
+import { bookmarkPath, openBookmark } from '../lib/bookmarkRoute.js';
 import { pageTypeOf, typeLabel } from '../lib/bookmarkFilters.js';
 import { bestImageSrc, dataEdge, edgeColour, pictureLayouts, sideRoom, zoomFor } from '../lib/bookmarkPicture.js';
 
@@ -15,7 +16,11 @@ import { bestImageSrc, dataEdge, edgeColour, pictureLayouts, sideRoom, zoomFor }
 // or, when it is a one-screen picture that would cover less than 2/3 of it, zoomed
 // gently from the top (at most 1.5x, centred; see lib/bookmarkPicture.js). Nothing sits on it: no
 // tags, no New badge. Under it, 12px down, the name (16px, one line, the link,
-// stretched over the whole card) and the page type in grey.
+// stretched over the whole card, opens the bookmark's page) and the page type in grey.
+//
+// The name link is stretched over the whole card, so it has no title: a native
+// tooltip would open over the card wherever the pointer rests, and on macOS it takes
+// the hover from the page, so the actions blinked on and off under a still pointer.
 //
 // Desktop: hover or keyboard focus shades the picture from the top, underlines the
 // name and shows a glass group in the picture's top corners: Copy link and
@@ -186,7 +191,17 @@ export default function BookmarkTile({ item, index = 0, where = null, onCopy, on
 
       <CardFooter className="bm__foot px-0">
         <div className="bm__text">
-          <a className="bm__name" href={item.url} target="_blank" rel="noopener noreferrer" title={item.name} onClick={() => addRecent(`item:${item.key}`)}>
+          <a
+            className="bm__name"
+            href={bookmarkPath(item.id)}
+            onClick={(e) => {
+              addRecent(`item:${item.key}`);
+              // A plain click opens the bookmark's page here; ⌘/Ctrl or middle click a new tab.
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+              e.preventDefault();
+              openBookmark(item);
+            }}
+          >
             {item.name}
           </a>
           <span className="bm__meta">

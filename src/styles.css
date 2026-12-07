@@ -4373,6 +4373,12 @@ body.is-canvas {
   animation: pulse-ring 1.2s ease-out;
 }
 
+/* Back from a bookmark's page: a brief ring on the card it was opened from (600ms). */
+.bm.is-back .bm__top {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text);
+  transition: box-shadow 150ms ease;
+}
+
 /* The picture: 2:3, 12px corners, the page from its top. A 1px line at 8% ink
    sits on top so a white page keeps its edge on the white page; the hover shade
    from the top edge is a second layer that only fades. */
@@ -4588,7 +4594,9 @@ body.is-canvas {
   pointer-events: none;
   opacity: 0;
   translate: 0 -4px;
-  transition: opacity var(--dur-exit) var(--ease-in), translate var(--dur-exit) var(--ease-in), visibility 0s linear var(--dur-exit);
+  /* Hiding waits 150ms, so a hover that drops for a moment (a window passing over the
+     pointer) never blinks the group: one fade in, one fade out. */
+  transition: opacity var(--dur-exit) var(--ease-in) 150ms, translate var(--dur-exit) var(--ease-in) 150ms, visibility 0s linear calc(var(--dur-exit) + 150ms);
   visibility: hidden;
 }
 
@@ -5255,4 +5263,86 @@ body.is-canvas {
     animation: bm-fade-out var(--dur-micro) linear both !important;
   }
 
+}
+
+/* ---------- Search: "In your notes" (a bookmark's notes, found by their text) ---------- */
+.srow--note {
+  height: auto;
+  min-height: 40px;
+  align-items: flex-start;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+.srow__note {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.srow__note .srow__name {
+  font-size: var(--text-sm);
+  color: rgba(255, 255, 255, 0.6);
+}
+.srow__notetext {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.srow__notetext .srow__name {
+  font-size: var(--text-md);
+  color: rgba(255, 255, 255, 0.92);
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.srow__pin {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border-radius: 99px 99px 99px 3px;
+  background: #fff;
+  color: #111;
+  font-size: 10px;
+  font-weight: 500;
+  display: grid;
+  place-items: center;
+}
+.spv__crop {
+  position: relative;
+  display: block;
+  background-size: 100% auto;
+  background-repeat: no-repeat;
+  background-color: rgba(255, 255, 255, 0.08);
+}
+.spv__pin {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  margin-top: -22px;
+  border-radius: 99px 99px 99px 4px;
+  background: #111;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 500;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 0 0 2px #fff, 0 0 0 6px rgba(255, 255, 255, 0.35);
+}
+.spv__meta {
+  margin: -8px 0 0;
+  font-size: var(--text-xs);
+  color: rgba(255, 255, 255, 0.5);
+}
+.spv__desc--note {
+  display: block;
+  -webkit-line-clamp: unset;
+  white-space: pre-wrap;
+}
+@media (max-width: 640px) {
+  .srow__notetext .srow__name {
+    -webkit-line-clamp: 3;
+  }
 }
