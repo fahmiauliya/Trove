@@ -140,6 +140,46 @@ test('hideFixed: fixed and sticky elements are hidden once, and showFixed brings
   assert.equal(await page.$eval('#chat', (e) => e.style.visibility), 'visible');
 });
 
+test('hideFixed before every frame: a header that turns fixed further down is hidden from the frame it turns fixed in', async () => {
+  const { hideFixed, scrollPage, showFixed } = await import('../lib/page.js');
+  // A nav that sits in the page until 1000 px down, then turns fixed (as many sites do with a scroll listener).
+  await content(`<div style="height:300px;background:#123"></div><nav id="nav" style="height:60px;background:#e00"></nav><main style="height:4000px"></main>
+    <script>addEventListener('scroll', () => { document.getElementById('nav').style.position = scrollY > 1000 ? 'fixed' : 'static'; document.getElementById('nav').style.top = '0'; });</script>`);
+  // Frame 2 (600 px down): nothing fixed yet.
+  await page.evaluate(scrollPage, 600);
+  await page.waitForTimeout(50);
+  assert.equal(await page.evaluate(hideFixed), 0);
+  // Frame 3 (1200 px down): the nav is fixed now, so this frame's run hides it.
+  await page.evaluate(scrollPage, 1200);
+  await page.waitForTimeout(50);
+  assert.equal(await page.evaluate(hideFixed), 1);
+  assert.equal(await page.$eval('#nav', (e) => getComputedStyle(e).visibility), 'hidden');
+  await page.evaluate(showFixed);
+  assert.equal(await page.$eval('#nav', (e) => getComputedStyle(e).visibility), 'visible');
+});
+
+test('hideFixed: the scrolling container and a fixed frame around it stay (their content is what scrolls)', async () => {
+  const { findScroller, hideFixed, showFixed } = await import('../lib/page.js');
+  // Like Active Theory: a fixed, full-window element that scrolls, plus a fixed badge.
+  await content(`<div id="frame" style="position:fixed;inset:0"><div id="scroll" style="position:absolute;inset:0;overflow-y:auto"><div style="height:6000px;background:linear-gradient(#123,#456)"></div></div></div><div id="badge" style="position:fixed;right:10px;bottom:10px;width:40px;height:40px;background:#e00"></div>`);
+  const dims = await page.evaluate(findScroller);
+  assert.equal(dims.inner, true);
+  assert.equal(await page.evaluate(hideFixed), 1);
+  const vis = await page.$$eval('#frame, #scroll, #badge', (els) => Object.fromEntries(els.map((e) => [e.id, getComputedStyle(e).visibility])));
+  assert.deepEqual(vis, { frame: 'visible', scroll: 'visible', badge: 'hidden' });
+  await page.evaluate(showFixed);
+});
+
+test('hideAt: hides the small thing at a point the seam check found stuck, not a full-window canvas', async () => {
+  const { hideAt, showFixed } = await import('../lib/page.js');
+  await content(`<canvas id="c" width="1440" height="900" style="position:absolute;inset:0"></canvas><span id="menu" style="position:absolute;top:20px;right:40px;width:80px;height:24px;background:#000">Menu</span><main style="height:3000px"></main>`);
+  assert.equal(await page.evaluate(hideAt, [{ x: 1360, y: 30 }, { x: 700, y: 450 }]), 1);
+  const vis = await page.$$eval('#menu, #c', (els) => Object.fromEntries(els.map((e) => [e.id, getComputedStyle(e).visibility])));
+  assert.deepEqual(vis, { menu: 'hidden', c: 'visible' });
+  await page.evaluate(showFixed);
+  assert.equal(await page.$eval('#menu', (e) => getComputedStyle(e).visibility), 'visible');
+});
+
 test('wakePage: scrolls down and comes back to the top', async () => {
   const { wakePage } = await import('../lib/page.js');
   await content('<div style="height:6000px"></div>');

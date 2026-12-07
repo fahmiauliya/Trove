@@ -230,16 +230,45 @@ export function showScrollbars() {
   document.getElementById('trove-hide-scrollbars')?.remove();
 }
 
-// After the first frame of a stitched tall capture: hides every fixed or sticky
-// element (headers, chat buttons, cookie bars) so it appears only once, at the top.
+// Before every frame after the first of a stitched tall capture: hides every fixed or
+// sticky element (headers, chat buttons, cookie bars) so it appears only once, at the
+// top. Run before each frame, it also catches what turns fixed further down the page
+// (a header that sticks after the hero, a pinned section). The container findScroller
+// marked, and a fixed frame around it, stay: their content is what scrolls.
 // visibility keeps the layout as it was. showFixed() brings them back.
 export function hideFixed() {
+  const scroller = document.querySelector('[data-trove-scroller]');
   let n = 0;
   for (const el of document.querySelectorAll('body *')) {
     if (el.hasAttribute('data-trove-fixed')) continue;
+    if (scroller && el.contains(scroller)) continue;
     const cs = getComputedStyle(el);
     if (cs.position !== 'fixed' && cs.position !== 'sticky') continue;
     if (cs.visibility === 'hidden' || cs.display === 'none') continue;
+    el.setAttribute('data-trove-fixed', el.style.getPropertyValue('visibility') || '');
+    el.style.setProperty('visibility', 'hidden', 'important');
+    n += 1;
+  }
+  return n;
+}
+
+// Hides what sits at these window points ([{ x, y }]: things the seam check found
+// staying put while the page scrolled, a "Menu" label that is not position: fixed),
+// the way hideFixed hides fixed elements, so a second take shows them once. Something
+// as big as a third of the window (a canvas behind the page) is left alone.
+// showFixed() brings them back. Returns how many it hid.
+export function hideAt(points) {
+  const area = window.innerWidth * window.innerHeight;
+  const scroller = document.querySelector('[data-trove-scroller]');
+  let n = 0;
+  for (const { x, y } of points || []) {
+    const el = document.elementsFromPoint(x, y).find((e) => {
+      if (e === document.documentElement || e === document.body || e.hasAttribute('data-trove-fixed')) return false;
+      if (scroller && e.contains(scroller)) return false;
+      const r = e.getBoundingClientRect();
+      return r.width * r.height < area * 0.35;
+    });
+    if (!el) continue;
     el.setAttribute('data-trove-fixed', el.style.getPropertyValue('visibility') || '');
     el.style.setProperty('visibility', 'hidden', 'important');
     n += 1;
