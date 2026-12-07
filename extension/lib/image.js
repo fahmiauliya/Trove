@@ -3,6 +3,15 @@
 // top (the first screen of the page), centred sideways, then scaled down.
 
 export const PREVIEW = { width: 480, height: 300, quality: 0.7 };
+// Bookmarks v2 captures (the top and two sections): 720 × 450, half of a 1440 × 900 screen.
+export const SECTION = { width: 720, height: 450, quality: 0.7 };
+// Where the two sections are taken, as a share of the page's scrollable height.
+export const SECTION_AT = [0.38, 0.68];
+
+// The scroll position for a section: `at` of the way down, never above the second screen.
+export const sectionScroll = (at, pageH, viewH) => Math.max(viewH, Math.round((pageH - viewH) * at));
+// Pages shorter than about two screens get no sections (the tile keeps one picture).
+export const hasRoomForSections = (pageH, viewH) => pageH >= viewH * 2.1;
 
 export function coverCrop(srcW, srcH, outW = PREVIEW.width, outH = PREVIEW.height) {
   const want = outW / outH;
@@ -13,7 +22,7 @@ export function coverCrop(srcW, srcH, outW = PREVIEW.width, outH = PREVIEW.heigh
   return { sx: 0, sy: 0, sw: srcW, sh: Math.round(srcW / want) };
 }
 
-// Returns { base64, dataUrl, size, flat } (flat: see isFlat below). A <canvas> and
+// Returns { base64, dataUrl, size, flat, sig } (flat: see isFlat below; sig: see nearlySame). A <canvas> and
 // toDataURL give the bytes directly; reading back a Blob (OffscreenCanvas.convertToBlob + arrayBuffer) can
 // stall while the popup opens.
 export async function screenshotToWebp(pngDataUrl, opts = PREVIEW) {
@@ -29,10 +38,33 @@ export async function screenshotToWebp(pngDataUrl, opts = PREVIEW) {
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(img, sx, sy, sw, sh, 0, 0, opts.width, opts.height);
   const flat = isFlat(ctx.getImageData(0, 0, opts.width, opts.height).data);
+  const small = document.createElement('canvas');
+  small.width = 32;
+  small.height = 20;
+  const sctx = small.getContext('2d');
+  sctx.drawImage(canvas, 0, 0, 32, 20);
+  const sig = signature(sctx.getImageData(0, 0, 32, 20).data);
   const dataUrl = canvas.toDataURL('image/webp', opts.quality);
   if (!dataUrl.startsWith('data:image/webp')) throw new Error('This browser could not encode WebP.');
   const base64 = dataUrl.slice(dataUrl.indexOf(',') + 1);
-  return { base64, dataUrl, flat, size: Math.floor((base64.length * 3) / 4) - (base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0) };
+  return { base64, dataUrl, flat, sig, size: Math.floor((base64.length * 3) / 4) - (base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0) };
+}
+
+// A 32 × 20 grey thumbnail of a capture, as an array of 0–255 values.
+export function signature(rgba) {
+  const out = [];
+  for (let i = 0; i < rgba.length; i += 4) out.push(Math.round(0.299 * rgba[i] + 0.587 * rgba[i + 1] + 0.114 * rgba[i + 2]));
+  return out;
+}
+
+// Two captures that look almost the same (a page drawn on a canvas that doesn't move
+// while it scrolls, a fixed full-screen hero): the average difference of their grey
+// thumbnails is under `limit` (0–255).
+export function nearlySame(a, b, limit = 6) {
+  if (!a || !b || a.length !== b.length || !a.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i += 1) d += Math.abs(a[i] - b[i]);
+  return d / a.length < limit;
 }
 
 // A loading screen is one colour with maybe a small logo on it. `isFlat` takes RGBA

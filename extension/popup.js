@@ -8,7 +8,11 @@ import {
   findDuplicate,
   folderNames,
   getSlug,
+  guessPageType,
   isSavableUrl,
+  PAGE_TYPES,
+  pageTypeLabel,
+  QUICK_TYPES,
   listTags,
   subfolders,
   suggestForPage,
@@ -16,7 +20,7 @@ import {
   trimTitle,
 } from './lib/core.js';
 import { createClient } from './lib/github.js';
-import { captureSettled, retakeShot, screenshotToWebp } from './lib/image.js';
+import { captureSettled, hasRoomForSections, nearlySame, retakeShot, screenshotToWebp, SECTION, SECTION_AT, sectionScroll } from './lib/image.js';
 import { getSettings } from './lib/settings.js';
 
 // The public site (Vercel deploys it from main).
@@ -33,6 +37,11 @@ const el = {
   cardTags: $('card-tags'),
   shot: $('shot'),
   shotEmpty: $('shot-empty'),
+  media: $('media'),
+  secs: $('secs'),
+  typeField: $('type-field'),
+  types: $('types'),
+  typeGuess: $('type-guess'),
   shotHint: $('shot-hint'),
   retake: $('retake'),
   shotHintText: document.querySelector('#shot-hint .shot-hint__text'),
@@ -63,6 +72,7 @@ const ICON = {
   bookmark: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M4 2.5h8v11l-4-3-4 3z"/></svg>',
   offline: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2 6.5a9 9 0 0 1 12 0M4.3 9a5.5 5.5 0 0 1 7.4 0M2 2l12 12"/></svg>',
   lock: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>',
+  retry: '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M9.8 4.6A4 4 0 1 0 10 7"/><path d="M10 2v2.8H7.2"/></svg>',
   alert: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 4.8v3.6M8 10.8v.4"/></svg>',
 };
 
@@ -93,6 +103,14 @@ const s = {
   shotUrl: '',
   savedShotUrl: '',
   useNewShot: true,
+  // Bookmarks v2: the top at 720 × 450 and two sections further down the page
+  top: null, // the top capture as a section image
+  page: null, // { H, h, y }: page height, window height, where the reader was
+  sectionsOn: false, // the page is long enough for sections
+  secs: [], // [{ at, status: 'loading' | 'ok' | 'failed' | 'same', webp }]
+  pageType: 'other',
+  typeGuessed: true, // the type is the guess from the address, not picked
+  typesOpen: false, // all 13 types are showing
   // already in Trove
   dup: null, // { node, trail, path }
   original: null, // { name, tags, path }
@@ -144,6 +162,7 @@ function isDirty() {
     s.name.trim() !== s.original.name ||
     s.tags.join('\n') !== s.original.tags.join('\n') ||
     !same(s.folderPath, s.original.path) ||
+    s.pageType !== s.original.pageType ||
     s.newSelected ||
     (s.useNewShot && Boolean(s.webpB64))
   );
@@ -245,9 +264,12 @@ function render() {
   renderCard(editable);
 
   const fields = v === 'ready' || v === 'loading' || (v === 'already' && s.editFields);
+  el.typeField.hidden = !fields;
   el.folderField.hidden = !fields;
-  el.tagsField.hidden = !fields;
+  // While all 13 types are open, the tag suggestions wait until one is picked.
+  el.tagsField.hidden = !fields || s.typesOpen;
   if (fields) {
+    renderTypes();
     renderFolders();
     renderSuggest();
   }
@@ -289,6 +311,7 @@ function renderCard(editable) {
   el.shot.hidden = !src;
   el.shotEmpty.hidden = Boolean(src);
   if (src && el.shot.getAttribute('src') !== src) el.shot.src = src;
+  renderSections(Boolean(src && src === s.shotUrl && s.sectionsOn));
   // Still a loading screen after the retries: say so on the screenshot, with Retake.
   showShotHint(Boolean(src && src === s.shotUrl && s.shotFlat && (v === 'ready' || v === 'already' || v === 'loading')));
   const hintText = s.retakeFlat ? 'Still looks blank. Try again in a moment.' : 'Looks blank, the page may still be loading.';
@@ -311,6 +334,67 @@ function renderCard(editable) {
   if (v === 'setup') el.path.textContent = 'Saving writes to your Trove repo on GitHub, so it needs a token.';
   else if (v === 'blocked') el.path.textContent = 'Open a website (http or https) and click the button again.';
   else el.path.textContent = pathLabel();
+}
+
+// The top capture takes two thirds of the width and the two sections stack on the
+// right, as on the tile in Trove. A section that is still coming shimmers; one that
+// failed offers Try again (Save still works without it); one that looked the same as
+// the top is left out.
+let secsKey = '';
+function renderSections(on) {
+  el.media.classList.toggle('card__media--cap', on);
+  el.secs.hidden = !on;
+  const key = on ? s.secs.map((x) => `${x.status}:${x.webp?.size || 0}`).join('|') : '';
+  if (key === secsKey) return;
+  secsKey = key;
+  const focusK = el.secs.contains(document.activeElement) ? document.activeElement.dataset.k : null;
+  el.secs.textContent = '';
+  if (!on) return;
+  s.secs.forEach((x, k) => {
+    const n = k + 1;
+    if (x.status === 'ok') {
+      const span = node('span', { class: 'cap__sec' });
+      span.append(node('img', { src: x.webp.dataUrl, alt: `Section ${n} of the page` }));
+      el.secs.append(span);
+    } else if (x.status === 'failed') {
+      el.secs.append(node('button', { type: 'button', class: 'cap__sec is-failed', 'data-k': String(k), 'aria-label': `Section ${n} was not captured. Try again, or save without it`, onclick: () => retrySection(k) }, `${ICON.retry}Try again`));
+    } else if (x.status === 'same') {
+      el.secs.append(node('span', { class: 'cap__sec is-same', title: 'This part looked the same as the one above, so it is left out' }, 'Same as above'));
+    } else el.secs.append(node('span', { class: 'cap__sec is-loading', 'aria-hidden': 'true' }));
+  });
+  if (focusK) el.secs.querySelector(`[data-k="${focusK}"]`)?.focus({ preventScroll: true });
+}
+
+// Page type: three chips (Landing, Portfolio, Blog Post, or the chosen type in the
+// third place) and "10 more", which opens all 13 in place.
+function renderTypes() {
+  const row = el.types;
+  const focusKey = row.contains(document.activeElement) ? document.activeElement.dataset.key : null;
+  row.textContent = '';
+  const ids = s.typesOpen ? PAGE_TYPES.map(([id]) => id) : QUICK_TYPES.includes(s.pageType) ? QUICK_TYPES : [...QUICK_TYPES.slice(0, 2), s.pageType];
+  for (const id of ids) {
+    row.append(node('button', { type: 'button', class: 'chip', role: 'radio', 'aria-checked': String(s.pageType === id), 'data-key': `t:${id}`, onclick: () => pickType(id) }, esc(pageTypeLabel(id))));
+  }
+  if (!s.typesOpen) {
+    row.append(node('button', { type: 'button', class: 'chip chip--more', 'data-key': 'more', 'aria-expanded': 'false', onclick: () => openTypes() }, `${PAGE_TYPES.length - ids.length} more`));
+  }
+  el.typeGuess.hidden = !s.typeGuessed;
+  if (focusKey) (row.querySelector(`[data-key="${CSS.escape(focusKey)}"]`) || row.querySelector('[aria-checked="true"]'))?.focus({ preventScroll: true });
+}
+
+function openTypes() {
+  s.typesOpen = true;
+  render();
+  focusInCode(el.types.querySelector('[aria-checked="true"]') || el.types.querySelector('.chip'));
+}
+
+function pickType(id) {
+  const wasOpen = s.typesOpen;
+  s.pageType = id;
+  s.typeGuessed = false;
+  s.typesOpen = false;
+  render();
+  if (wasOpen) focusInCode(el.types.querySelector(`[data-key="t:${CSS.escape(id)}"]`));
 }
 
 function folderChip(label, checked, onclick, extra = {}) {
@@ -426,7 +510,7 @@ function renderMessages() {
   } else if (v === 'saved') {
     el.done.hidden = false;
     const where = s.result.newName || folderNames(s.tree, s.result.folderPath).at(-1) || 'Bookmarks';
-    const lead = s.mode === 'update' ? `Changes saved in ${where}` : `Saved to ${where}`;
+    const lead = s.mode === 'update' ? `Changes saved in ${where}` : `Saved to ${where} as ${/^[aeiou]/i.test(pageTypeLabel(s.pageType)) ? 'an' : 'a'} ${pageTypeLabel(s.pageType)} page`;
     if (s.result.branch === 'main') el.done.innerHTML = `<strong>${esc(lead)}.</strong> It shows on the live site in about a minute.`;
     else el.done.innerHTML = `<strong>${esc(lead)}</strong> on the ${esc(s.result.branch)} branch. The live site only shows main.`;
   } else if (v === 'already') {
@@ -462,7 +546,10 @@ function renderActions() {
   const v = s.view;
   el.secondary.hidden = true;
   if (v === 'loading') setButton(el.primary, { label: 'Save to Trove', kbd: '↵', dark: true, disabled: true });
-  else if (v === 'ready') setButton(el.primary, { label: 'Save to Trove', kbd: '↵', dark: true, disabled: !s.name.trim() });
+  else if (v === 'ready' && s.secs.some((x) => x.status === 'loading')) {
+    const k = s.secs.findIndex((x) => x.status === 'loading') + 1;
+    setButton(el.primary, { label: `Capturing sections, ${k} of ${s.secs.length}`, dark: true, disabled: true, spinner: true });
+  } else if (v === 'ready') setButton(el.primary, { label: 'Save to Trove', kbd: '↵', dark: true, disabled: !s.name.trim() });
   else if (v === 'saving') setButton(el.primary, { label: 'Saving', dark: true, disabled: true, spinner: true });
   else if (v === 'saved') {
     setButton(el.secondary, { label: 'Done', kbd: 'esc' });
@@ -547,13 +634,90 @@ async function capture() {
     // A flat capture is most likely a loading screen: wait and take it again.
     const { shot: webp, flat } = await captureSettled(takeShot);
     useShot(webp, flat);
+    await makeTop();
   } catch (err) {
     console.warn('Trove: no screenshot', err?.message);
   }
 }
 
+let lastPng = null;
 function takeShot() {
-  return chrome.tabs.captureVisibleTab(s.tab.windowId, { format: 'png' }).then(screenshotToWebp);
+  return chrome.tabs.captureVisibleTab(s.tab.windowId, { format: 'png' }).then((png) => {
+    lastPng = png;
+    return screenshotToWebp(png);
+  });
+}
+
+// The same capture as the top section image (720 × 450).
+async function makeTop() {
+  try {
+    s.top = lastPng ? await screenshotToWebp(lastPng, SECTION) : null;
+  } catch (err) {
+    s.top = null;
+    console.warn('Trove: no top section', err?.message);
+  }
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function inTab(func, args = []) {
+  const [res] = await chrome.scripting.executeScript({ target: { tabId: s.tab.id }, func, args });
+  return res?.result;
+}
+const scrollTab = (y) => inTab((top) => window.scrollTo({ top, behavior: 'instant' }), [y]);
+
+// The two sections: scroll to 38% and 68% of the page, capture each, then scroll back
+// to where the reader was. Pages shorter than about two screens get none.
+async function captureSections() {
+  try {
+    s.page = await inTab(() => ({ H: document.documentElement.scrollHeight, h: window.innerHeight, y: window.scrollY }));
+  } catch (err) {
+    console.warn('Trove: no sections', err?.message);
+    return;
+  }
+  if (!s.page || !hasRoomForSections(s.page.H, s.page.h)) return;
+  s.sectionsOn = true;
+  s.secs = SECTION_AT.map((at) => ({ at, status: 'loading', webp: null }));
+  render();
+  for (let k = 0; k < s.secs.length; k += 1) await shootSection(k);
+  await scrollTab(s.page.y).catch(() => {});
+}
+
+async function shootSection(k) {
+  const sec = s.secs[k];
+  sec.status = 'loading';
+  render();
+  try {
+    await scrollTab(sectionScroll(sec.at, s.page.H, s.page.h));
+    await sleep(700); // lazy images and scroll animations
+    const png = await chrome.tabs.captureVisibleTab(s.tab.windowId, { format: 'png' });
+    sec.webp = await screenshotToWebp(png, SECTION);
+    // Keep only captures that differ: a page drawn on a fixed canvas looks the same everywhere.
+    const before = [s.top, ...s.secs.slice(0, k).filter((x) => x.status === 'ok').map((x) => x.webp)];
+    sec.status = before.some((b) => b && nearlySame(sec.webp.sig, b.sig)) ? 'same' : sec.webp.flat ? 'failed' : 'ok';
+  } catch (err) {
+    console.warn(`Trove: section ${k + 1} failed`, err?.message);
+    sec.status = 'failed';
+  }
+  render();
+}
+
+async function retrySection(k) {
+  if (s.secs[k]?.status === 'loading') return;
+  await shootSection(k);
+  await scrollTab(s.page.y).catch(() => {});
+  const b = el.secs.querySelector(`[data-k="${k}"]`);
+  if (b) focusInCode(b);
+  else if (el.secs.contains(document.activeElement) || document.activeElement === document.body) focusPrimary();
+}
+
+// What a save sends: the top and the sections that came out, as entry fields and bytes.
+function shotsForSave() {
+  if (!s.top) return { sections: undefined, sectionImages: undefined };
+  const list = [{ at: 0, webp: s.top }, ...(s.sectionsOn ? s.secs.filter((x) => x.status === 'ok') : [])];
+  return {
+    sections: list.map((x) => ({ at: x.at, w: SECTION.width, h: SECTION.height })),
+    sectionImages: list.map((x) => x.webp.base64),
+  };
 }
 
 function useShot(webp, flat) {
@@ -574,6 +738,7 @@ async function retake() {
     if (!flat) crossfadeShot(shot.dataUrl);
     s.retakeFlat = flat;
     useShot(shot, flat);
+    await makeTop();
   } catch (err) {
     console.warn('Trove: retake failed', err?.message);
   }
@@ -612,7 +777,9 @@ async function load() {
     s.tags = [...(dup.node.tags || [])];
     s.folderPath = [...dup.path];
     s.browse = dup.path.slice(0, -1);
-    s.original = { name: dup.node.name, tags: [...s.tags], path: [...dup.path] };
+    s.pageType = dup.node.pageType || guessPageType(s.url);
+    s.typeGuessed = !dup.node.pageType;
+    s.original = { name: dup.node.name, tags: [...s.tags], path: [...dup.path], pageType: s.pageType };
     s.useNewShot = false;
     s.view = 'already';
     render();
@@ -657,6 +824,9 @@ async function save() {
     folderPath: s.folderPath,
     newFolder: s.newSelected && s.newFolder ? s.newFolder.name : '',
     webp: s.mode === 'new' || s.useNewShot ? s.webpB64 : null,
+    // An older bookmark keeps no type until one is picked (no guessed types on old entries).
+    pageType: s.mode === 'new' || !s.typeGuessed ? s.pageType : undefined,
+    ...(s.mode === 'new' || s.useNewShot ? shotsForSave() : {}),
   };
   s.view = 'saving';
   render();
@@ -797,6 +967,7 @@ async function init() {
   }
   s.url = s.tab.url;
   s.name = trimTitle(s.title, s.url) || cleanUrl(s.url);
+  s.pageType = guessPageType(s.url);
   const [settings, stored] = await Promise.all([getSettings(), chrome.storage.local.get({ lastFolder: [] })]);
   s.settings = settings;
   s.lastFolder = Array.isArray(stored.lastFolder) ? stored.lastFolder : [];
@@ -808,6 +979,8 @@ async function init() {
   }
   render();
   await capture();
+  // The sections come in while GitHub loads; Save waits for them (a failed one is skipped).
+  captureSections();
   // A save of this page may still be running from a popup that was closed.
   const pending = await chrome.runtime.sendMessage({ type: 'pending', url: s.url }).catch(() => false);
   if (pending) {

@@ -175,6 +175,25 @@ try {
   ok(dims[0] === 480 && dims[1] === 300 && bytes > 1000, `screenshot → WebP 480 × 300, ${(bytes / 1024).toFixed(1)} KB`);
   ok((await text(popup, '#path')) === 'Bookmarks', 'folder defaults to the top level');
   ok(await popup.$eval('#shot-hint', (h) => h.hidden), 'a normal page gets no blank-screenshot hint');
+
+  // Bookmarks v2: the top and two sections, and the page type.
+  const caps = await popup.evaluate(async () => {
+    const imgs = [...document.querySelectorAll('#secs .cap__sec img')];
+    await Promise.all(imgs.map((i) => i.decode()));
+    return { cap: document.querySelector('#media').classList.contains('card__media--cap'), secs: document.querySelectorAll('#secs .cap__sec').length, imgs: imgs.map((i) => `${i.naturalWidth}x${i.naturalHeight}`) };
+  });
+  ok(caps.cap && caps.secs === 2 && caps.imgs.length >= 1 && caps.imgs.every((d) => d === '720x450'), `the top and two sections show side by side, 720 × 450 each (${JSON.stringify(caps)})`);
+  const typeChips = () => popup.$$eval('#types .chip', (c) => c.map((x) => `${x.textContent.trim()}${x.getAttribute('aria-checked') === 'true' ? '*' : ''}`));
+  ok((await typeChips()).join(' | ') === 'Landing* | Portfolio | Blog Post | 10 more' && !(await popup.isHidden('#type-guess')), `page type guessed from the address: ${(await typeChips()).join(' | ')}`);
+  await popup.click('#types .chip--more');
+  ok((await typeChips()).length === 13 && (await popup.isHidden('#tags-field')), '“10 more” opens all 13 types in place and hides the tag suggestions');
+  await popup.fill('#name', 'Linear: the product development system for teams and agents, plan and build products');
+  const typesH = await shot(popup, '01c-types-open');
+  ok(typesH <= 560, `all types open with a long name: ${typesH}px tall (designed worst case 556px)`);
+  await popup.click('#types .chip:text-is("Pricing")');
+  ok((await typeChips()).join(' | ') === 'Landing | Portfolio | Pricing* | 10 more' && !(await popup.isHidden('#tags-field')) && (await popup.isHidden('#type-guess')), `a picked type takes the third chip and the tags come back: ${(await typeChips()).join(' | ')}`);
+  await popup.click('#types .chip:text-is("Landing")');
+  await popup.fill('#name', 'Linear');
   const suggested = await popup.$$eval('#suggest button', (b) => b.map((x) => x.textContent.trim()));
   ok(suggested.length > 0 && suggested.length <= 4, `up to 4 suggested tags: ${suggested.join(', ')}`);
 
@@ -238,7 +257,7 @@ try {
   await shot(popup, '02-saving');
   await popup.waitForFunction(() => document.querySelector('#primary').textContent.includes('See it in Trove'), null, { timeout: 15000 });
   net.patchDelay = 0;
-  ok((await text(popup, '#done')) === 'Saved to Bookmarks on the bookmark-test branch. The live site only shows main.', `Saved: “${await text(popup, '#done')}”`);
+  ok((await text(popup, '#done')) === 'Saved to Bookmarks as a Landing page on the bookmark-test branch. The live site only shows main.', `Saved: “${await text(popup, '#done')}”`);
   ok(await popup.evaluate(() => getComputedStyle(document.querySelector('#badge')).animationName === 'pop-in' && getComputedStyle(document.querySelector('#done')).animationName === 'fade-in'), 'the Saved badge pops in and the message crossfades');
   ok((await popup.evaluate(() => document.activeElement.id)) === 'primary' && !(await ringShown(popup, '#primary')), 'after a clicked save, See it in Trove has focus with no ring at rest');
   await shot(popup, '03-saved');
@@ -250,6 +269,8 @@ try {
   const webp = Buffer.from(gh.blobs.get(gh.fileAt(head, 'public/previews/linear-app.webp')).content, 'base64');
   ok(webp.subarray(8, 12).toString() === 'WEBP', `public/previews/linear-app.webp is a WebP (${webp.length} bytes)`);
   writeFileSync(join(OUT, 'linear-app.webp'), webp);
+  const secFiles = (entry.sections || []).map((x, k) => gh.fileAt(head, `public/previews/sections/linear-app-${k}.webp`));
+  ok(entry.pageType === 'landing' && entry.sections?.length >= 2 && entry.sections[0].src === '/previews/sections/linear-app-0.webp' && entry.sections[0].at === 0 && secFiles.every(Boolean), `the entry carries the page type and ${entry.sections?.length} captures, committed as public/previews/sections/linear-app-<n>.webp`);
   writeFileSync(join(OUT, 'bookmarks.json'), `${JSON.stringify(json, null, 2)}\n`);
   // After a save, Enter opens See it in Trove.
   await popup.keyboard.press('Enter').catch(() => {}); // the popup closes itself

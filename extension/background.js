@@ -13,11 +13,12 @@ async function runSave(req) {
   const client = createClient(settings);
   const plan =
     req.mode === 'update'
-      ? (tree) => planUpdate({ tree, url: req.url, folderPath: req.folderPath, newFolder: req.newFolder, name: req.name, tags: req.tags })
-      : (tree) => planSave({ tree, url: req.url, folderPath: req.folderPath, newFolder: req.newFolder, name: req.name, tags: req.tags });
+      ? (tree) => planUpdate({ tree, url: req.url, folderPath: req.folderPath, newFolder: req.newFolder, name: req.name, tags: req.tags, pageType: req.pageType, sections: req.sections })
+      : (tree) => planSave({ tree, url: req.url, folderPath: req.folderPath, newFolder: req.newFolder, name: req.name, tags: req.tags, pageType: req.pageType, sections: req.sections });
   const message = (entry) =>
     `${req.mode === 'update' ? 'Bookmark updated' : 'Bookmark'}: ${entry.name}\n\n${entry.url}\nSaved with the Trove extension.`;
-  const res = await client.save({ plan, webp: req.webp || null, message });
+  // req.sections: [{ at, w, h }] for the entry; req.sectionImages: their WebP bytes (base64), same order.
+  const res = await client.save({ plan, webp: req.webp || null, sections: req.sectionImages || [], message });
   await chrome.storage.local.set({ lastFolder: res.folderPath });
   return { ok: true, entry: res.entry, folderPath: res.folderPath, commitSha: res.commitSha, branch: settings.branch, repo: settings.repo };
 }
