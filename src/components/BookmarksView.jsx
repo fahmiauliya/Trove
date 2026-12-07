@@ -10,9 +10,6 @@ import { linkEntries, useCardMenu } from './CardMenu.jsx';
 import { countItems, folderBookmarks, folderChildren, folderCountLabel, folderPath, isFolder, itemForNode, tagLabel, walkBookmarks } from '../lib/references.js';
 import { activeCount, bookmarksUnder, clearAll, clearTypes, indexOrder, isFiltering, matches, pageTypeOf, sortItems, tagCounts, toggle, typeCounts, typeLabel } from '../lib/bookmarkFilters.js';
 import { useRowHeightCheck } from '../lib/layoutChecks.js';
-import { toast } from 'sonner';
-import { Toaster } from '@/components/ui/sonner';
-import { TooltipProvider } from '@/components/ui/tooltip';
 // Tailwind for the shadcn/ui components (src/components/ui): this tab only.
 import '../styles/bookmarks.css';
 
@@ -29,6 +26,14 @@ import '../styles/bookmarks.css';
 // live in the URL (?type=…&tags=…&sort=oldest), the folder in the hash.
 
 const phoneQuery = '(max-width: 640px)';
+
+// Sonner (the "Link copied" toast) loads on the first copy, so it is not in the
+// first bundle. Both modules come in one go; later copies reuse them.
+let toastModules = null;
+const loadToast = () => {
+  toastModules = toastModules || Promise.all([import('sonner'), import('@/components/ui/sonner')]).then(([s, ui]) => ({ toast: s.toast, Toaster: ui.Toaster }));
+  return toastModules;
+};
 const isPhone = () => typeof matchMedia !== 'undefined' && matchMedia(phoneQuery).matches;
 const reducedMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -227,12 +232,35 @@ export default function BookmarksView({ tab, folderIds, filter, setFilter, onOpe
   const openSheet = useCallback((item) => setSheet({ item }), []);
   const menuFor = useCallback((e, it) => openMenu(e, linkEntries(it, filtering ? { onOpenFolder: () => onReveal(it) } : {}), it.name), [openMenu, filtering, onReveal]);
   // Copy link: the link goes on the clipboard and a Sonner toast says so, with the
-  // domain under it. On phones the sheet closes first.
-  const copy = useCallback((item) => {
-    copyLink(item);
-    setSheet(null);
-    toast('Link copied', { description: item.domain, icon: <CheckIcon16 />, duration: 2500 });
-  }, []);
+  // domain under it. On phones the sheet closes first. The toast waits in `queued`
+  // until Sonner has loaded and its Toaster is on the page.
+  const [toaster, setToaster] = useState(null); // { toast, Toaster } once loaded
+  const queued = useRef([]);
+  const showToast = (t, item) => t('Link copied', { description: item.domain, icon: <CheckIcon16 />, duration: 2500 });
+  const copy = useCallback(
+    (item) => {
+      copyLink(item);
+      setSheet(null);
+      if (toaster) {
+        showToast(toaster.toast, item);
+        return;
+      }
+      queued.current.push(item);
+      loadToast()
+        .then((m) => setToaster((cur) => cur || m))
+        .catch(() => {
+          queued.current = [];
+        });
+    },
+    [toaster]
+  );
+  // The Toaster's own effects (its subscription) run before this one.
+  useEffect(() => {
+    if (!toaster || !queued.current.length) return;
+    const items = queued.current;
+    queued.current = [];
+    items.forEach((it) => showToast(toaster.toast, it));
+  }, [toaster]);
 
   // Filter change: the old grid fades out (120ms), then the new tiles rise in.
   // Moving between folders swaps at once.
@@ -295,7 +323,6 @@ export default function BookmarksView({ tab, folderIds, filter, setFilter, onOpe
   const sheetItem = sheet && sheet !== 'filters' ? sheet.item : null;
 
   return (
-    <TooltipProvider delayDuration={300}>
     <div className="bookmarks bm-view">
       <div className="bm-bar">
         <nav className="bm-crumbs" aria-label="Folder path">
@@ -374,9 +401,8 @@ export default function BookmarksView({ tab, folderIds, filter, setFilter, onOpe
       <BottomSheet open={Boolean(sheetItem)} onClose={() => setSheet(null)} label={sheetItem ? sheetItem.name : 'Bookmark'} className="bsheet--actions">
         {sheetItem && <ActionSheetBody item={sheetItem} onCopy={() => copy(sheetItem)} onClose={() => setSheet(null)} />}
       </BottomSheet>
-      <Toaster position={phone ? 'bottom-center' : 'bottom-right'} offset={24} mobileOffset={{ bottom: 'calc(16px + env(safe-area-inset-bottom, 0px))' }} />
+      {toaster && <toaster.Toaster position={phone ? 'bottom-center' : 'bottom-right'} offset={24} mobileOffset={{ bottom: 'calc(16px + env(safe-area-inset-bottom, 0px))' }} />}
       {menuEl}
     </div>
-    </TooltipProvider>
   );
 }

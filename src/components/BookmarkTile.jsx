@@ -4,7 +4,6 @@ import { useLongPress } from './CardMenu.jsx';
 import { DownloadIcon, ImgIcon, LinkIcon, MoreIcon, OpenIcon } from './BookmarkIcons.jsx';
 import { Card, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { getSlug } from '../lib/references.js';
 import { addRecent } from '../lib/search.js';
 import { pageTypeOf, typeLabel } from '../lib/bookmarkFilters.js';
@@ -19,7 +18,7 @@ import { bestImageSrc, dataEdge, edgeColour, pictureLayouts } from '../lib/bookm
 //
 // Desktop: hover or keyboard focus shades the picture from the top, underlines the
 // name and shows a glass group in the picture's top corners: Copy link and
-// Download (icon, with a Tooltip) on the left, Open in a disc on the right. The
+// Download (icon, with a CSS tooltip) on the left, Open in a disc on the right. The
 // group never hides under the floating nav: see placeActs. Phones: a ⋯ button next
 // to the name (or a long press) opens the action sheet.
 
@@ -193,16 +192,12 @@ export default function BookmarkTile({ item, index = 0, where = null, onCopy, on
             <LinkIcon />
             <span aria-hidden="true">Copy link</span>
           </button>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button type="button" className="bm-act bm-act--icon" aria-label="Download image" onClick={() => downloadImage(item)}>
-                <DownloadIcon />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom" sideOffset={6} className="bm-tipc">
+          <button type="button" className="bm-act bm-act--icon" aria-label="Download image" onClick={() => downloadImage(item)}>
+            <DownloadIcon />
+            <span className="bm-tip" aria-hidden="true">
               Download image
-            </TooltipContent>
-          </Tooltip>
+            </span>
+          </button>
         </span>
         <a className="bm__open glass" href={item.url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${item.name} in a new tab`} onClick={() => addRecent(`item:${item.key}`)}>
           <OpenIcon />

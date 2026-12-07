@@ -64,6 +64,9 @@ try {
     check(page.url().includes('type=other'), 'page type goes into the URL', page.url());
     await page.locator('.bm-desk .bm-tbtn', { hasText: 'Filters' }).click();
     await page.waitForSelector('.bm-fpanel');
+    // Measure the chips at rest: no hover on the pill just clicked, colour fades done.
+    await page.mouse.move(5, 5);
+    await page.waitForTimeout(300);
     const chips = await page.evaluate(chipContrast, '.bm-view');
     check(chips.length >= 3 && chips.every((c) => c.text && c.ratio >= 4.5), 'selected chips readable on desktop', JSON.stringify(chips));
     await page.locator('.bm-fpanel .bm-tbtn', { hasText: 'Done' }).click();

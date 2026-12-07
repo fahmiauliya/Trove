@@ -4629,10 +4629,53 @@ body.is-canvas {
   padding: 0;
 }
 
-/* shadcn's Tooltip, above the floating nav. */
-.bm-tipc {
+/* Download's tooltip, plain CSS in shadcn's Tooltip look: an ink pill with an
+   arrow, 6px under the button. It shows on hover (after 300ms) and on keyboard
+   focus, with a 150ms fade and zoom from 95%, and goes at once. The button's
+   aria-label carries the same words for screen readers. */
+.bm-tip {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
   z-index: 140;
-  font-family: var(--font);
+  width: max-content;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--text);
+  color: var(--bg);
+  font-size: var(--text-xs);
+  font-weight: 400;
+  line-height: 16px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(-50%) scale(0.95);
+  transform-origin: 50% 0;
+  visibility: hidden;
+}
+
+.bm-tip::before {
+  content: '';
+  position: absolute;
+  top: -4px;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: inherit;
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.bm-act--icon:hover .bm-tip,
+.bm-act--icon:focus-visible .bm-tip {
+  opacity: 1;
+  transform: translateX(-50%) scale(1);
+  visibility: visible;
+  transition: opacity 150ms var(--ease-out) 300ms, transform 150ms var(--ease-out) 300ms, visibility 0s 300ms;
+}
+
+.bm-act--icon:focus-visible .bm-tip {
+  transition-delay: 0ms;
 }
 
 .bm__open {
