@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { repeatAtJoin, stuckTiles } from '../lib/seams.mjs';
+import { bestJoin, JUMP, repeatAtJoin, stuckTiles } from '../lib/seams.mjs';
 
 // A grey picture filled by f(x, y).
 const pic = (w, h, f) => {
@@ -49,4 +49,26 @@ test('repeatAtJoin: continuous content, or a flat strip, is fine', () => {
   const h = 200;
   assert.equal(repeatAtJoin(pic(w, h, (x, y) => page(x, y)), w, h, 100), -1);
   assert.equal(repeatAtJoin(pic(w, h, (x, y) => (y >= 100 && y < 116 ? 250 : page(x, y))), w, h, 100), -1);
+});
+
+test('bestJoin: the join goes through the rows both frames agree on', () => {
+  const w = 40, n = 120;
+  const page = (x, y) => ((Math.imul(x + 1, 73856093) ^ Math.imul(y + 1, 19349663)) >>> 0) % 251;
+  const a = new Uint8Array(w * n), b = new Uint8Array(w * n);
+  for (let y = 0; y < n; y += 1) for (let x = 0; x < w; x += 1) {
+    a[y * w + x] = page(x, y);
+    // A block from row 50 down was scaled/moved between the two frames.
+    b[y * w + x] = y >= 50 ? page(x + 3, y + 2) : page(x, y);
+  }
+  const j = bestJoin(a, b, w, n);
+  assert.ok(j.row < 50 - 4, `row ${j.row}`);
+  assert.ok(j.diff < 1);
+});
+
+test('bestJoin: no agreeing row is a jump (tone shift across the whole overlap)', () => {
+  const w = 20, n = 60;
+  const a = new Uint8Array(w * n).fill(180), b = new Uint8Array(w * n).fill(170);
+  const j = bestJoin(a, b, w, n);
+  assert.ok(j.diff >= JUMP);
+  assert.equal(j.row, 30);
 });

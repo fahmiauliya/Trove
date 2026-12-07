@@ -63,7 +63,7 @@ import { BOOKMARKS_PATH, getSlug, PREVIEW_DIR } from '../extension/lib/core.js';
 import { applyTrim, captureSettled, edgeColour, emptyBand, flatRows, isFlat, nearlySame, signature, TALL, tallPageHeight, trimPlanAt } from '../extension/lib/image.js';
 import { findScroller, hideConsent, hideFixed, hideScrollbars, scrollerBox, scrollPage, wakePage } from '../extension/lib/page.js';
 import { guessType } from './lib/guess-page-type.mjs';
-import { repeatAtJoin, stuckTiles, toGrey } from './lib/seams.mjs';
+import { bestJoin, JUMP, repeatAtJoin, stuckTiles, toGrey } from './lib/seams.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = resolve(ROOT, BOOKMARKS_PATH);
@@ -170,7 +170,10 @@ async function wheelMoves(page) {
 
 // wakePage takes two arguments; page.evaluate passes one.
 const wake = (page, to, pace) => page.evaluate(`(${wakePage})(${to}, ${pace})`).catch(() => {});
-const SCALE = TALL.width / VIEW.width; // picture px per CSS px
+const SCALE = TALL.width / VIEW.width;
+// Frames move two thirds of a screen: the last third overlaps the next frame, and the
+// join is placed where both agree (joinRows).
+const STEP = Math.round(VIEW.height * 2 / 3); // picture px per CSS px
 const MAX_SOURCE = 3 * PAGE_H; // at most this much page fills a picture after cuts
 const Q = 4; // the seam check works at a quarter of the CSS px
 
@@ -292,7 +295,7 @@ async function frameSource(page, method, pace, hide) {
       shoot: async (k) => {
         await atTop(k);
         if (k > 0) {
-          await page.mouse.wheel(0, VIEW.height);
+          await page.mouse.wheel(0, STEP);
           await page.waitForTimeout(1200 * pace); // smooth scrolling settles
         }
         await page.evaluate(hideConsent).catch(() => {});
@@ -300,7 +303,7 @@ async function frameSource(page, method, pace, hide) {
         const sig = await sigOf(png);
         if (last && nearlySame(sig, last)) return null; // the end of the page
         last = sig;
-        return { x: 0, y: k * VIEW.height, h: VIEW.height, png, sig };
+        return { x: 0, y: k * STEP, h: VIEW.height, png, sig };
       },
     };
   }
@@ -319,7 +322,7 @@ async function frameSource(page, method, pace, hide) {
     background,
     setBackground: (b) => (background = b),
     shoot: async (k) => {
-      const y = Math.min(k * box.h, maxScroll);
+      const y = Math.min(k * Math.round(box.h * 2 / 3), maxScroll);
       if (k > 0 && y <= lastAt) return null;
       await atTop(k);
       await page.evaluate(scrollPage, y);
@@ -348,25 +351,56 @@ async function frameSource(page, method, pace, hide) {
 
 // The frames stitched (a raw RGBA source, 1440 wide and `height` tall), then cut
 // (trimPlan) into the picture: { rgba, h, cuts, source }.
+// Where each frame takes over from the one before, in page rows: the row of their
+// overlap where both agree best (bestJoin), with how much they differ there.
+async function joinRows(frames) {
+  const joins = [{ at: frames[0]?.y || 0, diff: 0 }];
+  const grey = async (f, left, top, width, height) => {
+    const { data, info } = await sharp(f.png).extract({ left, top, width, height }).resize({ width: Math.max(1, Math.round(width / 8)), height, fit: 'fill' }).raw().toBuffer({ resolveWithObject: true });
+    return { g: toGrey(data, info.width, info.height, info.channels), w: info.width };
+  };
+  for (let k = 1; k < frames.length; k += 1) {
+    const a = frames[k - 1];
+    const b = frames[k];
+    const [ma, mb] = [await sharp(a.png).metadata(), await sharp(b.png).metadata()];
+    const lo = Math.max(b.y, joins[k - 1].at + 8);
+    const hi = Math.min(a.y + ma.height, b.y + mb.height);
+    const x0 = Math.max(a.x, b.x);
+    const x1 = Math.min(a.x + ma.width, b.x + mb.width);
+    if (hi - lo < 24 || x1 - x0 < 16) {
+      joins.push({ at: b.y, diff: null });
+      continue;
+    }
+    const ga = await grey(a, x0 - a.x, lo - a.y, x1 - x0, hi - lo);
+    const gb = await grey(b, x0 - b.x, lo - b.y, x1 - x0, hi - lo);
+    const j = bestJoin(ga.g, gb.g, ga.w, hi - lo);
+    joins.push({ at: lo + j.row, diff: j.diff });
+  }
+  return joins;
+}
+
 async function stitch(frames, height, background) {
+  const joins = await joinRows(frames);
   const composite = [];
-  for (const f of frames) {
+  for (const [k, f] of frames.entries()) {
     const meta = await sharp(f.png).metadata();
-    const h = Math.min(meta.height, height - f.y);
-    if (h <= 0) continue;
-    const input = h < meta.height ? await sharp(f.png).extract({ left: 0, top: 0, width: meta.width, height: h }).toBuffer() : f.png;
-    composite.push({ input, left: f.x, top: f.y });
+    const from = k === 0 ? f.y : joins[k].at;
+    const to = Math.min(height, f.y + meta.height, k + 1 < frames.length ? joins[k + 1].at : Infinity);
+    if (to - from <= 0) continue;
+    const input = await sharp(f.png).extract({ left: 0, top: from - f.y, width: meta.width, height: to - from }).toBuffer();
+    composite.push({ input, left: f.x, top: from });
   }
   const source = await sharp({ create: { width: VIEW.width, height, channels: 4, background } }).composite(composite).raw().toBuffer();
   const { data, info } = await sharp(source, { raw: { width: VIEW.width, height, channels: 4 } }).resize({ width: TALL.width }).raw().toBuffer({ resolveWithObject: true });
   const plan = trimPlanAt(flatRows(data, info.width, info.height), SCALE, TALL.height);
   const kept = applyTrim(data, info.width, plan.segments);
-  return { rgba: kept.rgba, h: kept.height, cuts: plan.cuts, source };
+  return { rgba: kept.rgba, h: kept.height, cuts: plan.cuts, source, joins };
 }
 
 // The seam check (scripts/lib/seams.mjs) over every join: { stuck: [window points],
-// repeats: [join rows in CSS px] }.
-async function seamCheck(frames, source, height, box) {
+// repeats: [join rows in CSS px], jumps: [join rows where the two frames agree nowhere
+// in their overlap: an offset or a brightness jump] }.
+async function seamCheck(frames, source, height, box, joins) {
   const greyOf = async (input, raw) => {
     const img = raw ? sharp(input, { raw }) : sharp(input);
     const { data, info } = await img.resize({ width: Math.round((raw?.width || (await sharp(input).metadata()).width) / Q) }).raw().toBuffer({ resolveWithObject: true });
@@ -375,6 +409,7 @@ async function seamCheck(frames, source, height, box) {
   const all = await greyOf(source, { width: VIEW.width, height, channels: 4 });
   const stuck = [];
   const repeats = [];
+  const jumps = [];
   let prev = null;
   for (const [k, f] of frames.entries()) {
     // Frame 0 cut to the box, so it lines up with the later frames.
@@ -384,12 +419,13 @@ async function seamCheck(frames, source, height, box) {
       if (prev && prev.w === cur.w && prev.h === cur.h) {
         for (const t of stuckTiles(prev.g, cur.g, cur.w, cur.h)) stuck.push({ x: (box?.x || 0) + (t.x + t.w / 2) * Q, y: (box?.y || 0) + (t.y + t.h / 2) * Q });
       }
-      const row = Math.round(f.y / Q);
-      if (repeatAtJoin(all.g, all.w, all.h, row) >= 0) repeats.push(f.y);
+      const at = joins[k].at;
+      if (at < height && repeatAtJoin(all.g, all.w, all.h, Math.round(at / Q)) >= 0) repeats.push(at);
+      if (at < height && joins[k].diff !== null && joins[k].diff >= JUMP) jumps.push(at);
     }
     prev = cur;
   }
-  return { stuck, repeats };
+  return { stuck, repeats, jumps };
 }
 
 // One take of the page: { signals, banner, mode, height (CSS px of page taken), rgba,
@@ -443,7 +479,7 @@ async function takeTall(browser, node, { pace = 1, method = 'auto', hide = null 
         await shootTo(Math.min(MAX_SOURCE, covered + Math.ceil((TALL.height - pic.h) / SCALE) + 60));
         pic = await stitch(frames, covered, src.background);
       }
-      const seams = frames.length > 1 ? await seamCheck(frames, pic.source, covered, src.box) : { stuck: [], repeats: [] };
+      const seams = frames.length > 1 ? await seamCheck(frames, pic.source, covered, src.box, pic.joins) : { stuck: [], repeats: [], jumps: [] };
       Object.assign(out, {
         height: covered,
         rgba: pic.rgba,
@@ -453,7 +489,9 @@ async function takeTall(browser, node, { pace = 1, method = 'auto', hide = null 
         flat: isFlat(pic.rgba),
         stuck: seams.stuck,
         repeats: seams.repeats,
-        faults: (seams.stuck.length ? 1 : 0) + seams.repeats.length,
+        jumps: seams.jumps,
+        joins: pic.joins.slice(1).map((j) => `${j.at}${j.diff === null ? '' : `:${j.diff.toFixed(1)}`}`),
+        faults: (seams.stuck.length ? 1 : 0) + seams.repeats.length + seams.jumps.length,
         frames: frames.length,
       });
     })();
@@ -486,9 +524,10 @@ async function captureTall(browser, node) {
     console.log(`  ${node.id}: ${best.stuck.length} tile(s) stay put while the page scrolls: hiding them after the first frame`);
     pick(await takeTall(browser, node, { method: best.mode === 'container' ? 'auto' : best.mode, hide: best.stuck }));
   }
-  if (best.rgba && best.repeats.length && (best.mode === 'window' || best.mode === 'wheel')) {
+  if (best.rgba && (best.repeats.length || best.jumps.length) && (best.mode === 'window' || best.mode === 'wheel')) {
     const other = best.mode === 'window' ? 'wheel' : 'window';
-    console.log(`  ${node.id}: a block repeats at ${best.repeats.join(', ')} px: trying ${other} scrolling`);
+    if (best.repeats.length) console.log(`  ${node.id}: a block repeats at ${best.repeats.join(', ')} px: trying ${other} scrolling`);
+    if (best.jumps.length) console.log(`  ${node.id}: the frames agree nowhere around ${best.jumps.join(', ')} px (offset or tone jump): trying ${other} scrolling`);
     pick(await takeTall(browser, node, { method: other, hide: best.stuck.length ? best.stuck : null }));
   }
   if (best.rgba && best.band.empty) {
@@ -603,7 +642,7 @@ async function worker(queue) {
       if (res.h < TALL.height) result.short.push(`${node.id} (${res.h} of ${TALL.height} rows)`);
       if (res.band.empty) result.empty.push(`${node.id} (${Math.round(res.band.share * 100)}%)`);
       if (res.firstFaults) (res.faults ? result.seams : result.fixed).push(`${node.id} (${res.firstFaults} → ${res.faults})`);
-      st.tall = { mode: res.mode, pageHeight: res.height, frames: res.frames, w: TALL.width, h: res.h, bytes: buf.length, band: Math.round(res.band.share * 100), cuts: res.cuts, faults: res.faults, firstFaults: res.firstFaults, tries: res.tries, edge };
+      st.tall = { mode: res.mode, pageHeight: res.height, frames: res.frames, joins: res.joins, jumps: res.jumps, w: TALL.width, h: res.h, bytes: buf.length, band: Math.round(res.band.share * 100), cuts: res.cuts, faults: res.faults, firstFaults: res.firstFaults, tries: res.tries, edge };
       console.log(`✓ ${node.id}: ${res.mode}, ${res.height}px of page, ${res.cuts} cut(s) -> ${TALL.width}×${res.h}, ${kb(buf.length)}, edge ${edge}${res.firstFaults ? `, seam faults ${res.firstFaults} → ${res.faults}` : ''}${res.banner.length ? `, banner hidden: ${res.banner.join(' ')}` : ''}`);
     } else {
       const why = res.fail || 'the picture came out one flat colour';
