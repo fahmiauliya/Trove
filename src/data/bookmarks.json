@@ -1,0 +1,914 @@
+[
+  {
+    "type": "folder",
+    "id": "website-reference",
+    "name": "Website Reference",
+    "children": [
+      {
+        "type": "bookmark",
+        "id": "saaspo",
+        "name": "Saaspo",
+        "url": "https://saaspo.com",
+        "tags": [
+          "Website"
+        ]
+      },
+      {
+        "type": "bookmark",
+        "id": "toools-icon-libraries",
+        "name": "Toools · Icon libraries",
+        "url": "https://www.toools.design/free-open-source-icon-libraries",
+        "tags": [
+          "Icon",
+          "Website"
+        ]
+      },
+      {
+        "type": "bookmark",
+        "id": "motion",
+        "name": "Motion",
+        "url": "https://motion.dev",
+        "tags": [
+          "Motion"
+        ]
+      },
+      {
+        "type": "bookmark",
+        "id": "variant",
+        "name": "Variant",
+        "url": "https://variant.com",
+        "tags": [
+          "Website"
+        ]
+      },
+      {
+        "type": "bookmark",
+        "id": "base-brand",
+        "name": "Base Brand",
+        "url": "https://brand.base.org",
+        "tags": [
+          "Brand"
+        ]
+      },
+      {
+        "type": "bookmark",
+        "id": "anime-js",
+        "name": "Anime.js",
+        "url": "https://animejs.com",
+        "tags": [
+          "Code"
+        ]
+      },
+      {
+        "type": "bookmark",
+        "id": "lobehub-icons",
+        "name": "LobeHub Icons",
+        "url": "https://lobehub.com/icons",
+        "tags": [
+          "Icon"
+        ]
+      },
+      {
+        "type": "bookmark",
+        "id": "gsap",
+        "name": "GSAP",
+        "url": "https://gsap.com",
+        "tags": [
+          "Motion"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "folder",
+    "id": "image-tools",
+    "name": "Image Tools",
+    "children": [
+      {
+        "type": "bookmark",
+        "id": "tooooools",
+        "name": "Tooooools",
+        "url": "https://www.tooooools.app",
+        "tags": [
+          "Image tools"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "kode-immersive",
+    "name": "Kode Immersive",
+    "url": "https://kodeimmersive.com",
+    "tags": [
+      "3D",
+      "Scroll trigger",
+      "Agency"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "phantom",
+    "name": "Phantom",
+    "url": "https://phantom.com",
+    "tags": [
+      "Trading",
+      "Playful",
+      "Colorful"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "who-is-ricky",
+    "name": "Who is Ricky",
+    "url": "https://www.whoisricky.lol",
+    "tags": [
+      "Scroll trigger",
+      "3D",
+      "Companion"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "leandra-isler",
+    "name": "Leandra Isler",
+    "url": "https://www.leandra-isler.ch/en",
+    "tags": [
+      "Scroll trigger",
+      "Calm",
+      "Personal"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "amaterasu",
+    "name": "Amaterasu",
+    "url": "https://amaterasu.ai",
+    "tags": [
+      "Scroll trigger"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "igloo-inc",
+    "name": "Igloo Inc.",
+    "url": "https://www.igloo.inc",
+    "tags": [
+      "Scroll trigger",
+      "3D"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "cartier-watches-and-wonders",
+    "name": "Cartier · Watches and Wonders",
+    "url": "https://www.cartier.com/fr-fr/watchesandwonders",
+    "tags": [
+      "3D",
+      "Scroll trigger",
+      "Product"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "lele-zhang",
+    "name": "Lele Zhang",
+    "url": "https://lelezhang.design",
+    "tags": [
+      "Clean",
+      "Pop",
+      "Light"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "bindplane",
+    "name": "Bindplane",
+    "url": "https://bindplane.com",
+    "tags": [
+      "Product",
+      "Details",
+      "Data"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "glassflow",
+    "name": "GlassFlow",
+    "url": "https://www.glassflow.ai",
+    "tags": [
+      "Grid",
+      "Data",
+      "Product",
+      "ASCII"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "hex",
+    "name": "Hex",
+    "url": "https://hex.tech",
+    "tags": [
+      "Data",
+      "Grid",
+      "Details",
+      "Agent"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "trae",
+    "name": "Trae",
+    "url": "https://www.trae.ai",
+    "tags": [
+      "Data",
+      "Agent"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "off-the-wall",
+    "name": "Off the Wall",
+    "url": "https://www.offthewall.studio",
+    "tags": [
+      "Studio",
+      "Clean",
+      "Motion"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "humbleops",
+    "name": "HumbleOps",
+    "url": "https://humbleops.com",
+    "tags": [
+      "Factory"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "speakeasy",
+    "name": "Speakeasy",
+    "url": "https://www.speakeasy.com",
+    "tags": []
+  },
+  {
+    "type": "bookmark",
+    "id": "playerzero",
+    "name": "PlayerZero",
+    "url": "https://playerzero.ai",
+    "tags": [
+      "Agent",
+      "Pixel",
+      "Data",
+      "Grid"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "layer9",
+    "name": "Layer9",
+    "url": "https://layer9.com",
+    "tags": [
+      "Agent"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "assurestor",
+    "name": "Assurestor",
+    "url": "https://www.assurestor.com",
+    "tags": [
+      "Agent"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "lightfield",
+    "name": "Lightfield",
+    "url": "https://lightfield.com",
+    "tags": [
+      "Clean",
+      "Product",
+      "Simple"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "rollups",
+    "name": "Rollups",
+    "url": "https://rollups.com",
+    "tags": [
+      "Motion",
+      "Grid",
+      "Clean",
+      "Paper"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "browser-use",
+    "name": "Browser Use",
+    "url": "https://browser-use.com",
+    "tags": []
+  },
+  {
+    "type": "bookmark",
+    "id": "layerzero",
+    "name": "LayerZero",
+    "url": "https://layerzero.network",
+    "tags": [
+      "Layout",
+      "Clean",
+      "Outline",
+      "Finance"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "posthog",
+    "name": "PostHog",
+    "url": "https://posthog.com",
+    "tags": [
+      "Window"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "flexboom",
+    "name": "Flexboom",
+    "url": "https://flexboom.co/info",
+    "tags": [
+      "Studio",
+      "Motion",
+      "Scroll trigger"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "elevenlabs",
+    "name": "ElevenLabs",
+    "url": "https://elevenlabs.io",
+    "tags": [
+      "Clean",
+      "Details",
+      "Grid"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "firecrawl",
+    "name": "Firecrawl",
+    "url": "https://www.firecrawl.dev",
+    "tags": [
+      "Grid",
+      "Motion",
+      "Data"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "dinidu-missaka",
+    "name": "Dinidu Missaka",
+    "url": "https://www.dinidumissaka.com",
+    "tags": [
+      "Personal"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "patio",
+    "name": "Patio",
+    "url": "https://patio.so",
+    "tags": [
+      "Grid",
+      "Software",
+      "Playful",
+      "Pixel"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "nitex",
+    "name": "Nitex",
+    "url": "https://nitex.com",
+    "tags": [
+      "Studio",
+      "Layout",
+      "Scroll trigger"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "uniswap",
+    "name": "Uniswap",
+    "url": "https://app.uniswap.org/?intro=true",
+    "tags": [
+      "Crypto",
+      "Trade"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "wildy-riftian",
+    "name": "Wildy Riftian",
+    "url": "https://www.wildyriftian.com",
+    "tags": [
+      "Personal",
+      "3D",
+      "Scroll trigger"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "eat-hungry-tiger",
+    "name": "Eat Hungry Tiger",
+    "url": "https://www.eathungrytiger.com",
+    "tags": [
+      "Scroll trigger",
+      "Product",
+      "Bold"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "time-reimagined",
+    "name": "Time Reimagined",
+    "url": "https://time-reimagined.heredesign.com/lobby",
+    "tags": []
+  },
+  {
+    "type": "bookmark",
+    "id": "j-vers",
+    "name": "J-Vers",
+    "url": "https://www.j-vers.com",
+    "tags": [
+      "Bold"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "composio",
+    "name": "Composio",
+    "url": "https://composio.dev",
+    "tags": [
+      "Details",
+      "Security",
+      "Grid",
+      "Motion"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "8bit",
+    "name": "8bit",
+    "url": "https://www.8bit.ai",
+    "tags": [
+      "Scroll trigger",
+      "Effect"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "instant-commerce",
+    "name": "Instant Commerce",
+    "url": "https://instantcommerce.io",
+    "tags": [
+      "Grid",
+      "Commerce"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "for-ai",
+    "name": "For AI",
+    "url": "https://forai.design",
+    "tags": [
+      "Studio",
+      "Monochrome",
+      "Layout",
+      "3D"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "e2b",
+    "name": "E2B",
+    "url": "https://e2b.dev",
+    "tags": [
+      "Agent",
+      "Grid",
+      "Isometric"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "black-algo",
+    "name": "Black Algo",
+    "url": "https://blackalgo.com",
+    "tags": [
+      "Details",
+      "Grid",
+      "Trade"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "euveka",
+    "name": "Euveka",
+    "url": "https://www.euveka.com",
+    "tags": [
+      "Scroll trigger",
+      "Personal",
+      "Product"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "blitzit-help-center",
+    "name": "Blitzit Help Center",
+    "url": "https://www.blitzit.app/help-center/home",
+    "tags": [
+      "To-do",
+      "Product",
+      "Gradient"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "function-health",
+    "name": "Function Health",
+    "url": "https://www.functionhealth.com",
+    "tags": [
+      "Glass",
+      "Outline"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "tolans",
+    "name": "Tolans",
+    "url": "https://www.tolans.com",
+    "tags": [
+      "Mascot",
+      "Playful"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "jimo-product-tours",
+    "name": "Jimo · Product tours",
+    "url": "https://jimo.ai/product/product-tours",
+    "tags": [
+      "Pop",
+      "Clean"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "manychat",
+    "name": "Manychat",
+    "url": "https://com.manychat.com",
+    "tags": [
+      "Nav"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "luzia-conzeta",
+    "name": "Luzia Conzeta",
+    "url": "https://luziaconzeta.net/work",
+    "tags": [
+      "Canvas",
+      "Personal"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "duroc",
+    "name": "Duroc",
+    "url": "https://duroc.ma",
+    "tags": [
+      "3D",
+      "Scroll trigger"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "synced",
+    "name": "Synced",
+    "url": "https://synced.design/work",
+    "tags": [
+      "Personal"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "rainmaker",
+    "name": "Rainmaker",
+    "url": "https://www.rainmaker.com",
+    "tags": [
+      "Brand",
+      "Classical"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "morpho",
+    "name": "Morpho",
+    "url": "https://morpho.org",
+    "tags": [
+      "Grid",
+      "Outline",
+      "Infrastructure",
+      "Interaction"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "evangeline",
+    "name": "Evangeline",
+    "url": "https://evangeline.design",
+    "tags": [
+      "Personal"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "griflan",
+    "name": "Griflan",
+    "url": "https://griflan.com",
+    "tags": [
+      "Studio"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "oryzo",
+    "name": "Oryzo",
+    "url": "https://oryzo.ai",
+    "tags": [
+      "Scroll trigger",
+      "Product",
+      "Studio"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "springs-estate",
+    "name": "Springs Estate",
+    "url": "https://springs.estate",
+    "tags": [
+      "Scroll trigger",
+      "Layout",
+      "Infrastructure"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "alejandro-mejias",
+    "name": "Alejandro Mejías",
+    "url": "https://www.alejandromejias.com.au",
+    "tags": [
+      "Personal",
+      "3D"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "ang-studio",
+    "name": "Ang Studio",
+    "url": "https://ang-studio.com",
+    "tags": [
+      "Studio"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "toyfight",
+    "name": "Toyfight",
+    "url": "https://toyfight.co",
+    "tags": [
+      "Studio",
+      "Pixel",
+      "Clean"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "akaru",
+    "name": "Akaru",
+    "url": "https://www.akaru.fr",
+    "tags": [
+      "Studio",
+      "Scroll trigger"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "rxk-studio",
+    "name": "RXK Studio",
+    "url": "https://rxkstudio.com",
+    "tags": [
+      "Scroll trigger"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "fruitful",
+    "name": "Fruitful",
+    "url": "https://www.fruitful.com",
+    "tags": [
+      "Scroll trigger",
+      "Paycheck",
+      "Clean",
+      "Interactive"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "aristide-benoist",
+    "name": "Aristide Benoist",
+    "url": "https://aristidebenoist.com",
+    "tags": [
+      "Personal",
+      "Scroll trigger",
+      "Gallery"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "active-theory",
+    "name": "Active Theory",
+    "url": "https://activetheory.net/work",
+    "tags": [
+      "3D",
+      "Studio",
+      "Scroll trigger"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "surya-aditya",
+    "name": "Surya Aditya",
+    "url": "https://surya-aditya.com",
+    "tags": [
+      "Personal",
+      "Layout"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "basstone-nyc",
+    "name": "Basstone NYC",
+    "url": "https://basstonenyc.com",
+    "tags": []
+  },
+  {
+    "type": "bookmark",
+    "id": "partnom",
+    "name": "Partnom",
+    "url": "https://partnom.com",
+    "tags": [
+      "Nav",
+      "Studio",
+      "Motion"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "heyday-studio",
+    "name": "Heyday Studio",
+    "url": "https://heydaystudio.fr/projets",
+    "tags": [
+      "Studio",
+      "Branding"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "off-menu",
+    "name": "Off Menu",
+    "url": "https://www.offmenu.design",
+    "tags": [
+      "Studio",
+      "Motion"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "charter-labs",
+    "name": "Charter Labs",
+    "url": "https://www.charterlabs.io",
+    "tags": [
+      "Scroll trigger",
+      "Mobile mockup",
+      "Finance"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "supabase",
+    "name": "Supabase",
+    "url": "https://supabase.com",
+    "tags": [
+      "Details",
+      "Motion"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "augen",
+    "name": "Augen",
+    "url": "https://augen.pro",
+    "tags": [
+      "Blur",
+      "Clean",
+      "Tech"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "highnote",
+    "name": "Highnote",
+    "url": "https://highnote.com",
+    "tags": [
+      "Finance",
+      "Clean",
+      "Gradient"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "qude-audio",
+    "name": "Qude Audio",
+    "url": "https://qude.audio",
+    "tags": [
+      "Studio"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "cantor8",
+    "name": "Cantor8",
+    "url": "https://www.cantor8.io",
+    "tags": [
+      "Outline",
+      "Enterprise"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "outtake",
+    "name": "Outtake",
+    "url": "https://www.outtake.ai",
+    "tags": [
+      "Grid",
+      "Outline",
+      "Isometric",
+      "Agent",
+      "Security"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "bequant",
+    "name": "Bequant",
+    "url": "https://www.bequant.com",
+    "tags": [
+      "Outline",
+      "Grid",
+      "Network"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "tars",
+    "name": "Tars",
+    "url": "https://tars.pro",
+    "tags": [
+      "Grid",
+      "Grainy"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "gilion",
+    "name": "Gilion",
+    "url": "https://www.gilion.com",
+    "tags": [
+      "Wide"
+    ]
+  },
+  {
+    "type": "bookmark",
+    "id": "wild-week-athens",
+    "name": "Wild Week · Athens",
+    "url": "https://week.wild.plus/athens-26",
+    "tags": [
+      "Event",
+      "Scroll trigger"
+    ],
+    "added": "2026-10-24"
+  }
+]
