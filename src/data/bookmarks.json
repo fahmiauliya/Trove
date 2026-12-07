@@ -76,6 +76,17 @@
         "tags": [
           "Motion"
         ]
+      },
+      {
+        "type": "bookmark",
+        "id": "linear",
+        "name": "Linear",
+        "url": "https://linear.app",
+        "tags": [
+          "Product",
+          "Issue tracking"
+        ],
+        "added": "2026-12-07"
       }
     ]
   },
