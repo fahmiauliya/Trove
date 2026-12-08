@@ -97,9 +97,3 @@ export function orbRects(size, { dpr = 1, t = 2.0 } = {}) {
   const params = STATES.idle;
   return { px: lay.px, rects: lay.tiles.map((tile) => ({ x: tile.x, y: tile.y, w: lay.tile, r: lay.radius, a: +alphaFor(brightness(tile, t, params, lay.small)).toFixed(3) })) };
 }
-
-export function orbSvg(size, opts = {}) {
-  const { px, rects } = orbRects(size, opts);
-  const body = rects.map((q) => `<rect x="${q.x}" y="${q.y}" width="${q.w}" height="${q.w}" rx="${q.r}" fill="#fff" fill-opacity="${q.a}"/>`).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 ${px} ${px}">${body}</svg>`;
-}

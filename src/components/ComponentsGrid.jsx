@@ -7,6 +7,8 @@ import { ChevronDownIcon, CloseIcon } from './Icons.jsx';
 import { SortMenu } from './BookmarkFilters.jsx';
 import { getDomain, isNew, tagSlug } from '../lib/references.js';
 import { addRecent } from '../lib/search.js';
+import { useNearView } from '../lib/nearView.js';
+import { fetchHigh, phoneSrc } from '../lib/phoneImage.js';
 import { linkEntries, useCardMenu, useLongPress } from './CardMenu.jsx';
 
 // The Components tab: a header row like Bookmarks (title, count, Most recent),
@@ -44,12 +46,18 @@ const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-
 // visible. With reduced motion it stays on its poster and only plays while
 // hovered or focused. The poster is the first frame, so the hand-over from
 // the image to the moving picture is invisible.
-function TileVideo({ media, priority }) {
+//
+// Nothing of the clip is fetched until its tile comes near the screen: the
+// <video> gets its src only then (the poster <img> under it is enough to look
+// right before that, and the video stays transparent until it plays). The
+// first tiles preload the whole clip once near, the rest only its metadata.
+function TileVideo({ media, priority, high }) {
   const ref = useRef(null);
   const [ready, setReady] = useState(false);
+  const near = useNearView(ref);
   useEffect(() => {
     const v = ref.current;
-    if (!v) return undefined;
+    if (!v || !near) return undefined;
     let visible = false;
     const sync = () => {
       const should = visible && !document.hidden && !reduced();
@@ -63,7 +71,7 @@ function TileVideo({ media, priority }) {
       io.disconnect();
       document.removeEventListener('visibilitychange', sync);
     };
-  }, []);
+  }, [near]);
   const hoverPlay = (on) => {
     if (!reduced()) return;
     const v = ref.current;
@@ -73,18 +81,17 @@ function TileVideo({ media, priority }) {
   };
   return (
     <>
-      <img className="ftile__media" src={media.poster} alt="" width={media.w} height={media.h} loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : undefined} decoding="async" />
+      <img className="ftile__media" src={phoneSrc(media.poster, media.w)} alt="" width={media.w} height={media.h} loading={priority ? 'eager' : 'lazy'} fetchPriority={high ? 'high' : undefined} decoding="async" />
       <video
         ref={ref}
         className={`ftile__media ftile__video${ready ? ' is-ready' : ''}`}
-        src={media.video}
-        poster={media.poster}
+        src={near ? media.video : undefined}
         width={media.w}
         height={media.h}
         muted
         loop
         playsInline
-        preload={priority ? 'auto' : 'metadata'}
+        preload={!near ? 'none' : priority ? 'auto' : 'metadata'}
         disablePictureInPicture
         tabIndex={-1}
         aria-hidden="true"
@@ -96,7 +103,7 @@ function TileVideo({ media, priority }) {
   );
 }
 
-function Tile({ item, style, priority, onMenu }) {
+function Tile({ item, style, priority, high, onMenu }) {
   const media = item.media;
   const press = useLongPress(onMenu);
   const fresh = isNew(item.added);
@@ -115,12 +122,12 @@ function Tile({ item, style, priority, onMenu }) {
     <article className={cls} style={bg ? { ...style, background: bg } : style} data-key={item.key} {...press} onContextMenu={onMenu}>
       <a className="ftile__frame" href={item.url} target="_blank" rel="noopener noreferrer" aria-label={`${item.name}, by ${who}, on ${from}`} onClick={open}>
         {media?.video ? (
-          <TileVideo media={media} priority={priority} />
+          <TileVideo media={media} priority={priority} high={high} />
         ) : media?.image ? (
-          <img className="ftile__media" src={media.image} alt="" width={media.w} height={media.h} loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : undefined} decoding="async" />
+          <img className="ftile__media" src={phoneSrc(media.image, media.w)} alt="" width={media.w} height={media.h} loading={priority ? 'eager' : 'lazy'} fetchPriority={high ? 'high' : undefined} decoding="async" />
         ) : (
           <span className="ftile__shot">
-            <span className="card__clip"><PreviewImage item={item} className="card__img" priority={priority} lazy={!priority} iconSize={24} /></span>
+            <span className="card__clip"><PreviewImage item={item} className="card__img" priority={priority} high={high} lazy={!priority} iconSize={24} /></span>
           </span>
         )}
       </a>
@@ -304,7 +311,7 @@ export default function ComponentsGrid({ items }) {
 
       <div className="fgrid" ref={ref} style={{ height: layout.height }}>
         {layout.tiles.map(({ item, style }, i) => (
-          <Tile key={item.key} item={item} style={style} priority={i < 8} onMenu={(e) => openMenu(e, linkEntries(item), item.name)} />
+          <Tile key={item.key} item={item} style={style} priority={i < 8} high={i < 8 && fetchHigh(i)} onMenu={(e) => openMenu(e, linkEntries(item), item.name)} />
         ))}
       </div>
       {width > 0 && shown.length === 0 && <p className="content__empty">{selected.length > 1 ? 'No components with all of these tags.' : 'No components with this tag.'}</p>}

@@ -1,9 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ArrowUpRightIcon, GitHubIcon, ListIcon, ThumbsIcon } from './Icons.jsx';
 import { githubRepo, isNew } from '../lib/references.js';
 import { addRecent } from '../lib/search.js';
 import { linkEntries, useCardMenu, useLongPress } from './CardMenu.jsx';
 import PreviewImage from './PreviewImage.jsx';
+import { useNearView } from '../lib/nearView.js';
+import { fetchHigh, phoneSrc } from '../lib/phoneImage.js';
 
 // The Open Source tab: a header row (title, count and a Thumbnails / List switch
 // that is remembered), category pills (All and one per section, single choice),
@@ -54,27 +56,33 @@ function Tags({ item, className = '' }) {
 }
 
 // The screenshot set in the data file; without one, the usual preview chain.
-function Picture({ item, priority }) {
-  if (!item.image) return <PreviewImage item={item} className="card__img" priority={priority} lazy={!priority} iconSize={24} />;
+// `box` is the frame around it: a screenshot that is not a priority is only
+// requested once that frame comes near the screen (lib/nearView.js); phones get
+// its smaller copy (lib/phoneImage.js); `phone` is its width there.
+function Picture({ item, priority, high, box, phone }) {
+  const near = useNearView(box, Boolean(item.image) && !priority);
+  if (!item.image) return <PreviewImage item={item} className="card__img" priority={priority} high={high} lazy={!priority} iconSize={24} />;
+  if (!near) return null;
   return (
     <img
-      src={item.image}
+      src={phoneSrc(item.image, 960, phone)}
       alt=""
       width={960}
       height={600}
       loading={priority ? 'eager' : 'lazy'}
-      fetchPriority={priority ? 'high' : undefined}
+      fetchPriority={priority && high ? 'high' : undefined}
       decoding="async"
     />
   );
 }
 
-function OsCard({ item, priority, onMenu }) {
+function OsCard({ item, priority, high, onMenu }) {
   const press = useLongPress(onMenu);
+  const box = useRef(null);
   return (
     <a className="os-card" href={item.url} target="_blank" rel="noopener noreferrer" data-key={item.key} onClick={() => addRecent(`item:${item.key}`)} onContextMenu={onMenu} {...press}>
-      <span className="os-card__pic">
-        <Picture item={item} priority={priority} />
+      <span className="os-card__pic" ref={box}>
+        <Picture item={item} priority={priority} high={high} box={box} />
         {isNew(item.added) && <span className="os-new">New</span>}
       </span>
       <span className="os-card__meta">
@@ -98,12 +106,13 @@ function OsCard({ item, priority, onMenu }) {
   );
 }
 
-function OsRow({ item, priority, onMenu }) {
+function OsRow({ item, priority, high, onMenu }) {
   const press = useLongPress(onMenu);
+  const box = useRef(null);
   return (
     <a className="os-row" href={item.url} target="_blank" rel="noopener noreferrer" data-key={item.key} onClick={() => addRecent(`item:${item.key}`)} onContextMenu={onMenu} {...press}>
-      <span className="os-row__pic">
-        <Picture item={item} priority={priority} />
+      <span className="os-row__pic" ref={box}>
+        <Picture item={item} priority={priority} high={high} box={box} phone={72} />
       </span>
       <span className="os-row__text">
         <span className="os-row__name">{item.name}</span>
@@ -172,13 +181,13 @@ export default function OpenSourceView({ tab, itemsBySection }) {
           {view === 'list' ? (
             <div className="os-list">
               {items.map((item) => (
-                <OsRow key={item.key} item={item} priority={index++ < 8} onMenu={(e) => openMenu(e, linkEntries(item), item.name)} />
+                <OsRow key={item.key} item={item} priority={index < 8} high={fetchHigh(index++)} onMenu={(e) => openMenu(e, linkEntries(item), item.name)} />
               ))}
             </div>
           ) : (
             <div className="os-grid">
               {items.map((item) => (
-                <OsCard key={item.key} item={item} priority={index++ < 8} onMenu={(e) => openMenu(e, linkEntries(item), item.name)} />
+                <OsCard key={item.key} item={item} priority={index < 8} high={fetchHigh(index++)} onMenu={(e) => openMenu(e, linkEntries(item), item.name)} />
               ))}
             </div>
           )}

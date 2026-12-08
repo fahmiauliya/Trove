@@ -1,8 +1,3 @@
-import { useRef } from 'react';
-import { preloadItems } from './PreviewImage.jsx';
-import { FolderIcon } from './Icons.jsx';
-import { folderCountLabel, itemForNode, walkBookmarks } from '../lib/references.js';
-
 // The folder artwork, restored from the Figma-based version (Portfolio 2026,
 // node 559:21238): a gradient back panel with a slanted tab and two slots, a
 // white sheet peeking out, and a translucent front panel cut to the folder's
@@ -32,40 +27,5 @@ export function FolderArt({ folder, className = '' }) {
       <span className="folder__paper" />
       <span className="folder__front" style={{ WebkitMaskImage: FRONT_MASK, maskImage: FRONT_MASK }} />
     </span>
-  );
-}
-
-// A folder as a tile with the same parts as a link card: a chip row ("Folder"
-// and the count), the 16:10 area with the artwork, then the name and
-// "Folder · 6 bookmarks" in the same reserved text rows. Hover only tints the
-// card, like a link card.
-export default function FolderCard({ folder, onOpen }) {
-  const count = folderCountLabel(folder);
-  // Hovering 120ms (or focusing) warms the folder's screenshots so opening it never pops.
-  const timer = useRef(null);
-  const warm = () => preloadItems([...walkBookmarks(folder.children)].map(({ node }) => itemForNode(node)).filter(Boolean));
-  const onEnter = () => {
-    clearTimeout(timer.current);
-    timer.current = setTimeout(warm, 120);
-  };
-  const onLeave = () => clearTimeout(timer.current);
-
-  return (
-    <button type="button" className="card card--folder" onClick={onOpen} onPointerEnter={onEnter} onPointerLeave={onLeave} onFocus={warm} aria-label={`${folder.name} folder, ${count}`}>
-      <span className="card__tags">
-        <span className="card__tag card__tag--folder">
-          <FolderIcon width={12} height={12} />
-          Folder
-        </span>
-        <span className="card__tag">{count}</span>
-      </span>
-      <span className="card__frame card__frame--folder">
-        <FolderArt folder={folder} />
-      </span>
-      <span className="card__text">
-        <span className="card__name">{folder.name}</span>
-        <span className="card__desc">Folder · {count}</span>
-      </span>
-    </button>
   );
 }

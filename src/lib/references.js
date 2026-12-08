@@ -111,18 +111,6 @@ export function folderCountLabel(folder) {
   const b = `${bookmarks} bookmark${bookmarks === 1 ? '' : 's'}`;
   return folders ? `${folders} folder${folders === 1 ? '' : 's'} · ${b}` : b;
 }
-// The first `n` bookmarks for a folder's preview: its own first, then the
-// first ones found inside its subfolders.
-export function folderPreviews(folder, n = 3) {
-  const own = folderBookmarks(folder).slice(0, n);
-  if (own.length >= n) return own;
-  const out = [...own];
-  for (const { node } of walkBookmarks(folderChildren(folder))) {
-    out.push(node);
-    if (out.length >= n) break;
-  }
-  return out;
-}
 // Resolve folder ids to folder nodes; stops at the first id that doesn't exist.
 export function folderPath(tab, ids) {
   const path = [];
@@ -134,21 +122,6 @@ export function folderPath(tab, ids) {
     nodes = next.children || [];
   }
   return path;
-}
-
-// Case-insensitive search across name, description, domain, tab and section.
-// Empty query: the first `limit` items. Otherwise: up to `limit` matches.
-export function searchItems(query, limit = 12) {
-  const q = query.trim().toLowerCase();
-  if (!q) return allItems.slice(0, 8);
-  const words = q.split(/\s+/);
-  const matches = allItems.filter((item) => {
-    const haystack = [item.name, item.description, item.domain, item.tabLabel, item.sectionTitle, ...(item.folderNames || []), ...(item.tags || [])]
-      .join(' ')
-      .toLowerCase();
-    return words.every((word) => haystack.includes(word));
-  });
-  return matches.slice(0, limit);
 }
 
 // A random item, never the same as `excludeKey` (so "Another one" always changes).
@@ -214,6 +187,3 @@ export function parseHash(hash) {
   return { tabId: tab.id, folderIds, legacy: Boolean(HASH_ALIASES[parts[0]]) };
 }
 export const hashFor = (tabId, folderIds = []) => `#${[tabId, ...folderIds].join('/')}`;
-export function tabFromHash(hash) {
-  return parseHash(hash).tabId;
-}
