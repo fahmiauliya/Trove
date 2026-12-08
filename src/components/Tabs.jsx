@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 import { tabs } from '../data/references.js';
 import { countItems } from '../lib/references.js';
 import { LockIcon } from './Icons.jsx';
-import { useSearch } from './Search.jsx';
 
 // "Coming soon" under a locked tab: on hover, on keyboard focus, and for a moment
 // after a tap. It is drawn in a portal at the tab's position, because the tabs
@@ -63,7 +62,6 @@ function LockedTab({ tab }) {
 // Only the lighter "thumb" behind the active tab slides (200ms). A locked tab
 // (Visuals, for now) sits greyed with a lock and never becomes active.
 export default function Tabs({ activeTab, onSelectTab }) {
-  const dimmed = Boolean(useSearch()?.open);
   const trackRef = useRef(null);
   const [thumb, setThumb] = useState(null); // { x, w }
 
@@ -94,7 +92,7 @@ export default function Tabs({ activeTab, onSelectTab }) {
   }, [activeTab]);
 
   return (
-      <nav className={`segments glass${dimmed ? ' is-dimmed' : ''}`} aria-label="Main tabs">
+      <nav className="segments glass" aria-label="Main tabs">
         <div className="segments__track" ref={trackRef}>
         {thumb && <span className="segments__thumb" style={{ transform: `translateX(${thumb.x}px)`, width: thumb.w }} aria-hidden="true" />}
         {tabs.map((tab, i) => {
