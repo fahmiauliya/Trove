@@ -16,7 +16,11 @@
 //   - Open Source: the Thumbnails / List switch is remembered (and survives blocked storage),
 //     a lone card keeps its width, phones get icon-only switch and a tag-free list;
 //   - Components: columns within one tile of each other, chips 12px from the edges;
-//   - the intro and the footer start at the grid's left edge on every tab.
+//   - the intro and the footer start at the grid's left edge on every tab;
+//   - Bookmarks balance: folder tiles in the cards' columns (3, 2, 1) and gaps (24px, 8px on
+//     phones), page types with no bookmarks hidden (desktop and phone row), the Filters panel
+//     2/3 tags and 1/3 folders with full-width folder rows, and the bar's count hidden but
+//     in place while the panel is open.
 import { createServer } from 'vite';
 import { chromium, webkit } from 'playwright';
 import { fileURLToPath } from 'node:url';
@@ -91,14 +95,11 @@ try {
     await page.goto(`${base}?tag=website#bookmarks`);
     await page.waitForSelector('.bm-bar');
     check(page.url().includes('tags=website') && !/[?&]tag=/.test(page.url()), 'old ?tag= link becomes ?tags=', page.url());
-    // Page types with bookmarks read in ink, ones with none in grey: both readable, and clearly apart.
+    // Page types with bookmarks read in ink and pass 4.5:1.
     await page.goto(`${base}#bookmarks`);
     await page.waitForSelector('.bm-pills');
     const full = await page.evaluate(chipContrast, ['.bm-types.bm-desk', '.bm-pill:not([aria-pressed="true"]):not(.is-zero)']);
-    const zero = await page.evaluate(chipContrast, ['.bm-types.bm-desk', '.bm-pill.is-zero:not([aria-pressed="true"])']);
-    const apart = full.length && zero.length ? (Math.max(full[0].lum, zero[0].lum) + 0.05) / (Math.min(full[0].lum, zero[0].lum) + 0.05) : 0;
-    check(full.length > 0 && zero.length > 0 && [...full, ...zero].every((c) => c.ratio >= 4.5) && full.every((c) => c.ratio > zero[0].ratio) && apart >= 3,
-      'type pills with bookmarks (ink) and without (grey) both pass 4.5:1 and differ by 3:1 or more', JSON.stringify({ full: full.slice(0, 2), zero: zero.slice(0, 2), apart }));
+    check(full.length > 0 && full.every((c) => c.ratio >= 4.5), 'type pills with bookmarks pass 4.5:1', JSON.stringify(full.slice(0, 2)));
     await page.goto(`${base}?tag=website#bookmarks`);
     await page.waitForSelector('.bm-bar');
     await page.locator('.bm-types .bm-pill', { hasText: 'Other' }).click();
@@ -571,6 +572,99 @@ try {
       return { spread: Math.round(Math.max(...ends) - Math.min(...ends)), tallest: Math.round(tallest), chips };
     });
     check(r.spread <= r.tallest && r.chips, `Components: columns within one tile of each other, chips 12px in, at ${width}`, JSON.stringify(r));
+    await page.close();
+  }
+
+  // ---- Bookmarks balance ----
+  // Folder tiles follow the cards' columns: 3 on desktop, 2 on tablets, 1 on phones;
+  // the cards' 24px gap between them, 8px on phones.
+  for (const [width, cols, gap] of [[1920, 3, 24], [1440, 3, 24], [1100, 3, 24], [768, 2, 24], [390, 1, 8], [360, 1, 8]]) {
+    const page = await browser.newPage({ viewport: { width, height: 900 } });
+    await page.goto(`${base}#bookmarks`);
+    await page.waitForSelector('.bm-folders .bm-ftile');
+    const r = await page.evaluate(() => {
+      const tiles = [...document.querySelectorAll('.bm-folders .bm-ftile')].map((t) => t.getBoundingClientRect());
+      const row = tiles.filter((t) => Math.abs(t.top - tiles[0].top) < 1);
+      const box = document.querySelector('.bm-folders').getBoundingClientRect();
+      const below = tiles.find((t) => t.top > tiles[0].bottom);
+      return {
+        n: tiles.length,
+        perRow: row.length,
+        colGap: row.length > 1 ? Math.round(row[1].left - row[0].right) : null,
+        rowGap: below ? Math.round(below.top - tiles[0].bottom) : null,
+        fill: Math.round(row[row.length - 1].right - box.right),
+      };
+    });
+    const want = Math.min(cols, r.n);
+    check(r.perRow === want && (r.colGap === null || r.colGap === gap) && (r.rowGap === null || r.rowGap === gap) && (r.n < cols || r.fill === 0),
+      `folder tiles: ${cols} per row, ${gap}px apart at ${width}`, JSON.stringify(r));
+    await page.close();
+  }
+
+  // Page types with no bookmarks are hidden, on desktop and in the phone row; one chosen
+  // from a link stays visible so it can be turned off.
+  {
+    const { PAGE_TYPES } = await server.ssrLoadModule('/src/lib/bookmarkFilters.js');
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.goto(`${base}#bookmarks`);
+    await page.waitForSelector('.bm-types .bm-pill');
+    const desk = await page.evaluate(() => [...document.querySelectorAll('.bm-types.bm-desk .bm-pill')].map((b) => ({ text: b.textContent.trim(), zero: b.classList.contains('is-zero'), shown: b.getBoundingClientRect().width > 0 })));
+    const zeros = desk.filter((c) => c.zero);
+    check(zeros.length > 0 && zeros.every((c) => !c.shown) && desk.filter((c) => !c.zero).every((c) => c.shown), 'page types with 0 bookmarks are hidden on desktop', JSON.stringify(desk));
+    const id = PAGE_TYPES.find(([, label]) => label === zeros[0]?.text)?.[0];
+    await page.goto(`${base}?type=${id}#bookmarks`);
+    await page.waitForSelector('.bm-types .bm-pill');
+    const chosen = await page.evaluate(() => [...document.querySelectorAll('.bm-types.bm-desk .bm-pill[aria-pressed="true"]')].map((b) => b.getBoundingClientRect().width > 0));
+    check(Boolean(id) && chosen.length === 1 && chosen[0], 'a chosen page type with 0 bookmarks stays visible', JSON.stringify({ id, chosen }));
+    await page.close();
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true });
+    const phone = await ctx.newPage();
+    await phone.goto(`${base}#bookmarks`);
+    await phone.waitForSelector('.bm-prow .bm-pill');
+    const row = await phone.evaluate(() => [...document.querySelectorAll('.bm-prow .bm-pill')].map((b) => ({ text: b.textContent.trim(), zero: b.classList.contains('is-zero'), shown: b.getBoundingClientRect().width > 0 })));
+    check(row.some((c) => c.zero) && row.every((c) => c.shown === !c.zero), 'page types with 0 bookmarks are hidden in the phone row', JSON.stringify(row));
+    await ctx.close();
+  }
+
+  // Filters panel on desktop: tags two thirds, folders one third, folder rows full width
+  // with the count at the right edge; the bar's count is hidden but keeps its room.
+  {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.goto(`${base}#bookmarks`);
+    await page.waitForSelector('.bm-bar .bm-count');
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(500);
+    const bar = () => page.evaluate(() => ({
+      count: getComputedStyle(document.querySelector('.bm-bar .bm-count')).visibility,
+      countBox: JSON.stringify(document.querySelector('.bm-bar .bm-count').getBoundingClientRect()),
+      filters: document.querySelector('.bm-bar .bm-tbtn').getBoundingClientRect().left,
+      height: document.querySelector('.bm-bar').getBoundingClientRect().height,
+    }));
+    const before = await bar();
+    await page.locator('.bm-desk .bm-tbtn', { hasText: 'Filters' }).click();
+    await page.waitForSelector('.bm-fpanel');
+    await page.waitForTimeout(300);
+    const open = await bar();
+    const p = await page.evaluate(() => {
+      const [tags, folders] = [...document.querySelectorAll('.bm-fpanel > .bm-fpanel__col')].map((c) => c.getBoundingClientRect());
+      const panel = document.querySelector('.bm-fpanel');
+      const pad = parseFloat(getComputedStyle(panel).paddingRight);
+      const rows = [...panel.querySelectorAll('.bm-radio')].map((b) => {
+        const r = b.getBoundingClientRect();
+        const n = b.querySelector('.bm-radio__n').getBoundingClientRect();
+        return { width: Math.round(r.width - folders.width), edge: Math.round(r.right - parseFloat(getComputedStyle(b).paddingRight) - n.right) };
+      });
+      return { ratio: +(tags.width / folders.width).toFixed(2), right: Math.round(panel.getBoundingClientRect().right - pad - folders.right), rows, foot: getComputedStyle(panel.querySelector('.bm-fpanel__foot [aria-live]')).visibility };
+    });
+    check(Math.abs(p.ratio - 2) < 0.02 && p.right === 0, 'Filters panel: tags two thirds, folders one third', JSON.stringify(p));
+    check(p.rows.length > 1 && p.rows.every((r) => r.width === 0 && r.edge === 0), 'Filters panel: folder rows fill the column, count at the right edge', JSON.stringify(p.rows));
+    check(open.count === 'hidden' && before.count === 'visible' && p.foot === 'visible', 'the bar\'s count is hidden while the panel is open; the panel\'s count shows', JSON.stringify({ before: before.count, open: open.count, foot: p.foot }));
+    check(open.countBox === before.countBox && open.filters === before.filters && open.height === before.height, 'the bar does not move when its count hides', JSON.stringify({ before, open }));
+    await page.locator('.bm-fpanel .bm-tbtn', { hasText: 'Done' }).click();
+    check((await bar()).count === 'visible', 'the bar\'s count is back when the panel closes');
+    // The Sort menu does not hide the count.
+    await page.locator('.bm-desk .bm-tbtn', { hasText: /Most recent|Oldest|Sort/ }).click();
+    check((await bar()).count === 'visible', 'the Sort menu leaves the count in view');
     await page.close();
   }
 
