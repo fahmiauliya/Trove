@@ -1,5 +1,5 @@
-// Smaller pictures for phones. Every WebP in public/previews, public/open-source and
-// public/components also exists PHONE_W px wide at /sm/<same path> (made at build
+// Smaller pictures for phones. Every WebP in public/previews, public/open-source,
+// public/components and public/whats-new also exists PHONE_W px wide at /sm/<same path> (made at build
 // time, and on request by the dev server: scripts/lib/phone-images.mjs).
 //
 // phoneSrc picks the file once, when the picture renders, the way a browser picks
@@ -10,7 +10,7 @@
 // reports the picture's natural size divided by its density, and the Bookmarks
 // cards measure their pictures (zoom, edge colour) by that size.
 export const PHONE_W = 720;
-export const PHONE_DIRS = ['previews', 'open-source', 'components'];
+export const PHONE_DIRS = ['previews', 'open-source', 'components', 'whats-new'];
 const isPhone = () => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(max-width: 640px)').matches);
 const LOCAL = new RegExp(`^/(${PHONE_DIRS.join('|')})/[^/]+\\.webp$`);
 
