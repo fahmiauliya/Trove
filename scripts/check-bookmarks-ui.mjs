@@ -17,6 +17,11 @@
 //     a lone card keeps its width, phones get icon-only switch and a tag-free list;
 //   - Components: columns within one tile of each other, chips 12px from the edges;
 //   - the intro and the footer start at the grid's left edge on every tab;
+//   - search (option A): keyboard (Up/Down, Enter, Cmd/Ctrl+Enter, Tab), groups of 3 with
+//     "Show all N", the no-results state (top 5 tags, no key hints), no Visuals content, and a
+//     full-screen sheet with Cancel at 360 and 390;
+//   - the intro shows once: one line with About Trove on later visits, on every tab, and in
+//     full every time without storage;
 //   - Bookmarks balance: folder tiles in the cards' columns (3, 2, 1) and gaps (24px, 8px on
 //     phones), page types with no bookmarks hidden (desktop and phone row), the Filters panel
 //     2/3 tags and 1/3 folders with full-width folder rows, and the bar's count hidden but
@@ -27,7 +32,7 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const port = 5196;
+const port = Number(process.env.SITE_PORT) || 5196;
 const server = await createServer({ root, logLevel: 'error', server: { host: '127.0.0.1', port, strictPort: true } });
 await server.listen();
 const base = `http://127.0.0.1:${port}/`;
@@ -467,10 +472,10 @@ try {
     await page.click('.soon >> text=Browse Bookmarks');
     await page.waitForSelector('.bm-bar');
     check(page.url().endsWith('#bookmarks'), 'Coming soon: Browse Bookmarks goes to Bookmarks', page.url());
-    await page.keyboard.press('Meta+k');
-    await page.waitForSelector('.sscopes');
-    const scopes = await page.$$eval('.sscope', (els) => els.map((e) => e.textContent));
-    check(!scopes.some((t) => t.startsWith('Visuals')), 'search: no Visuals scope while it is locked', scopes.join(' | '));
+    await page.keyboard.press('ControlOrMeta+k');
+    await page.waitForSelector('.swin.is-open');
+    const goTo = await page.$$eval('.sgo__name', (els) => els.map((e) => e.textContent));
+    check(goTo.length === 3 && !goTo.includes('Visuals'), 'search: no Visuals "Go to" card while it is locked', goTo.join(' | '));
     await page.close();
   }
   for (const width of [360, 390]) {
@@ -666,6 +671,186 @@ try {
     await page.locator('.bm-desk .bm-tbtn', { hasText: /Most recent|Oldest|Sort/ }).click();
     check((await bar()).count === 'visible', 'the Sort menu leaves the count in view');
     await page.close();
+  }
+
+  // Search, option A ("quiet list"): keyboard, groups, no results, the Visuals lock.
+  {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.goto(`${base}#bookmarks`);
+    await page.waitForSelector('.bm-bar');
+    await page.keyboard.press('ControlOrMeta+k');
+    await page.waitForSelector('.swin.is-open');
+    await page.waitForFunction(() => document.activeElement?.classList.contains('sq__input'), null, { timeout: 2000 }).catch(() => {});
+    const empty = await page.evaluate(() => ({
+      focused: document.activeElement?.classList.contains('sq__input'),
+      esc: document.querySelector('.sq__esc')?.textContent,
+      groups: [...document.querySelectorAll('.sgroup__label > span:first-child')].map((e) => e.textContent),
+      active: document.querySelector('.sgo__card.is-active .sgo__name')?.textContent,
+      keys: document.querySelector('.skeys')?.textContent || '',
+    }));
+    check(empty.focused && empty.esc === 'Esc', 'search: opens with the input focused and an Esc hint', JSON.stringify(empty));
+    check(empty.groups[0] === 'Go to' && empty.groups.includes('Popular tags') && empty.active === 'Bookmarks', 'search: just opened shows Go to (Bookmarks active) and popular tags', JSON.stringify(empty));
+    check(empty.keys.includes('Move') && empty.keys.includes('Open') && empty.keys.includes('Show in Trove'), 'search: key hints show Move, Open and Show in Trove', empty.keys);
+    await page.keyboard.type('pa');
+    await page.waitForFunction(() => document.querySelector('.sgroup__label span')?.textContent === 'Bookmarks');
+    const res = await page.evaluate(() => {
+      const groups = [...document.querySelectorAll('.sgroup')].map((g) => ({
+        name: g.querySelector('.sgroup__label span').textContent,
+        rows: g.querySelectorAll('.srow').length,
+        more: g.querySelector('.smore')?.textContent || null,
+        thumbs: g.querySelectorAll('.srow .srow__thumb').length,
+        hits: g.querySelectorAll('.srow__hit').length,
+      }));
+      return { groups, active: document.querySelectorAll('.swin .is-active').length, enter: document.querySelectorAll('.srow__enter').length };
+    });
+    const names = res.groups.map((g) => g.name);
+    check(names.join('|') === 'Bookmarks|Components|Open Source', 'search: results grouped Bookmarks, Components, Open Source', names.join('|'));
+    check(res.groups.every((g) => g.rows <= 3 && g.thumbs === g.rows && g.hits >= 1), 'search: up to 3 rows per group, each with a picture and the match marked', JSON.stringify(res.groups));
+    const bm = res.groups.find((g) => g.name === 'Bookmarks');
+    check(bm && bm.rows === 3 && /^Show all \d+ bookmarks/.test(bm.more || ''), 'search: a long group ends in "Show all N"', JSON.stringify(bm));
+    check(res.active === 1 && res.enter === 1, 'search: one active row, with the ↵ hint', JSON.stringify(res));
+    const activeName = () => page.evaluate(() => document.querySelector('.srow.is-active .srow__name, .smore.is-active')?.textContent);
+    const first = await activeName();
+    await page.keyboard.press('ArrowDown');
+    const second = await activeName();
+    await page.keyboard.press('ArrowUp');
+    check(second !== first && (await activeName()) === first, 'search: Down and Up move the active row', `${first} → ${second}`);
+    await page.keyboard.press('Tab');
+    const tabbed = await page.evaluate(() => document.querySelector('.srow.is-active')?.closest('.sgroup').querySelector('.sgroup__label span').textContent);
+    check(tabbed === 'Components' && (await page.evaluate(() => document.activeElement?.classList.contains('sq__input'))), 'search: Tab jumps to the next group, focus stays in the input', tabbed);
+    await page.keyboard.press('Shift+Tab');
+    check((await activeName()) === first, 'search: Shift+Tab goes back a group');
+    // Enter opens the site in a new tab and closes search.
+    const [popup] = await Promise.all([page.waitForEvent('popup'), page.keyboard.press('Enter')]);
+    await popup.close();
+    await page.waitForSelector('.swin', { state: 'detached' });
+    check(true, 'search: Enter opens the active result and closes search');
+    // Cmd/Ctrl+Enter shows it in Trove instead.
+    await page.keyboard.press('ControlOrMeta+k');
+    await page.waitForSelector('.swin.is-open');
+    await page.waitForFunction(() => document.activeElement?.classList.contains('sq__input'));
+    await page.keyboard.type('pa');
+    await page.waitForFunction(() => document.querySelector('.sgroup__label span')?.textContent === 'Bookmarks');
+    await page.keyboard.press('Tab');
+    let popups = 0;
+    page.on('popup', (p) => { popups += 1; p.close(); });
+    await page.keyboard.press('ControlOrMeta+Enter');
+    await page.waitForSelector('.swin', { state: 'detached' });
+    await page.waitForTimeout(300);
+    check(popups === 0 && page.url().includes('#components'), 'search: ⌘/Ctrl+Enter shows the result in Trove', page.url());
+    // "Show all" expands the group in place.
+    await page.goto(`${base}#bookmarks`);
+    await page.waitForSelector('.bm-bar');
+    await page.keyboard.press('ControlOrMeta+k');
+    await page.waitForSelector('.swin.is-open');
+    await page.waitForFunction(() => document.activeElement?.classList.contains('sq__input'));
+    await page.keyboard.type('pa');
+    await page.waitForSelector('.smore');
+    await page.click('.smore');
+    const all = await page.evaluate(() => document.querySelector('.sgroup').querySelectorAll('.srow').length);
+    check(all > 3 && (await page.locator('.sgroup').first().locator('.smore').count()) === 0, 'search: Show all lists the whole group', String(all));
+    await page.fill('.sq__input', 'zzzz-nothing-like-this');
+    await page.waitForSelector('.snone');
+    const none = await page.evaluate(() => ({
+      title: document.querySelector('.snone__title').textContent,
+      chips: document.querySelectorAll('.snone .stag').length,
+      keys: Boolean(document.querySelector('.skeys')),
+      rows: document.querySelectorAll('.srow').length,
+    }));
+    check(none.title === 'No matches for “zzzz-nothing-like-this”' && none.chips === 5 && none.rows === 0, 'search: no results says "No matches for …" with the top 5 tags', JSON.stringify(none));
+    check(!none.keys, 'search: no Move/Open key hints when nothing matches', JSON.stringify(none));
+    await page.click('.snone .stag >> nth=0');
+    await page.waitForSelector('.sq__chip');
+    check((await page.locator('.srow').count()) > 0, 'search: a tag chip in the no-results state shows that tag\'s results');
+    // Nothing from the locked Visuals tab.
+    const visualNames = await page.evaluate(async () => {
+      const { tabs } = await import('/src/data/references.js');
+      const v = tabs.find((t) => t.id === 'visuals');
+      return (v?.sections || []).flatMap((s) => [s.title, ...s.items.map((i) => i.name)]).slice(0, 6);
+    });
+    let leaked = [];
+    for (const name of visualNames) {
+      await page.fill('.sq__input', name);
+      await page.waitForTimeout(150);
+      const g = await page.$$eval('.sgroup__label span:first-child', (els) => els.map((e) => e.textContent));
+      const hit = await page.$$eval('.srow__name', (els, n) => els.some((e) => e.textContent === n), name);
+      if (g.includes('Visuals') || hit) leaked.push(name);
+    }
+    check(visualNames.length > 0 && leaked.length === 0, 'search: Visuals content never shows while it is locked', leaked.join(', '));
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.swin', { state: 'detached' });
+    check(true, 'search: Esc closes it');
+    await page.close();
+  }
+  for (const width of [360, 390]) {
+    const ctx = await browser.newContext({ viewport: { width, height: 800 }, isMobile: true, hasTouch: true });
+    const page = await ctx.newPage();
+    await page.goto(`${base}#bookmarks`);
+    await page.waitForSelector('.bm-bar');
+    await page.tap('.nav-icon');
+    await page.waitForSelector('.swin.is-open');
+    await page.waitForTimeout(200);
+    const sheet = await page.evaluate(() => {
+      const r = document.querySelector('.swin').getBoundingClientRect();
+      return { full: r.left === 0 && r.top === 0 && Math.round(r.width) === innerWidth && Math.round(r.height) === innerHeight, cancel: document.querySelector('.sq__cancel')?.textContent, keys: Boolean(document.querySelector('.skeys')), wide: document.documentElement.scrollWidth <= innerWidth };
+    });
+    check(sheet.full && sheet.cancel === 'Cancel' && !sheet.keys && sheet.wide, `phone: search is a full-screen sheet with Cancel at ${width}`, JSON.stringify(sheet));
+    await page.tap('.sq__cancel');
+    await page.waitForSelector('.swin', { state: 'detached' });
+    check(true, `phone: Cancel closes search at ${width}`);
+    await ctx.close();
+  }
+
+  // The intro shows once: full on the first visit, one line after, About Trove opens it again.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await ctx.newPage();
+    const intro = () => page.evaluate(() => ({
+      text: Boolean(document.querySelector('#intro-text')),
+      toggle: document.querySelector('.intro__toggle')?.textContent || null,
+      title: document.querySelector('.intro__title')?.firstChild?.textContent,
+    }));
+    await page.goto(`${base}#bookmarks`);
+    await page.waitForSelector('.bm-bar');
+    const firstVisit = await intro();
+    check(firstVisit.text && firstVisit.toggle === null, 'intro: the full intro on the first visit', JSON.stringify(firstVisit));
+    await page.click('.segment >> text=Components');
+    await page.waitForSelector('.fgrid');
+    check((await intro()).text, 'intro: still full on other tabs during the first visit');
+    const top1 = await page.evaluate(() => document.querySelector('.content').getBoundingClientRect().top);
+    await page.reload();
+    await page.waitForSelector('.fgrid');
+    const back = await intro();
+    const top2 = await page.evaluate(() => document.querySelector('.content').getBoundingClientRect().top);
+    check(!back.text && back.toggle === 'About Trove' && back.title === 'Design references, sorted clearly', 'intro: one line with About Trove on a later visit', JSON.stringify(back));
+    check(top1 - top2 > 60, 'intro: the grid moves up on a later visit', `${top1} → ${top2}`);
+    for (const hash of ['#bookmarks', '#open-source']) {
+      await page.goto(`${base}${hash}`);
+      await page.waitForSelector('.bm-bar');
+      check((await intro()).toggle === 'About Trove', `intro: one line on ${hash} too`);
+    }
+    await page.click('.intro__toggle');
+    const opened = await intro();
+    check(opened.text && opened.toggle === 'Hide' && (await page.getAttribute('.intro__toggle', 'aria-expanded')) === 'true', 'intro: About Trove opens the full intro, with Hide', JSON.stringify(opened));
+    await page.click('.intro__toggle');
+    check(!(await intro()).text, 'intro: Hide folds it back');
+    await ctx.close();
+    // Without storage every visit is a first visit, and nothing breaks.
+    const blocked = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await blocked.addInitScript(() => {
+      Storage.prototype.getItem = () => { throw new Error('blocked'); };
+      Storage.prototype.setItem = () => { throw new Error('blocked'); };
+    });
+    const bp = await blocked.newPage();
+    const errors = [];
+    bp.on('pageerror', (e) => errors.push(e.message));
+    for (let i = 0; i < 2; i += 1) {
+      await bp.goto(`${base}#bookmarks`);
+      await bp.waitForSelector('.bm-bar');
+    }
+    const blockedIntro = await bp.evaluate(() => ({ text: Boolean(document.querySelector('#intro-text')), toggle: Boolean(document.querySelector('.intro__toggle')) }));
+    check(blockedIntro.text && !blockedIntro.toggle && errors.length === 0, 'intro: without storage it shows in full every time', JSON.stringify({ blockedIntro, errors }));
+    await blocked.close();
   }
 
   // The intro (and the footer) start at the grid's left edge on every tab.
