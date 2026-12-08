@@ -30,6 +30,30 @@ Everything lives in `src/data/references.js`, except the Bookmarks tree, which l
 
 Tab counts, section counts, search and the random pick all read from this file. Nothing is hard-coded.
 
+## What's new (/whats-new)
+
+A timeline of what changed, newest first, with chips for All, Bookmarks, Components, Open Source and Site (`?kind=site`). Each entry has its own page at `/whats-new/<id>` with a back link and the next older entry (`vercel.json` sends these paths to the app). "What's new" sits after About Trove on the returning-visit intro line ("See what's new" under the intro on a first visit) and in the footer. A blue dot follows the link until the visitor opens the page; the newest entry date they have seen is kept in `localStorage` (`trove:whats-new-seen`), so the dot comes back when a newer entry is added. Without storage the dot always shows.
+
+**Add an entry:** add an object to `src/data/updates.json` (order inside one date is kept; the newest date goes first on the page):
+
+```json
+{
+  "id": "short-unique-id",
+  "date": "2026-12-08",
+  "kind": "bookmarks",
+  "title": "3 new bookmarks",
+  "text": "One or two short lines in simple words.",
+  "bookmarks": ["linear", "otaku-desu"],
+  "link": { "label": "See all in Bookmarks", "to": "#bookmarks" },
+  "source": "the commit or PR it comes from (not shown)"
+}
+```
+
+- `kind`: `bookmarks`, `components`, `open-source` or `site`. `date`: the day it went live on `main`.
+- Pictures, one of: `bookmarks` (bookmark ids from `bookmarks.json`; their names and pictures come from the data), `components` (component names as in `references.js`), or `pictures: [{ "src": "/whats-new/x.webp", "w": 960, "h": 600, "alt": "…" }]` for screenshots. Screenshots of Trove are 960 × 600 WebP at quality 70 in `public/whats-new/`; `node scripts/whats-new-shots.mjs` retakes them (add a new one to its list). Phones get a 720px copy, like the other pictures.
+- `link` (optional): `to` is a tab hash (`#components`, `#open-source`, …), or `"action": "search"` to open search.
+- `npm test` checks every entry: unique id, real date and kind, and that its bookmarks, components and pictures exist.
+
 ## The Bookmarks tab
 
 - **Folders:** the top level shows folders first, then loose bookmarks. Clicking a folder swaps the grid at once (subfolders first, then its bookmarks) and a breadcrumb above the grid (Bookmarks / Galleries / Awards, every part clickable) shows where you are. The URL hash carries the path (`#bookmarks/galleries/awards`), so the browser back button and a refresh land in the same folder. The old `#websites` hash redirects to `#bookmarks`. The tab count is every bookmark in every folder.

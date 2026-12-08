@@ -1,0 +1,87 @@
+[
+  {
+    "id": "lighter-search",
+    "date": "2026-12-08",
+    "kind": "site",
+    "title": "Lighter search",
+    "text": "Search opens as a small white window. Results come in groups by tab, and the arrow keys move between them. The intro now shows in full once, then folds into one line.",
+    "pictures": [{ "src": "/whats-new/search.webp", "w": 960, "h": 600, "alt": "Trove's search window with results for \"pa\"" }],
+    "link": { "label": "Try it: press", "action": "search" },
+    "source": "PR #12, merge d023745 (f282a62)"
+  },
+  {
+    "id": "faster-pages",
+    "date": "2026-12-08",
+    "kind": "site",
+    "title": "Faster pages",
+    "text": "Pictures load as you scroll near them, and phones get smaller copies. Pages open faster and look the same.",
+    "source": "PR #13, merge d984faa (ffefdd5)"
+  },
+  {
+    "id": "tidier-folders",
+    "date": "2026-12-08",
+    "kind": "bookmarks",
+    "title": "Tidier folders",
+    "text": "Folders now sit in the same columns as the cards. Page types with no bookmarks are hidden.",
+    "pictures": [{ "src": "/whats-new/folders.webp", "w": 960, "h": 600, "alt": "The Bookmarks tab with its folders above the cards" }],
+    "link": { "label": "Open Bookmarks", "to": "#bookmarks" },
+    "source": "PR #11, merge fb9ac80 (cfe493c)"
+  },
+  {
+    "id": "open-source-views",
+    "date": "2026-12-08",
+    "kind": "open-source",
+    "title": "Open Source: pictures or a list",
+    "text": "See the projects as big pictures or as a short list, and pick a category.",
+    "pictures": [{ "src": "/whats-new/open-source.webp", "w": 960, "h": 600, "alt": "Trove's Open Source tab" }],
+    "link": { "label": "Open the tab", "to": "#open-source" },
+    "source": "PR #10, merge c32f29c (19b8aaf)"
+  },
+  {
+    "id": "components-tidied",
+    "date": "2026-12-08",
+    "kind": "components",
+    "title": "Components, tidied up",
+    "text": "Sort by newest or oldest, filter by tag, and see who made each one.",
+    "components": ["Particle Object", "Holo sticker", "Image FX"],
+    "link": { "label": "See all in Components", "to": "#components" },
+    "source": "PR #10, merge c32f29c (19b8aaf)"
+  },
+  {
+    "id": "visuals-coming-soon",
+    "date": "2026-12-08",
+    "kind": "site",
+    "title": "Visuals: coming soon",
+    "text": "The Visuals tab is locked while we finish it. The other tabs work as before.",
+    "source": "PR #10, merge c32f29c (19b8aaf)"
+  },
+  {
+    "id": "new-bookmark-premotio",
+    "date": "2026-12-08",
+    "kind": "bookmarks",
+    "title": "1 new bookmark",
+    "text": "premotio, a landing page full of motion.",
+    "bookmarks": ["premotio"],
+    "link": { "label": "See it in Bookmarks", "to": "#bookmarks" },
+    "source": "c779174 Bookmark: premotio"
+  },
+  {
+    "id": "new-bookmarks-dec-7",
+    "date": "2026-12-07",
+    "kind": "bookmarks",
+    "title": "3 new bookmarks",
+    "text": "Linear, Otaku Desu and Immersive Garden.",
+    "bookmarks": ["linear", "otaku-desu", "immersive-garden"],
+    "link": { "label": "See all in Bookmarks", "to": "#bookmarks" },
+    "source": "4218399 Bookmark: Linear, 9846f01 Bookmark: Otaku Desu, 7d665a4 Bookmark: Immersive Garden"
+  },
+  {
+    "id": "bookmark-folders",
+    "date": "2026-10-24",
+    "kind": "bookmarks",
+    "title": "Bookmarks in folders",
+    "text": "Bookmarks were redone: two folders on top, Website Reference and Image Tools, and 78 sites below.",
+    "link": { "label": "Open Bookmarks", "to": "#bookmarks" },
+    "source": "fb9cc5d Trove: new Bookmarks (two folders on top, 78 sites below)"
+  }
+]

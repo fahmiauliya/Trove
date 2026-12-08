@@ -25,7 +25,12 @@
 //   - Bookmarks balance: folder tiles in the cards' columns (3, 2, 1) and gaps (24px, 8px on
 //     phones), page types with no bookmarks hidden (desktop and phone row), the Filters panel
 //     2/3 tags and 1/3 folders with full-width folder rows, and the bar's count hidden but
-//     in place while the panel is open.
+//     in place while the panel is open;
+//   - What's new: the list (chips with counts, newest first, New on recent entries), a chip
+//     filter in the URL, one entry on its own page (back link, Older), the empty filter and
+//     empty log states, the blue dot on the intro line and in the footer before a visit and
+//     gone after it (back when a newer entry is added, always shown without storage), and
+//     no sideways scroll at 360 and 390.
 import { createServer } from 'vite';
 import { chromium, webkit } from 'playwright';
 import { fileURLToPath } from 'node:url';
@@ -865,6 +870,169 @@ try {
     }), grid);
     check(Math.abs(r.intro - r.grid) < 1 && Math.abs(r.footer - r.grid) < 1, `intro and footer line up with the grid on ${hash} at 1920`, JSON.stringify(r));
     await page.close();
+  }
+
+  // What's new: the page, one entry, the empty states and the dot on its links.
+  {
+    const updates = JSON.parse(await (await import('node:fs/promises')).readFile(new URL('../src/data/updates.json', import.meta.url), 'utf8'));
+    const newest = updates.map((u) => u.date).sort().pop();
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await ctx.addInitScript(() => { try { if (!sessionStorage.getItem('wn-init')) { sessionStorage.setItem('wn-init', '1'); localStorage.setItem('trove:intro-seen', '1'); } } catch { /* */ } });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    const dots = () => page.evaluate(() => ({
+      intro: Boolean(document.querySelector('.intro__links .wn-dot')),
+      footer: Boolean(document.querySelector('.footer__meta .wn-dot')),
+      link: document.querySelector('.intro__links .wn-link')?.textContent.trim() || null,
+      footLink: document.querySelector('.footer__meta .wn-link')?.textContent.trim() || null,
+    }));
+    await page.goto(`${base}#bookmarks`);
+    await page.waitForSelector('.bm-bar');
+    const before = await dots();
+    check(before.intro && before.footer && before.link === "What's new" && before.footLink === "What's new", "what's new: links with a blue dot on the intro line and in the footer before a visit", JSON.stringify(before));
+
+    await page.click('.intro__links .wn-link');
+    await page.waitForSelector('.wn-list');
+    const list = await page.evaluate(() => ({
+      path: location.pathname,
+      title: document.querySelector('.wn-head h1')?.textContent,
+      chips: [...document.querySelectorAll('.wn-chip')].map((c) => [c.firstChild.textContent, Number(c.querySelector('.wn-chip__n').textContent), c.getAttribute('aria-pressed')]),
+      dates: [...document.querySelectorAll('.wn-entry time')].map((t) => t.getAttribute('datetime')),
+      titles: [...document.querySelectorAll('.wn-title')].map((t) => t.textContent),
+      fresh: document.querySelectorAll('.wn-entry .wn-new').length,
+      active: document.querySelector('.segment[aria-current="page"]') ? 1 : 0,
+    }));
+    const kinds = ['bookmarks', 'components', 'open-source', 'site'];
+    const counts = kinds.map((k) => updates.filter((u) => u.kind === k).length);
+    check(list.path === '/whats-new' && list.title === "What's new" && list.active === 0, "what's new: the page opens at /whats-new, no tab active", JSON.stringify(list).slice(0, 200));
+    check(JSON.stringify(list.chips.map((c) => c[0])) === JSON.stringify(['All', 'Bookmarks', 'Components', 'Open Source', 'Site'])
+      && list.chips[0][1] === updates.length && list.chips.slice(1).every((c, i) => c[1] === counts[i]) && list.chips[0][2] === 'true',
+      "what's new: chips All, Bookmarks, Components, Open Source, Site with their counts", JSON.stringify(list.chips));
+    check(list.dates.length === updates.length && list.dates.every((d, i) => i === 0 || list.dates[i - 1] >= d), "what's new: every entry, newest first", list.dates.join(','));
+    check(list.fresh > 0 && list.fresh < updates.length, "what's new: New on the recent entries only", String(list.fresh));
+    const shown = await dots();
+    check(!shown.footer, "what's new: the footer dot is gone once the page is open", JSON.stringify(shown));
+
+    await page.click('.wn-chip >> text=Components');
+    await page.waitForFunction(() => location.search === '?kind=components');
+    const comp = await page.evaluate(() => [...document.querySelectorAll('.wn-kind')].map((k) => k.textContent));
+    check(comp.length === counts[1] && comp.every((k) => k.startsWith('Components')), "what's new: a chip filters the list and goes into the URL", JSON.stringify(comp));
+    await page.click('.wn-chip >> text=All');
+
+    // One entry on its own page.
+    const first = updates.slice().sort((a, b) => (a.date === b.date ? 0 : a.date < b.date ? 1 : -1))[0];
+    await page.click('.wn-entry:first-child .wn-title a');
+    await page.waitForSelector('.wn-one__title');
+    const one = await page.evaluate(() => ({
+      path: location.pathname,
+      title: document.querySelector('.wn-one__title').textContent,
+      back: document.querySelector('.wn-back')?.textContent,
+      older: document.querySelector('.wn-pager__link--older')?.textContent || null,
+      doc: document.title,
+    }));
+    check(one.path === `/whats-new/${first.id}` && one.title === first.title && one.back.includes("What's new") && one.older?.startsWith('Older'), "what's new: one entry on its own page with a back link and Older", JSON.stringify(one));
+    await page.click('.wn-pager__link--older');
+    await page.waitForFunction((id) => location.pathname !== `/whats-new/${id}`, first.id);
+    check(/^\/whats-new\/[a-z0-9-]+$/.test(await page.evaluate(() => location.pathname)), "what's new: Older opens the next entry");
+    await page.click('.wn-back');
+    await page.waitForSelector('.wn-list');
+    check((await page.evaluate(() => location.pathname)) === '/whats-new', "what's new: the back link returns to the list");
+    await page.goto(`${base}whats-new/${first.id}`);
+    await page.waitForSelector('.wn-one__title');
+    check(true, "what's new: an entry's address opens it directly");
+
+    // After the visit: no dot, also after a reload.
+    await page.goto(`${base}#bookmarks`);
+    await page.waitForSelector('.bm-bar');
+    const after = await dots();
+    check(!after.intro && !after.footer && after.link === "What's new", "what's new: no dot after a visit", JSON.stringify(after));
+    check((await page.evaluate(() => localStorage.getItem('trove:whats-new-seen'))) === newest, "what's new: the newest date seen is remembered", newest);
+    // A newer entry brings the dot back.
+    await page.evaluate(() => localStorage.setItem('trove:whats-new-seen', '2000-01-01'));
+    await page.reload();
+    await page.waitForSelector('.bm-bar');
+    const again = await dots();
+    check(again.intro && again.footer, "what's new: the dot comes back when a newer entry is added", JSON.stringify(again));
+    check(errors.length === 0, "what's new: no page errors", errors.join(' | '));
+    await ctx.close();
+
+    // First visit: a quiet "See what's new" without the dot.
+    const fresh = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await fresh.goto(`${base}#bookmarks`);
+    await fresh.waitForSelector('.bm-bar');
+    const firstLink = await fresh.evaluate(() => ({ text: document.querySelector('.intro__first .wn-link')?.textContent.trim(), dot: Boolean(document.querySelector('.intro .wn-dot')) }));
+    check(firstLink.text === "See what's new" && !firstLink.dot, "what's new: the first visit gets a quiet link without the dot", JSON.stringify(firstLink));
+    await fresh.close();
+
+    // Without storage: the dot shows, nothing breaks.
+    const blocked = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await blocked.addInitScript(() => {
+      Storage.prototype.getItem = () => { throw new Error('blocked'); };
+      Storage.prototype.setItem = () => { throw new Error('blocked'); };
+    });
+    const bp = await blocked.newPage();
+    const berr = [];
+    bp.on('pageerror', (e) => berr.push(e.message));
+    await bp.goto(`${base}#bookmarks`);
+    await bp.waitForSelector('.bm-bar');
+    const bdot = await bp.evaluate(() => Boolean(document.querySelector('.footer__meta .wn-dot')));
+    await bp.goto(`${base}whats-new`);
+    await bp.waitForSelector('.wn-list');
+    check(bdot && berr.length === 0, "what's new: without storage the dot shows and the page works", JSON.stringify({ bdot, berr }));
+    await blocked.close();
+
+    // Empty filter (no Open Source entries) and an empty log, from stand-in data.
+    const stand = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await stand.addInitScript((list) => { window.__TROVE_UPDATES__ = list; }, updates.filter((u) => u.kind !== 'open-source'));
+    const sp = await stand.newPage();
+    await sp.goto(`${base}whats-new?kind=open-source`);
+    await sp.waitForSelector('.wn-empty');
+    const empty = await sp.evaluate(() => ({
+      title: document.querySelector('.wn-empty__title')?.textContent,
+      chip: document.querySelector('.wn-chip[aria-pressed="true"]')?.textContent,
+      btn: document.querySelector('.wn-empty__btn')?.textContent,
+      entries: document.querySelectorAll('.wn-entry').length,
+    }));
+    check(empty.title === 'No Open Source updates yet' && empty.chip === 'Open Source0' && empty.btn === 'Show all updates' && empty.entries === 0, "what's new: a chip with no entries shows the empty state", JSON.stringify(empty));
+    await sp.click('.wn-empty__btn');
+    await sp.waitForSelector('.wn-list');
+    check((await sp.evaluate(() => location.search)) === '', "what's new: Show all updates goes back to All");
+    await stand.close();
+    const none = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await none.addInitScript(() => { window.__TROVE_UPDATES__ = []; });
+    const np = await none.newPage();
+    await np.goto(`${base}whats-new`);
+    await np.waitForSelector('.wn-empty');
+    const nothing = await np.evaluate(() => ({ title: document.querySelector('.wn-empty__title')?.textContent, chips: document.querySelectorAll('.wn-chip').length }));
+    await np.goto(`${base}#bookmarks`);
+    await np.waitForSelector('.bm-bar');
+    const noDot = await np.evaluate(() => document.querySelectorAll('.wn-dot').length);
+    check(nothing.title === 'Nothing here yet' && nothing.chips === 0 && noDot === 0, "what's new: an empty log says so, with no chips and no dot", JSON.stringify({ nothing, noDot }));
+    await none.close();
+
+    // No sideways scroll on phones: the list, one entry, the empty filter and the intro line.
+    for (const width of [360, 390]) {
+      const pc = await browser.newContext({ viewport: { width, height: 800 }, deviceScaleFactor: 2 });
+      await pc.addInitScript((list) => { window.__TROVE_UPDATES__ = list; try { localStorage.setItem('trove:intro-seen', '1'); } catch { /* */ } }, updates.filter((u) => u.kind !== 'open-source'));
+      const pp = await pc.newPage();
+      const wide = [];
+      for (const path of ['whats-new', `whats-new/${updates.find((u) => u.bookmarks?.length > 1).id}`, 'whats-new?kind=open-source', '#bookmarks']) {
+        await pp.goto(`${base}${path}`);
+        await pp.waitForSelector(path.startsWith('#') ? '.bm-bar' : '.wn');
+        await pp.waitForTimeout(200);
+        const over = await pp.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        if (over > 0) wide.push(`${path}: ${over}px`);
+      }
+      const line = await pp.evaluate(() => {
+        const t = document.querySelector('.intro__name').getBoundingClientRect();
+        const l = document.querySelector('.intro__links').getBoundingClientRect();
+        return { own: l.top >= t.bottom - 1, right: l.right <= innerWidth };
+      });
+      check(wide.length === 0, `what's new: no sideways scroll at ${width}`, wide.join(', '));
+      check(line.own && line.right, `what's new: the intro links take their own line at ${width}`, JSON.stringify(line));
+      await pc.close();
+    }
   }
 } finally {
   await browser.close();

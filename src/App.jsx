@@ -18,12 +18,20 @@ import RequestDialog from './components/RequestDialog.jsx';
 import OpenSourceView from './components/OpenSourceView.jsx';
 import ComingSoon from './components/ComingSoon.jsx';
 import { NAV_EVENT, bookmarkPath, navigate, parseBookmarkPath, takeGridReturn } from './lib/bookmarkRoute.js';
+import { parseUpdatesPath, readKind } from './lib/updates.js';
 
 // The bookmark page (/bookmarks/<id>) loads on its own, so the tabs' first load stays as it was.
 const BookmarkPage = lazy(() => import('./components/BookmarkPage.jsx'));
 // The Visuals board is locked for now (`locked` in references.js); its code stays and
 // only loads once the tab is opened again.
 const VisualsCanvas = lazy(() => import('./components/canvas/VisualsCanvas.jsx'));
+// What's new (/whats-new, /whats-new/<id>) loads on its own too.
+const WhatsNew = lazy(() => import('./components/WhatsNew.jsx'));
+
+const readUpdates = () => {
+  const r = parseUpdatesPath(window.location.pathname);
+  return r && { id: r.id, kind: readKind(window.location.search) };
+};
 
 const allItems = flattenItems();
 
@@ -42,6 +50,10 @@ export default function App() {
   const [pageId, setPageId] = useState(() => parseBookmarkPath(window.location.pathname));
   const pageIdRef = useRef(pageId);
   pageIdRef.current = pageId;
+  // What's new: { id, kind } on /whats-new (id null for the list), else null.
+  const [updates, setUpdates] = useState(readUpdates);
+  const updatesRef = useRef(updates);
+  updatesRef.current = updates;
   const tabId = route.tabId;
   const [dialog, setDialog] = useState(null); // null | 'random' | 'request'
   // Tag filter for the current tab, mirrored in the URL as ?tag=slug.
@@ -94,10 +106,12 @@ export default function App() {
   // From a bookmark page back to the tabs: the address becomes "/" (plus the hash
   // that follows), so the hash routing below works as before.
   const leavePage = useCallback(() => {
-    if (!pageIdRef.current) return;
+    if (!pageIdRef.current && !updatesRef.current) return;
     window.history.pushState(null, '', `/${window.location.hash || '#bookmarks'}`);
     pageIdRef.current = null;
     setPageId(null);
+    updatesRef.current = null;
+    setUpdates(null);
   }, []);
 
   // Switch tab: update the hash (so back/forward works) and jump to the list
@@ -154,7 +168,10 @@ export default function App() {
       const id = parseBookmarkPath(window.location.pathname);
       pageIdRef.current = id;
       setPageId(id);
-      if (id) return;
+      const u = readUpdates();
+      updatesRef.current = u;
+      setUpdates(u);
+      if (id || u) return;
       sync();
       const next = parseHash(window.location.hash);
       if (next.tabId === 'bookmarks') {
@@ -197,9 +214,9 @@ export default function App() {
     return nodes.find((n) => n.id === id)?.name || id;
   }) : []), [tab, route.folderIds]);
   useEffect(() => {
-    if (pageId) return;
+    if (pageId || updates) return;
     document.title = [folderNames.length ? folderNames.join(' / ') : null, tab.label, 'Trove'].filter(Boolean).join(' · ');
-  }, [tab, folderNames, pageId]);
+  }, [tab, folderNames, pageId, updates]);
 
   // Keyboard shortcuts.
   useEffect(() => {
@@ -214,7 +231,7 @@ export default function App() {
       }
       if (e.key === 'Escape') {
         if (dialog) setDialog(null);
-        else if (pageIdRef.current) return; // the bookmark page handles its own Esc
+        else if (pageIdRef.current || updatesRef.current) return; // the bookmark page handles its own Esc
         else if (tab.id === 'bookmarks' && isFiltering(bmFilterRef.current) && !document.querySelector('.bsheet-root, .cmenu')) setBmFilter(popLast(bmFilterRef.current));
         else if (tag && !e.target?.closest?.('[data-canvas]')) setTag(null);
         return;
@@ -338,6 +355,19 @@ export default function App() {
   }, [tag, isCanvas, locked, tab]);
 
   if (logoPreview) return <LogoPreview />;
+
+  if (updates) {
+    return (
+      <SearchProvider tabId="bookmarks" actions={searchActions}>
+        <Header onLogo={goHome} activeTab={null} onSelectTab={selectTab} />
+        <div className={`scroll-fade${scrolled ? ' is-visible' : ''}`} aria-hidden="true" />
+        <Suspense fallback={null}>
+          <WhatsNew id={updates.id} kind={updates.kind} />
+        </Suspense>
+        <Footer />
+      </SearchProvider>
+    );
+  }
 
   if (pageId) {
     return (
