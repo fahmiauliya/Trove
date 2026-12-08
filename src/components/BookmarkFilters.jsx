@@ -20,8 +20,8 @@ export function FiltersButton({ count, expanded, onClick, className = '' }) {
   );
 }
 
-// With `counts`, a type with no bookmarks keeps its place but is drawn muted;
-// choosing it shows the empty result. `showCounts` adds the number to each pill.
+// With `counts`, a type with no bookmarks is marked .is-zero and hidden (unless it is
+// the one chosen, so it can be turned off). `showCounts` adds the number to each pill.
 export function TypePills({ filter, onToggleType, onAll, counts = null, showCounts = true, withAll = true }) {
   return (
     <>
@@ -49,7 +49,7 @@ export function TypePills({ filter, onToggleType, onAll, counts = null, showCoun
 
 // Phones: the page types in one row that scrolls sideways inside its own strip,
 // faded at the edges; the chosen type scrolls into view.
-export function PhoneTypeRow({ filter, onToggleType, onAll }) {
+export function PhoneTypeRow({ filter, onToggleType, onAll, counts = null }) {
   const ref = useRef(null);
   const [edges, setEdges] = useState({ start: false, end: true });
   const fade = () => {
@@ -69,7 +69,7 @@ export function PhoneTypeRow({ filter, onToggleType, onAll }) {
   return (
     <div ref={ref} className={`bm-prow${edges.start ? ' is-start' : ''}${edges.end ? ' is-end' : ''}`} role="group" aria-label="Page type" onScroll={fade}>
       <div className="bm-prow__in">
-        <TypePills filter={filter} onToggleType={onToggleType} onAll={onAll} />
+        <TypePills filter={filter} onToggleType={onToggleType} onAll={onAll} counts={counts} showCounts={false} />
       </div>
     </div>
   );

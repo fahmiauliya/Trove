@@ -360,7 +360,7 @@ export default function BookmarksView({ tab, folderIds, filter, setFilter, onOpe
       </div>
       <div className="bm-ptools">
         <FiltersButton count={n} expanded={sheet === 'filters'} onClick={() => setSheet('filters')} />
-        <PhoneTypeRow filter={filter} onToggleType={on.toggleType} onAll={on.allTypes} />
+        <PhoneTypeRow filter={filter} onToggleType={on.toggleType} onAll={on.allTypes} counts={typeCountsNow} />
       </div>
 
       {panel && (

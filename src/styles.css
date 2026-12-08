@@ -4366,6 +4366,11 @@ body.is-canvas {
   white-space: nowrap;
 }
 
+/* Bookmarks: the Filters panel shows its own count, so the bar's steps aside but keeps its room. */
+.bm-view .bm-bar:has(.bm-tbtn[aria-haspopup='dialog'][aria-expanded='true']) .bm-count {
+  visibility: hidden;
+}
+
 .bm-anchor {
   position: relative;
   display: inline-flex;
@@ -4490,15 +4495,14 @@ body.is-canvas {
   color: rgba(255, 255, 255, 0.7);
 }
 
-/* Page types: one with bookmarks reads in ink, one with none yet stays grey (#666),
-   so the two are easy to tell apart. Both pass 4.5:1 on the pill (npm run test:site). */
+/* Page types read in ink. A type with no bookmarks is not shown at all, unless it
+   is the one chosen (an old link), so it can still be turned off. */
 .bm-pills .bm-pill:not([aria-pressed='true']) {
   color: var(--text);
 }
 
-.bm-pills .bm-pill.is-zero:not([aria-pressed='true']),
-.bm-pills .bm-pill.is-zero:not([aria-pressed='true']) .bm-pill__n {
-  color: var(--bm-label);
+.bm-pill.is-zero:not([aria-pressed='true']) {
+  display: none;
 }
 
 /* Tags that are on: black chips with × and Clear all. */
@@ -4617,7 +4621,7 @@ body.is-canvas {
 /* Inline Filters panel (desktop and tablet). */
 .bm-fpanel {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); /* tags two thirds, folders one third */
   gap: var(--space-2) var(--space-6);
   margin-top: var(--space-3);
   padding: var(--space-4) var(--space-5);
@@ -4735,11 +4739,11 @@ body.is-canvas {
   font-variant-numeric: tabular-nums;
 }
 
-/* ---- Folders: compact tiles above the grid ---- */
+/* ---- Folders: compact tiles above the grid, in the cards' columns: 3, 2 on tablets, 1 on phones ---- */
 .bm-folders {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
-  gap: var(--space-4);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-5);
   margin-top: var(--space-5);
 }
 
@@ -5548,6 +5552,10 @@ body.is-canvas {
   .bm-fpanel__col--wide {
     grid-column: 1 / -1;
   }
+
+  .bm-folders {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* ---- Phones ---- */
@@ -5645,7 +5653,7 @@ body.is-canvas {
   }
 
   .bm-folders {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-2);
     margin-top: var(--space-4);
   }
