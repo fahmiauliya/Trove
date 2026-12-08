@@ -1,10 +1,67 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { tabs } from '../data/references.js';
 import { countItems } from '../lib/references.js';
+import { LockIcon } from './Icons.jsx';
 import { useSearch } from './Search.jsx';
 
+// "Coming soon" under a locked tab: on hover, on keyboard focus, and for a moment
+// after a tap. It is drawn in a portal at the tab's position, because the tabs
+// track scrolls sideways and would clip it.
+function LockedTab({ tab }) {
+  const ref = useRef(null);
+  const [tip, setTip] = useState(null); // { x, y } in the viewport
+  const timer = useRef(null);
+  const show = () => {
+    const r = ref.current?.getBoundingClientRect();
+    if (r) setTip({ x: r.left + r.width / 2, y: r.bottom + 8 });
+  };
+  const hide = () => setTip(null);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => {
+    if (!tip) return undefined;
+    window.addEventListener('scroll', hide, { passive: true });
+    window.addEventListener('resize', hide);
+    return () => {
+      window.removeEventListener('scroll', hide);
+      window.removeEventListener('resize', hide);
+    };
+  }, [tip]);
+  const tap = () => {
+    show();
+    clearTimeout(timer.current);
+    timer.current = setTimeout(hide, 1800);
+  };
+  return (
+    <button
+      ref={ref}
+      type="button"
+      className="segment is-locked"
+      aria-disabled="true"
+      aria-label={`${tab.label}, coming soon`}
+      aria-describedby={tip ? 'locked-tip' : undefined}
+      onPointerEnter={(e) => e.pointerType === 'mouse' && show()}
+      onPointerLeave={(e) => e.pointerType === 'mouse' && hide()}
+      onFocus={show}
+      onBlur={hide}
+      onClick={tap}
+    >
+      <LockIcon width={13} height={13} />
+      <span className="segment__label">{tab.label}</span>
+      {tip &&
+        createPortal(
+          <span id="locked-tip" role="tooltip" className="locked-tip" style={{ left: tip.x, top: tip.y }}>
+            Coming soon
+          </span>,
+          document.body
+        )}
+    </button>
+  );
+}
+
 // The dark segmented pill in the middle of the navigation row (Figma 559:21448).
-// Only the lighter "thumb" behind the active tab slides (200ms).
+// Only the lighter "thumb" behind the active tab slides (200ms). A locked tab
+// (Visuals, for now) sits greyed with a lock and never becomes active.
 export default function Tabs({ activeTab, onSelectTab }) {
   const dimmed = Boolean(useSearch()?.open);
   const trackRef = useRef(null);
@@ -14,7 +71,10 @@ export default function Tabs({ activeTab, onSelectTab }) {
     const track = trackRef.current;
     const place = () => {
       const btn = track?.querySelector('[aria-current="page"]');
-      if (!btn) return;
+      if (!btn) {
+        setThumb(null);
+        return;
+      }
       setThumb({ x: btn.offsetLeft, w: btn.offsetWidth });
       // If the track scrolls sideways (narrow phones), keep the active tab in view.
       if (track.scrollWidth > track.clientWidth + 1) {
@@ -38,6 +98,7 @@ export default function Tabs({ activeTab, onSelectTab }) {
         <div className="segments__track" ref={trackRef}>
         {thumb && <span className="segments__thumb" style={{ transform: `translateX(${thumb.x}px)`, width: thumb.w }} aria-hidden="true" />}
         {tabs.map((tab, i) => {
+          if (tab.locked) return <LockedTab key={tab.id} tab={tab} />;
           const active = tab.id === activeTab;
           return (
             <button

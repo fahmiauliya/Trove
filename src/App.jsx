@@ -15,11 +15,15 @@ import { requestCanvasFocus } from './lib/canvasFocus.js';
 import LogoPreview from './components/LogoPreview.jsx';
 import RandomDialog from './components/RandomDialog.jsx';
 import RequestDialog from './components/RequestDialog.jsx';
-import VisualsCanvas from './components/canvas/VisualsCanvas.jsx';
+import OpenSourceView from './components/OpenSourceView.jsx';
+import ComingSoon from './components/ComingSoon.jsx';
 import { NAV_EVENT, bookmarkPath, navigate, parseBookmarkPath, takeGridReturn } from './lib/bookmarkRoute.js';
 
 // The bookmark page (/bookmarks/<id>) loads on its own, so the tabs' first load stays as it was.
 const BookmarkPage = lazy(() => import('./components/BookmarkPage.jsx'));
+// The Visuals board is locked for now (`locked` in references.js); its code stays and
+// only loads once the tab is opened again.
+const VisualsCanvas = lazy(() => import('./components/canvas/VisualsCanvas.jsx'));
 
 const allItems = flattenItems();
 
@@ -67,7 +71,8 @@ export default function App() {
   const contentRef = useRef(null);
 
   const tab = tabs.find((t) => t.id === tabId) || tabs[0];
-  const isCanvas = tab.id === 'visuals';
+  const locked = Boolean(tab.locked);
+  const isCanvas = tab.id === 'visuals' && !locked;
 
   // The Visuals canvas fills the window: lock page scrolling while it's shown.
   useEffect(() => {
@@ -220,7 +225,7 @@ export default function App() {
       const searching = document.body.classList.contains('is-search');
       if (!mod && !e.altKey && /^[1-4]$/.test(e.key) && !typing && !dialog && !inCanvas && !searching) {
         const next = tabs[Number(e.key) - 1];
-        if (next) selectTab(next.id);
+        if (next && !next.locked) selectTab(next.id);
       }
     }
     window.addEventListener('keydown', onKeyDown);
@@ -273,6 +278,7 @@ export default function App() {
     window.scrollTo({ top: 0 });
   }, []);
   const focusCanvas = useCallback((canvasId) => {
+    if (tabs.find((t) => t.id === 'visuals')?.locked) return;
     leavePage();
     requestCanvasFocus(canvasId, isCanvas);
     if (!isCanvas) window.location.hash = hashFor('visuals');
@@ -327,9 +333,9 @@ export default function App() {
 
   // Push the page down while the filter chip is shown.
   useEffect(() => {
-    document.body.classList.toggle('has-filter', Boolean(tag) && !isCanvas && !isTree(tab) && tab.id !== 'components');
+    document.body.classList.toggle('has-filter', Boolean(tag) && !isCanvas && !locked && !isTree(tab) && tab.id !== 'components' && tab.id !== 'open-source');
     return () => document.body.classList.remove('has-filter');
-  }, [tag, isCanvas]);
+  }, [tag, isCanvas, locked, tab]);
 
   if (logoPreview) return <LogoPreview />;
 
@@ -352,11 +358,11 @@ export default function App() {
       {!isCanvas && <div className={`scroll-fade${scrolled ? ' is-visible' : ''}`} aria-hidden="true" />}
 
       <main>
-        {!isCanvas && <Intro />}
+        {!isCanvas && !locked && <Intro />}
 
         <div ref={contentRef} className="content-anchor" />
 
-        {tag && !isCanvas && !isTree(tab) && tab.id !== 'components' && (
+        {tag && !isCanvas && !locked && !isTree(tab) && tab.id !== 'components' && tab.id !== 'open-source' && (
           <div className="tag-chip floating" role="status">
             <span>
               Tag: <strong className="tag-chip__name">{tagLabel(tag)}</strong>
@@ -367,14 +373,20 @@ export default function App() {
           </div>
         )}
 
-        {isCanvas ? (
-          <VisualsCanvas />
+        {locked ? (
+          <ComingSoon tab={tab} onSelectTab={selectTab} />
+        ) : isCanvas ? (
+          <Suspense fallback={null}>
+            <VisualsCanvas />
+          </Suspense>
         ) : (
           <div className="content container--wide">
             {isTree(tab) ? (
               <BookmarksView tab={tab} folderIds={route.folderIds} filter={bmFilter} setFilter={setBmFilter} onOpenFolder={openFolder} onReveal={revealItem} />
             ) : tab.id === 'components' ? (
               <ComponentsGrid items={(tab.sections || []).flatMap((section) => itemsBySection.get(section.id) || [])} />
+            ) : tab.id === 'open-source' ? (
+              <OpenSourceView tab={tab} itemsBySection={itemsBySection} />
             ) : (
               <>
                 {sections.map(({ section, items }) => (
@@ -387,7 +399,7 @@ export default function App() {
         )}
       </main>
 
-      {!isCanvas && <Footer />}
+      {!isCanvas && !locked && <Footer />}
 
       <RandomDialog open={dialog === 'random'} onClose={closeDialog} />
       <RequestDialog open={dialog === 'request'} onClose={closeDialog} />
