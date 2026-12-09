@@ -30,7 +30,12 @@
 //     filter in the URL, one entry on its own page (back link, Older), the empty filter and
 //     empty log states, the blue dot on the intro line and in the footer before a visit and
 //     gone after it (back when a newer entry is added, always shown without storage), and
-//     no sideways scroll at 360 and 390.
+//     no sideways scroll at 360 and 390;
+//   - Random pick (option A): Random left of Filters, a dice-only round button on phones
+//     ("Random bookmark", a Random tip on hover and long press), every pick from what the
+//     grid shows (Landing gives only Landing pages, a folder stays in it), never the same
+//     twice in a row, "random pick from …" and Another one on the page, a short tumble or,
+//     with reduced motion, a dim, disabled with nothing shown, no sideways scroll at 360/390.
 import { createServer } from 'vite';
 import { chromium, webkit } from 'playwright';
 import { fileURLToPath } from 'node:url';
@@ -1032,6 +1037,193 @@ try {
       check(wide.length === 0, `what's new: no sideways scroll at ${width}`, wide.join(', '));
       check(line.own && line.right, `what's new: the intro links take their own line at ${width}`, JSON.stringify(line));
       await pc.close();
+    }
+  }
+
+  // ---- Random pick (option A) ----
+  // The Random button left of Filters (a round dice-only button between Filters and the
+  // page types on phones); a pick always from what the grid shows, never the same twice
+  // in a row; "random pick from …" and Another one on the page; reduced motion; the
+  // phone button's label and tip; no sideways scroll at 360 and 390.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await ctx.addInitScript(() => { try { localStorage.setItem('trove:intro-seen', '1'); } catch { /* */ } });
+    const page = await ctx.newPage();
+    const pageFacts = () => page.evaluate(() => ({ id: decodeURIComponent(location.pathname.split('/').pop()), facts: document.querySelector('.bp-facts')?.textContent.replace(/\s+/g, ' ').trim(), search: location.search }));
+    const shown = () => page.evaluate(() => [...document.querySelectorAll('.bm[data-key]')].map((el) => el.dataset.key.split('/').pop()));
+    // One roll from the grid; `ms` is from the press to the page's address (the trove:navigate event).
+    const rollOnce = async () => {
+      await page.evaluate(() => {
+        window.__rp = {};
+        document.querySelector('[data-random="desk"]').addEventListener('pointerdown', () => { window.__rp.down = performance.now(); }, { once: true });
+        window.addEventListener('trove:navigate', () => { window.__rp.nav = performance.now(); }, { once: true });
+      });
+      await page.locator('[data-random="desk"]').click();
+      const rolling = await page.evaluate(() => document.querySelector('[data-random="desk"]')?.className || '');
+      await page.waitForURL(/\/bookmarks\/[^/]+\?random=1/);
+      const ms = await page.evaluate(() => window.__rp.nav - window.__rp.down);
+      await page.waitForSelector('.bp-facts');
+      return { ms, rolling };
+    };
+
+    await page.goto(`${base}#bookmarks`);
+    await page.waitForSelector('[data-random="desk"]');
+    const place = await page.evaluate(() => {
+      const r = document.querySelector('[data-random="desk"]').getBoundingClientRect();
+      const f = [...document.querySelectorAll('.bm-desk .bm-tbtn')].find((b) => b.textContent.includes('Filters')).getBoundingClientRect();
+      return { left: r.right <= f.left, row: Math.abs(r.top - f.top) < 2, text: document.querySelector('[data-random="desk"]').textContent };
+    });
+    check(place.left && place.row && place.text === 'Random', 'random: the Random button sits left of Filters', JSON.stringify(place));
+    await page.hover('[data-random="desk"]');
+    await page.waitForTimeout(250);
+    const tip = await page.evaluate(() => { const t = document.querySelector('.rp:not(.rp--compact) .rp-tip'); return { text: t.textContent, on: getComputedStyle(t).opacity === '1' }; });
+    check(tip.on && tip.text === 'Random from all bookmarks', 'random: hover tip says what it picks from', JSON.stringify(tip));
+
+    // From the top with no filter: picks are among the grid's cards, never the same twice in a row.
+    const top = await shown();
+    const picks = [];
+    const slow = [];
+    let rolled = true;
+    for (let k = 0; k < 8; k += 1) {
+      await page.goto(`${base}#bookmarks`);
+      await page.waitForSelector('[data-random="desk"]');
+      const r = await rollOnce();
+      if (!(r.ms >= 250 && r.ms <= 450)) slow.push(Math.round(r.ms));
+      if (!/is-roll/.test(r.rolling)) rolled = false;
+      picks.push((await pageFacts()).id);
+    }
+    check(picks.every((id) => top.includes(id)), 'random: every pick with no filter is a card the grid shows', JSON.stringify(picks.filter((id) => !top.includes(id))));
+    check(picks.every((id, k) => k === 0 || id !== picks[k - 1]), 'random: never the same bookmark twice in a row', picks.join(' → '));
+    check(rolled && slow.length === 0, 'random: the dice rolls, then the page opens about 300ms after the press', JSON.stringify({ rolled, slow }));
+    const plain = await pageFacts();
+    check(/ · random pick from all bookmarks$/.test(plain.facts), 'random: the page says "random pick from all bookmarks"', plain.facts);
+    const motion = await page.evaluate(() => [...document.styleSheets].flatMap((s) => { try { return [...s.cssRules]; } catch { return []; } }).find((r) => r.name === 'rp-tumble') ? 'found' : 'missing');
+    await page.goto(`${base}#bookmarks`);
+    await page.waitForSelector('[data-random="desk"]');
+    await page.locator('[data-random="desk"]').click();
+    await page.waitForTimeout(60);
+    const anim = await page.evaluate(() => { const d = document.querySelector('[data-random="desk"] .rp-dice'); const cs = getComputedStyle(d); return { name: cs.animationName, ms: parseFloat(cs.animationDuration) * 1000 }; });
+    check(motion === 'found' && anim.name === 'rp-tumble' && anim.ms <= 300, 'random: one tumble of 300ms or less', JSON.stringify(anim));
+    await page.waitForURL(/\/bookmarks\//);
+
+    // A filter: Landing on (from the pill). Every pick and every Another one is a Landing page.
+    await page.goto(`${base}#bookmarks`);
+    await page.waitForSelector('.bm-types');
+    await page.locator('.bm-types .bm-pill', { hasText: /^Landing$/ }).click();
+    await page.waitForTimeout(400);
+    const landing = await shown();
+    await page.hover('[data-random="desk"]');
+    await page.waitForTimeout(250);
+    const ltip = await page.evaluate(() => document.querySelector('.rp:not(.rp--compact) .rp-tip').textContent);
+    check(ltip === 'Random from Landing', 'random: with Landing on, the tip says Random from Landing', ltip);
+    const bad = [];
+    const seq = [];
+    for (let k = 0; k < 4; k += 1) {
+      await page.goto(`${base}?type=landing#bookmarks`);
+      await page.waitForSelector('[data-random="desk"]');
+      await rollOnce();
+      const f = await pageFacts();
+      seq.push(f.id);
+      if (!landing.includes(f.id) || !/^Landing · /.test(f.facts) || !/random pick from Landing$/.test(f.facts)) bad.push(f);
+    }
+    // Another one: the same set, a different bookmark each time, Back still goes to the grid.
+    for (let k = 0; k < 8; k += 1) {
+      const before = await pageFacts();
+      await page.locator('.bp-another').click();
+      await page.waitForFunction((id) => decodeURIComponent(location.pathname.split('/').pop()) !== id, before.id);
+      await page.waitForSelector('.bp-facts');
+      const f = await pageFacts();
+      seq.push(f.id);
+      if (!landing.includes(f.id) || !/^Landing · /.test(f.facts) || !/random pick from Landing$/.test(f.facts) || !/type=landing/.test(f.search)) bad.push(f);
+    }
+    check(bad.length === 0, 'random: every pick from Landing is a Landing page (grid and Another one)', JSON.stringify(bad));
+    check(seq.every((id, k) => k === 0 || id !== seq[k - 1]), 'random: Another one never repeats the page it is on', seq.join(' → '));
+    const another = await page.evaluate(() => { const b = document.querySelector('.bp-another').getBoundingClientRect(); const back = document.querySelector('.bp-back').getBoundingClientRect(); return { right: b.left > back.right + 200, top: Math.abs(b.top + b.height / 2 - (back.top + back.height / 2)) < 2, text: document.querySelector('.bp-another').textContent }; });
+    check(another.right && another.top && another.text === 'Another one', 'random: Another one sits at the top right, level with Back', JSON.stringify(another));
+    await page.locator('.bp-back').click();
+    await page.waitForSelector('.bm-bar');
+    check(/type=landing/.test(page.url()) && !page.url().includes('/bookmarks/'), 'random: Back from a pick returns to the filtered grid', page.url());
+
+    // A folder: picks stay in it.
+    await page.goto(`${base}#bookmarks`);
+    await page.waitForSelector('.bm-ftile');
+    await page.locator('.bm-ftile').first().click();
+    await page.waitForTimeout(400);
+    const inFolder = await shown();
+    const folderName = await page.evaluate(() => document.querySelector('.bm-crumbs__part.is-current').textContent);
+    await rollOnce();
+    const ff = await pageFacts();
+    check(inFolder.includes(ff.id) && ff.facts.endsWith(`random pick from ${folderName}`) && /folder=/.test(ff.search), 'random: a pick inside a folder stays in that folder', JSON.stringify({ ff, folderName }));
+
+    // Nothing shown: the button is off and says why.
+    await page.goto(`${base}?tags=no-such-tag#bookmarks`);
+    await page.waitForSelector('[data-random="desk"]');
+    await page.hover('.rp:not(.rp--compact)');
+    await page.waitForTimeout(250);
+    const off = await page.evaluate(() => ({ disabled: document.querySelector('[data-random="desk"]').disabled, phone: document.querySelector('[data-random="phone"]').disabled, tip: document.querySelector('.rp:not(.rp--compact) .rp-tip').textContent }));
+    check(off.disabled && off.phone && off.tip === 'Nothing to pick. Clear a filter.', 'random: with nothing shown the button is disabled', JSON.stringify(off));
+    await ctx.close();
+
+    // Reduced motion: no tumble, the button dims, and the page still opens.
+    const rctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+    const rp = await rctx.newPage();
+    await rp.goto(`${base}#bookmarks`);
+    await rp.waitForSelector('[data-random="desk"]');
+    await rp.locator('[data-random="desk"]').click();
+    await rp.waitForTimeout(40);
+    const reduced = await rp.evaluate(() => { const b = document.querySelector('[data-random="desk"]'); return { cls: b.className, anim: getComputedStyle(b.querySelector('.rp-dice')).animationName, opacity: +getComputedStyle(b).opacity, label: b.textContent }; });
+    await rp.waitForURL(/\/bookmarks\/[^/]+\?random=1/, { timeout: 2000 });
+    check(/is-dim/.test(reduced.cls) && reduced.anim === 'none' && reduced.opacity < 1, 'random: with reduced motion, no tumble, the button dims', JSON.stringify(reduced));
+    await rp.waitForSelector('.bp-another');
+    await rp.locator('.bp-another').click();
+    await rp.waitForTimeout(40);
+    const ranim = await rp.evaluate(() => getComputedStyle(document.querySelector('.bp-another .rp-dice')).animationName);
+    check(ranim === 'none', 'random: with reduced motion, Another one does not tumble either', ranim);
+    await rctx.close();
+
+    // Phones: a round dice-only button between Filters and the page types, labelled
+    // "Random bookmark", with a "Random" tip on hover and on a long press.
+    for (const width of [360, 390]) {
+      const mouse = await browser.newContext({ viewport: { width, height: 800 } });
+      const mp = await mouse.newPage();
+      await mp.goto(`${base}#bookmarks`);
+      await mp.waitForSelector('[data-random="phone"]');
+      const shape = await mp.evaluate(() => {
+        const b = document.querySelector('[data-random="phone"]');
+        const r = b.getBoundingClientRect();
+        const f = [...document.querySelectorAll('.bm-ptools .bm-tbtn')].find((x) => x.textContent.includes('Filters')).getBoundingClientRect();
+        const row = document.querySelector('.bm-prow').getBoundingClientRect();
+        return { label: b.getAttribute('aria-label'), text: b.textContent.trim(), round: Math.abs(r.width - r.height) < 1 && parseFloat(getComputedStyle(b).borderRadius) >= r.height / 2, between: r.left >= f.right && r.right <= row.left, desk: getComputedStyle(document.querySelector('[data-random="desk"]').closest('.bm-desk')).display };
+      });
+      check(shape.label === 'Random bookmark' && shape.text === '' && shape.round && shape.between && shape.desk === 'none', `random: a round dice-only button between Filters and the page types at ${width}`, JSON.stringify(shape));
+      await mp.hover('[data-random="phone"]');
+      await mp.waitForTimeout(250);
+      const htip = await mp.evaluate(() => { const b = document.querySelector('[data-random="phone"]'); const t = document.getElementById(b.getAttribute('aria-describedby')); const r = t.getBoundingClientRect(); return { text: t.textContent, role: t.getAttribute('role'), on: getComputedStyle(t).opacity === '1', inside: r.left >= 0 && r.right <= innerWidth }; });
+      check(htip.text === 'Random' && htip.role === 'tooltip' && htip.on && htip.inside, `random: the phone button shows a Random tip on hover at ${width}`, JSON.stringify(htip));
+      await mouse.close();
+
+      const touch = await browser.newContext({ viewport: { width, height: 800 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+      const tp = await touch.newPage();
+      await tp.goto(`${base}?type=landing#bookmarks`);
+      await tp.waitForSelector('[data-random="phone"]');
+      const wideGrid = await tp.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      await tp.dispatchEvent('[data-random="phone"]', 'pointerdown', { pointerType: 'touch', isPrimary: true });
+      await tp.waitForFunction(() => document.querySelector('.rp--compact')?.classList.contains('is-tip'), null, { timeout: 2000 }).catch(() => {});
+      await tp.waitForTimeout(200);
+      const ltipOn = await tp.evaluate(() => { const t = document.querySelector('.rp--compact .rp-tip'); return { on: getComputedStyle(t).opacity === '1', text: t.textContent }; });
+      await tp.dispatchEvent('[data-random="phone"]', 'pointerup', { pointerType: 'touch', isPrimary: true });
+      await tp.dispatchEvent('[data-random="phone"]', 'click');
+      await tp.waitForTimeout(500);
+      const stayed = !tp.url().includes('/bookmarks/');
+      check(ltipOn.on && ltipOn.text === 'Random' && stayed, `random: a long press shows the Random tip and does not pick at ${width}`, JSON.stringify({ ...ltipOn, stayed }));
+      await tp.locator('[data-random="phone"]').tap();
+      await tp.waitForURL(/\/bookmarks\/[^/]+\?random=1/);
+      await tp.waitForSelector('.bp-another--compact');
+      await tp.waitForTimeout(300);
+      const pg = await tp.evaluate(() => ({ label: document.querySelector('.bp-another--compact').getAttribute('aria-label'), facts: document.querySelector('.bp-facts').textContent.replace(/\s+/g, ' ').trim(), wide: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
+      check(pg.label === 'Another one' && /^Landing · .*random pick from Landing$/.test(pg.facts), `random: phone pick from Landing with Another one in the top bar at ${width}`, JSON.stringify(pg));
+      check(wideGrid <= 0 && pg.wide <= 0, `random: no sideways scroll at ${width} (grid and picked page)`, JSON.stringify({ wideGrid, page: pg.wide }));
+      await touch.close();
     }
   }
 } finally {

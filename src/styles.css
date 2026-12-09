@@ -4311,6 +4311,179 @@ body.is-canvas {
   font-variant-numeric: tabular-nums;
 }
 
+.rp {
+  position: relative;
+  display: inline-flex;
+}
+
+.rp-btn .rp-dice {
+  color: var(--muted);
+  transition: transform var(--dur-micro) var(--ease-out);
+}
+
+/* Hover: the grey goes a step darker and the dice tilts. */
+.rp-btn:hover:not(:disabled) .rp-dice {
+  transform: rotate(-14deg);
+}
+
+/* Pressed: the button shrinks a little. */
+.rp-btn:active:not(:disabled) {
+  background: var(--line);
+  transform: scale(0.96);
+}
+
+.rp-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 32px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--text);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out), opacity var(--dur-micro) var(--ease-out);
+}
+
+.rp-btn:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+
+.rp-btn:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.rp-btn::before {
+  content: '';
+  position: absolute;
+  inset: -6px -2px;
+}
+
+/* Rolling: one tumble, 260ms, then the page opens (about 300ms after the press). */
+.rp-btn.is-roll .rp-dice,
+.bp-another.is-roll .rp-dice {
+  animation: rp-tumble 260ms cubic-bezier(0.3, 0.7, 0.3, 1) both;
+}
+
+@keyframes rp-tumble {
+  0% {
+    transform: rotate(0deg) scale(1);
+  }
+  45% {
+    transform: rotate(200deg) scale(0.86);
+  }
+  100% {
+    transform: rotate(360deg) scale(1);
+  }
+}
+
+/* Reduced motion: no tumble, the button dims for a moment. */
+.rp-btn.is-dim,
+.bp-another.is-dim {
+  opacity: 0.5;
+}
+
+.rp-btn:disabled {
+  cursor: default;
+  color: var(--bm-sep);
+  background: var(--surface);
+  opacity: 0.6;
+}
+
+.rp-btn:disabled .rp-dice {
+  color: var(--bm-sep);
+}
+
+/* The tip under the button: on hover and keyboard focus (and a long press on phones). */
+.rp-tip {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  z-index: 30;
+  width: max-content;
+  max-width: 240px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--text);
+  color: #fff;
+  font-size: var(--text-xs);
+  line-height: 16px;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, -2px);
+  transition: opacity var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out), visibility 0s linear var(--dur-micro);
+}
+
+.rp:hover .rp-tip,
+.rp:has(.rp-btn:focus-visible) .rp-tip,
+.rp.is-tip .rp-tip {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+  transition-delay: 0s;
+}
+
+/* No tip while the dice rolls. */
+.rp:has(.is-roll, .is-dim) .rp-tip {
+  display: none;
+}
+
+/* Phones: the dice alone, a round button between Filters and the page types. */
+.rp--compact {
+  flex: none;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+.rp--compact .rp-btn {
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+}
+
+.rp--compact .rp-btn::before {
+  inset: -4px;
+}
+
+.rp--compact .rp-btn .rp-dice {
+  width: 18px;
+  height: 18px;
+  color: var(--text);
+}
+
+/* A touch screen has no hover: its tip comes only from the long press. */
+@media (hover: none) {
+  .rp--compact:hover:not(.is-tip) .rp-tip {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rp-btn,
+  .rp-btn .rp-dice,
+  .rp-tip {
+    transition: none;
+  }
+  .rp-btn:hover .rp-dice,
+  .rp-btn:active {
+    transform: none !important;
+  }
+  .rp-btn .rp-dice,
+  .bp-another .rp-dice {
+    animation: none !important;
+  }
+}
+
 .bm-pills {
   display: flex;
   flex-wrap: wrap;

@@ -33,12 +33,17 @@ export function navigate(url, { replace = false, state = null } = {}) {
 
 // From a card: remember where the grid was, then open the page.
 export function openBookmark(item, note) {
+  openBookmarkAt(item, bookmarkPath(item.id, note));
+}
+
+// The same, to any address of the page (a random pick carries its set in it).
+export function openBookmarkAt(item, href) {
   try {
     sessionStorage.setItem(RETURN_KEY, JSON.stringify({ href: window.location.pathname + window.location.search + window.location.hash, y: window.scrollY, key: item.key }));
   } catch {
     /* storage blocked */
   }
-  navigate(bookmarkPath(item.id, note), { state: { fromGrid: true } });
+  navigate(href, { state: { fromGrid: true } });
   window.scrollTo({ top: 0 });
 }
 

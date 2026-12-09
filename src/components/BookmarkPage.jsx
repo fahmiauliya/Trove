@@ -3,7 +3,10 @@ import { createPortal } from 'react-dom';
 import { pictureLayouts, dataEdge } from '../lib/bookmarkPicture.js';
 import { pageTypeOf, typeLabel } from '../lib/bookmarkFilters.js';
 import { tagSlug } from '../lib/references.js';
-import { backToGrid, bookmarkPath, findBookmark } from '../lib/bookmarkRoute.js';
+import { backToGrid, bookmarkPath, findBookmark, navigate } from '../lib/bookmarkRoute.js';
+import { pickContext, pickHref, pickRandom, readPick, rememberPick } from '../lib/randomPick.js';
+import { tabs } from '../data/references.js';
+import { DiceIcon, useRoll } from './RandomButton.jsx';
 import { NOTE_MAX, displayNotes, layoutPins, longDate, newNoteId, notesWithPending, rememberPending, roundPct, sendNoteChange, shortDate, todayIso, watchOwner } from '../lib/notes.js';
 import '../styles/bookmark-page.css';
 
@@ -273,6 +276,23 @@ export default function BookmarkPage({ id, onNavigate }) {
   const toastTimer = useRef(null);
   const noteParam = useRef(new URLSearchParams(window.location.search).get('note'));
   const isNew = new URLSearchParams(window.location.search).get('new') === '1';
+  // Opened by Random: the set it was picked from, and "Another one" from the same set.
+  const pick = useMemo(() => {
+    const ctx = readPick(window.location.search);
+    const tab = tabs.find((t) => t.id === 'bookmarks');
+    return ctx && tab ? pickContext(tab, ctx) : null;
+  }, []);
+  const another = useRoll();
+  const canAnother = Boolean(pick && pick.pool.some((it) => it.key !== item?.key));
+  const onAnother = () => {
+    if (!canAnother) return;
+    const next = pickRandom(pick.pool, item?.key);
+    rememberPick(next.key);
+    another.roll(() => {
+      navigate(pickHref(next, pick.folderIds, pick.filter), { replace: true, state: window.history.state });
+      window.scrollTo({ top: 0 });
+    });
+  };
   const loaded = pic.state === 'loaded';
   // The picture's size on screen, for laying out the pins in px (they keep clear of each other).
   const [box, setBox] = useState(null);
@@ -670,10 +690,16 @@ export default function BookmarkPage({ id, onNavigate }) {
             {I.back}
             <span>Bookmarks</span>
           </button>
+          {pick && <AnotherButton compact roll={another} disabled={!canAnother} onClick={onAnother} />}
         </header>
       )}
       <main className={`bp-col${owner ? ' is-owner' : ''}${compose?.mode === 'place' ? ' is-placing' : ''}`}>
-        {!phone && <BackButton onBack={() => backToGrid(item)} />}
+        {!phone && (
+          <div className="bp-top">
+            <BackButton onBack={() => backToGrid(item)} />
+            {pick && <AnotherButton roll={another} disabled={!canAnother} onClick={onAnother} />}
+          </div>
+        )}
         <div className="bp-intro">
           <h1>{item.name}</h1>
           <div className="bp-facts">
@@ -691,6 +717,7 @@ export default function BookmarkPage({ id, onNavigate }) {
               </>
             )}
             {item.added && <> · saved {longDate(item.added)}</>}
+            {pick && <span className="bp-pickfrom"> · random pick from {pick.label}</span>}
           </div>
           {item.description && <p className="bp-about">{item.description}</p>}
           {item.tags?.length > 0 && (
@@ -886,6 +913,23 @@ export default function BookmarkPage({ id, onNavigate }) {
         )}
       </PhoneSheet>}
     </>
+  );
+}
+
+// "Another one": rolls again from the same set. Phones: the dice alone, in the top bar.
+function AnotherButton({ compact = false, roll, disabled, onClick }) {
+  return (
+    <button
+      type="button"
+      className={`bp-another${compact ? ' bp-another--compact' : ''}${roll.state ? ` is-${roll.state}` : ''}`}
+      aria-label={compact ? 'Another one' : undefined}
+      title={compact ? 'Another one' : undefined}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      <DiceIcon face={roll.face} />
+      {!compact && <span>Another one</span>}
+    </button>
   );
 }
 

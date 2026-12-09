@@ -51,6 +51,49 @@ body.bp-list-open .bp-col {
   background: var(--surface);
   color: var(--text);
 }
+/* Opened by Random: Back on the left, "Another one" on the right. */
+.bp-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.bp-another {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms cubic-bezier(0.2, 0, 0, 1), transform 120ms cubic-bezier(0.2, 0, 0, 1), opacity 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+.bp-another .rp-dice {
+  color: var(--muted);
+}
+.bp-another:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+.bp-another:active:not(:disabled) {
+  transform: scale(0.96);
+}
+.bp-another:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.bp-another:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.bp-pickfrom {
+  color: var(--muted);
+}
 .bp-intro {
   margin: 16px 0 24px;
 }
@@ -768,6 +811,19 @@ body.bp-list-open .bp-col {
     color: var(--muted);
     font: 400 var(--text-md) var(--font);
     cursor: pointer;
+  }
+  .bp-another--compact {
+    width: 44px;
+    height: 44px;
+    margin-left: auto;
+    padding: 0;
+    justify-content: center;
+    background: none;
+  }
+  .bp-another--compact .rp-dice {
+    width: 20px;
+    height: 20px;
+    color: var(--text);
   }
   .bp-mbar__back svg {
     width: 20px;

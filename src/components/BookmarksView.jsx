@@ -7,9 +7,12 @@ import { preloadItems } from './PreviewImage.jsx';
 import { ActiveTags, EmptyResult, FiltersButton, FiltersPanel, FiltersSheetBody, PhoneTypeRow, SortMenu, TypePills } from './BookmarkFilters.jsx';
 import { CheckIcon16, DownloadIcon, LinkIcon, OpenIcon, XIcon16 } from './BookmarkIcons.jsx';
 import { linkEntries, useCardMenu } from './CardMenu.jsx';
-import { countItems, folderBookmarks, folderChildren, folderCountLabel, folderPath, isFolder, itemForNode, tagLabel, walkBookmarks } from '../lib/references.js';
+import { countItems, folderChildren, folderCountLabel, folderPath, isFolder, itemForNode, tagLabel, walkBookmarks } from '../lib/references.js';
 import { activeCount, bookmarksUnder, clearAll, clearTypes, indexOrder, isFiltering, matches, pageTypeOf, sortItems, tagCounts, toggle, typeCounts, typeLabel } from '../lib/bookmarkFilters.js';
 import { useRowHeightCheck } from '../lib/layoutChecks.js';
+import { openBookmarkAt } from '../lib/bookmarkRoute.js';
+import { lastPicked, pickHref, pickRandom, pickSource, rememberPick, shownItems } from '../lib/randomPick.js';
+import { RandomButton } from './RandomButton.jsx';
 // Tailwind for the shadcn/ui components (src/components/ui): this tab only.
 import '../styles/bookmarks.css';
 
@@ -172,9 +175,8 @@ export default function BookmarksView({ tab, folderIds, filter, setFilter, onOpe
   const filtering = isFiltering(filter);
   const scope = useMemo(() => bookmarksUnder(current), [current]);
   const folders = filtering ? [] : folderChildren(current);
-  const items = filtering
-    ? sortItems(scope.filter((it) => matches(it, filter)), filter.sort)
-    : sortItems(folderBookmarks(current).map(itemForNode).filter(Boolean), filter.sort);
+  // The grid's list; Random picks from this same list.
+  const items = sortItems(shownItems(current, filter), filter.sort);
   const total = current === tab ? countItems(tab) : scope.length;
   const countText = filtering ? `${items.length} of ${total} bookmark${total === 1 ? '' : 's'}` : current === tab ? `${total} bookmarks` : folderCountLabel(current);
   const tagsInScope = useMemo(() => tagCounts(scope), [scope]);
@@ -224,6 +226,18 @@ export default function BookmarksView({ tab, folderIds, filter, setFilter, onOpe
     }),
     [setFilter, onOpenFolder]
   );
+
+  // Random: one of the bookmarks the grid shows, never the last one picked; the page
+  // opens once the dice lands.
+  const pickFrom = pickSource(filter, current === tab ? null : current.name);
+  const randomTip = items.length ? `Random from ${pickFrom}` : filtering ? 'Nothing to pick. Clear a filter.' : 'Nothing to pick here.';
+  const onRandom = () => {
+    const item = pickRandom(items, lastPicked());
+    if (!item) return null;
+    rememberPick(item.key);
+    const href = pickHref(item, folderIds, filter);
+    return () => openBookmarkAt(item, href);
+  };
 
   const openFilters = () => {
     if (isPhone()) setSheet('filters');
@@ -347,6 +361,9 @@ export default function BookmarksView({ tab, folderIds, filter, setFilter, onOpe
             {countText}
           </span>
           <span className="bm-desk">
+            <RandomButton disabled={!items.length} tip={randomTip} onPick={onRandom} />
+          </span>
+          <span className="bm-desk">
             <FiltersButton count={n} expanded={panel} onClick={openFilters} />
           </span>
           <span className="bm-desk">
@@ -360,6 +377,7 @@ export default function BookmarksView({ tab, folderIds, filter, setFilter, onOpe
       </div>
       <div className="bm-ptools">
         <FiltersButton count={n} expanded={sheet === 'filters'} onClick={() => setSheet('filters')} />
+        <RandomButton compact disabled={!items.length} tip={randomTip} onPick={onRandom} />
         <PhoneTypeRow filter={filter} onToggleType={on.toggleType} onAll={on.allTypes} counts={typeCountsNow} />
       </div>
 
