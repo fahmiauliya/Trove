@@ -1,10 +1,12 @@
 // Random pick (option A): the Random button in the Bookmarks toolbar and "Another one"
 // on the bookmark page it opens.
 //
-// A pick comes only from what the grid shows at that moment: the current folder and
-// the page types and tags that are on. `shownItems` is the grid's own list (the grid
-// uses it too), so a pick can never fall outside the filter. A pick is never the same
-// bookmark as the one before it, unless it is the only one there is.
+// A pick comes from every bookmark under the current folder (at the top, every
+// bookmark in Trove, the ones inside folders too) that matches the page types and tags
+// that are on. With a filter on that is exactly the grid's list; with none, the grid
+// shows the folder tiles plus loose bookmarks, and a pick can land inside a folder
+// (the owner's call). A pick is never the same bookmark as the one before it, unless
+// it is the only one there is.
 //
 // The page opened by a pick carries where it came from in its address:
 //   /bookmarks/<id>?random=1&folder=a/b&type=landing&tags=grid
@@ -17,6 +19,9 @@ export function shownItems(folder, filter) {
   if (isFiltering(filter)) return bookmarksUnder(folder).filter((it) => matches(it, filter));
   return folderBookmarks(folder).map(itemForNode).filter(Boolean);
 }
+
+// What Random picks from: every bookmark under `folder`, at any depth, matching `filter`.
+export const pickPool = (folder, filter) => bookmarksUnder(folder).filter((it) => matches(it, filter));
 
 // One item from `pool`, never the one with `lastKey` when there is another to choose.
 export function pickRandom(pool, lastKey = null, rand = Math.random) {
@@ -63,7 +68,7 @@ export function pickContext(tab, ctx) {
     folderIds: path.map((f) => f.id),
     filter: ctx.filter,
     label: pickSource(ctx.filter, path.length ? folder.name : null),
-    pool: shownItems(folder, ctx.filter),
+    pool: pickPool(folder, ctx.filter),
   };
 }
 

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { tabs } from '../../src/data/references.js';
 import { folderChildren, folderPath, tagSlug } from '../../src/lib/references.js';
 import { PAGE_TYPES, bookmarksUnder, matches, pageTypeOf, tagCounts } from '../../src/lib/bookmarkFilters.js';
-import { pickContext, pickHref, pickRandom, pickSource, readPick, shownItems } from '../../src/lib/randomPick.js';
+import { pickContext, pickHref, pickPool, pickRandom, pickSource, readPick, shownItems } from '../../src/lib/randomPick.js';
 
 const tab = tabs.find((t) => t.id === 'bookmarks');
 const filterOf = (types = [], tags = []) => ({ types, tags, sort: 'recent', order: [] });
@@ -62,13 +62,41 @@ test('a pick from Landing is never an Other page (the mockup showed premotio)', 
   for (let k = 0; k < 500; k += 1) assert.equal(pageTypeOf(pickRandom(ctx.pool, null, rand)), 'landing');
 });
 
-test('the pool is the list the grid shows: the folder’s own bookmarks, or with a filter all matches below it', () => {
-  const top = shownItems(tab, filterOf());
-  assert.ok(top.every((it) => it.folderIds.length === 0));
-  const folder = folderChildren(tab)[0];
-  assert.ok(shownItems(folder, filterOf()).every((it) => it.folderIds.at(-1) === folder.id));
-  const deep = shownItems(tab, filterOf(['landing']));
-  assert.equal(deep.length, bookmarksUnder(tab).filter((it) => pageTypeOf(it) === 'landing').length);
+test('the pool: every bookmark with no filter, the open folder’s alone, with a filter the grid’s list', () => {
+  // No filter at the top: all bookmarks, the ones inside folders too.
+  const all = pickContext(tab, { folderIds: [], filter: filterOf() });
+  assert.equal(all.label, 'all bookmarks');
+  assert.equal(all.pool.length, bookmarksUnder(tab).length);
+  assert.ok(all.pool.some((it) => it.folderIds.length > 0));
+  // A folder open: only that folder.
+  for (const folder of folderChildren(tab)) {
+    const ctx = pickContext(tab, { folderIds: [folder.id], filter: filterOf() });
+    assert.ok(ctx.pool.length > 0);
+    assert.ok(ctx.pool.every((it) => it.folderIds.includes(folder.id)));
+  }
+  // A filter on: exactly what the grid shows (matches at any depth, folders included).
+  for (const f of [filterOf(['landing']), filterOf(['other']), ...tagCounts(bookmarksUnder(tab)).slice(0, 5).map((t) => filterOf([], [t.slug]))]) {
+    assert.deepEqual(pickPool(tab, f).map((it) => it.key), shownItems(tab, f).map((it) => it.key));
+  }
+});
+
+test('a no-filter pick can return a bookmark from inside a folder (Website Reference, Image Tools)', () => {
+  const { pool } = pickContext(tab, { folderIds: [], filter: filterOf() });
+  const rand = seeded(5);
+  const seen = new Set();
+  let last = null;
+  for (let k = 0; k < 3000; k += 1) {
+    const it = pickRandom(pool, last, rand);
+    for (const id of it.folderIds) seen.add(id);
+    last = it.key;
+  }
+  for (const folder of folderChildren(tab)) assert.ok(seen.has(folder.id), `no pick from ${folder.name}`);
+  // And each folder bookmark is reachable: a random source pointing at its slot returns it.
+  const inside = pool.filter((it) => it.folderIds.length > 0);
+  for (const it of inside) {
+    const at = pool.indexOf(it);
+    assert.equal(pickRandom(pool, null, () => (at + 0.5) / pool.length).key, it.key);
+  }
 });
 
 test('never the same bookmark twice in a row when more than one is there', () => {

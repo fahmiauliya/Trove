@@ -1079,8 +1079,13 @@ try {
     const tip = await page.evaluate(() => { const t = document.querySelector('.rp:not(.rp--compact) .rp-tip'); return { text: t.textContent, on: getComputedStyle(t).opacity === '1' }; });
     check(tip.on && tip.text === 'Random from all bookmarks', 'random: hover tip says what it picks from', JSON.stringify(tip));
 
-    // From the top with no filter: picks are among the grid's cards, never the same twice in a row.
-    const top = await shown();
+    // From the top with no filter: picks come from every bookmark (inside folders too),
+    // never the same twice in a row.
+    const top = await page.evaluate(async () => {
+      const { tabs } = await import('/src/data/references.js');
+      const { bookmarksUnder } = await import('/src/lib/bookmarkFilters.js');
+      return bookmarksUnder(tabs.find((t) => t.id === 'bookmarks')).map((it) => it.id);
+    });
     const picks = [];
     const slow = [];
     let rolled = true;
@@ -1092,11 +1097,20 @@ try {
       if (!/is-roll/.test(r.rolling)) rolled = false;
       picks.push((await pageFacts()).id);
     }
-    check(picks.every((id) => top.includes(id)), 'random: every pick with no filter is a card the grid shows', JSON.stringify(picks.filter((id) => !top.includes(id))));
+    check(picks.every((id) => top.includes(id)), 'random: every pick with no filter is a bookmark in Trove', JSON.stringify(picks.filter((id) => !top.includes(id))));
     check(picks.every((id, k) => k === 0 || id !== picks[k - 1]), 'random: never the same bookmark twice in a row', picks.join(' → '));
     check(rolled && slow.length === 0, 'random: the dice rolls, then the page opens about 300ms after the press', JSON.stringify({ rolled, slow }));
     const plain = await pageFacts();
     check(/ · random pick from all bookmarks$/.test(plain.facts), 'random: the page says "random pick from all bookmarks"', plain.facts);
+    // With no filter a pick can land inside a folder: the pool lists the folders'
+    // bookmarks last, so a random value near 1 picks one of them.
+    await page.goto(`${base}#bookmarks`);
+    await page.waitForSelector('[data-random="desk"]');
+    await page.evaluate(() => { try { sessionStorage.removeItem('trove:last-pick'); } catch { /* */ } window.__realRandom = Math.random; Math.random = () => 0.9999; });
+    await rollOnce();
+    const deep = await page.evaluate(() => ({ facts: document.querySelector('.bp-facts').textContent.replace(/\s+/g, ' ').trim()}));
+    check(/ · in [^·]+ · /.test(deep.facts) && deep.facts.endsWith('random pick from all bookmarks'), 'random: a pick with no filter can be a bookmark inside a folder', deep.facts);
+    await page.evaluate(() => { Math.random = window.__realRandom; });
     const motion = await page.evaluate(() => [...document.styleSheets].flatMap((s) => { try { return [...s.cssRules]; } catch { return []; } }).find((r) => r.name === 'rp-tumble') ? 'found' : 'missing');
     await page.goto(`${base}#bookmarks`);
     await page.waitForSelector('[data-random="desk"]');
