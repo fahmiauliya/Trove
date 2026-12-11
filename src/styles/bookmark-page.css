@@ -22,9 +22,6 @@
   margin-inline: auto;
   padding-bottom: 24px;
 }
-.bp-back svg {
-  color: var(--text);
-}
 .bp-intro {
   display: flex;
   flex-direction: column;

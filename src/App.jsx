@@ -4,7 +4,6 @@ import { flattenItems, folderPath, hashFor, isTree, parseHash, tagLabel, tagSlug
 import { EMPTY_FILTER, bookmarksUnder, clearFilterParams, isFiltering, popLast, readFilter, typeCounts, writeFilter } from './lib/bookmarkFilters.js';
 import { TagFilterContext } from './components/Card.jsx';
 import { CloseIcon } from './components/Icons.jsx';
-import Header from './components/Header.jsx';
 import Intro from './components/Intro.jsx';
 import ReferenceSection from './components/ReferenceSection.jsx';
 import BookmarksView from './components/BookmarksView.jsx';
@@ -20,6 +19,7 @@ import DonateWindow from './components/DonateWindow.jsx';
 import SubmitWindow from './components/SubmitWindow.jsx';
 import OpenSourceView from './components/OpenSourceView.jsx';
 import ComingSoon from './components/ComingSoon.jsx';
+import NotFound from './components/NotFound.jsx';
 import { NAV_EVENT, bookmarkPath, navigate, parseBookmarkPath, takeGridReturn } from './lib/bookmarkRoute.js';
 import { parseUpdatesPath, readKind } from './lib/updates.js';
 
@@ -34,6 +34,12 @@ const WhatsNew = lazy(() => import('./components/WhatsNew.jsx'));
 const readUpdates = () => {
   const r = parseUpdatesPath(window.location.pathname);
   return r && { id: r.id, kind: readKind(window.location.search) };
+};
+
+// Any address the site has no page for (the tabs live on "/" with a hash).
+const readMissing = () => {
+  const path = window.location.pathname;
+  return !(path === '/' || path === '/index.html' || parseBookmarkPath(path) || parseUpdatesPath(path));
 };
 
 const allItems = flattenItems();
@@ -57,6 +63,10 @@ export default function App() {
   const [updates, setUpdates] = useState(readUpdates);
   const updatesRef = useRef(updates);
   updatesRef.current = updates;
+  // A path with no page: the 404 page, in the same shell.
+  const [missing, setMissing] = useState(readMissing);
+  const missingRef = useRef(missing);
+  missingRef.current = missing;
   const tabId = route.tabId;
   const [dialog, setDialog] = useState(null); // null | 'random' | 'donate' | 'submit'
   // Tag filter for the current tab, mirrored in the URL as ?tag=slug.
@@ -109,12 +119,14 @@ export default function App() {
   // From a bookmark page back to the tabs: the address becomes "/" (plus the hash
   // that follows), so the hash routing below works as before.
   const leavePage = useCallback(() => {
-    if (!pageIdRef.current && !updatesRef.current) return;
+    if (!pageIdRef.current && !updatesRef.current && !missingRef.current) return;
     window.history.pushState(null, '', `/${window.location.hash || '#bookmarks'}`);
     pageIdRef.current = null;
     setPageId(null);
     updatesRef.current = null;
     setUpdates(null);
+    missingRef.current = false;
+    setMissing(false);
   }, []);
 
   // Switch tab: update the hash (so back/forward works) and jump to the list
@@ -176,7 +188,10 @@ export default function App() {
       const u = readUpdates();
       updatesRef.current = u;
       setUpdates(u);
-      if (id || u) return;
+      const m = readMissing();
+      missingRef.current = m;
+      setMissing(m);
+      if (id || u || m) return;
       sync();
       const next = parseHash(window.location.hash);
       if (next.tabId === 'bookmarks') {
@@ -219,9 +234,9 @@ export default function App() {
     return nodes.find((n) => n.id === id)?.name || id;
   }) : []), [tab, route.folderIds]);
   useEffect(() => {
-    if (pageId || updates) return;
+    if (pageId || updates || missing) return;
     document.title = [folderNames.length ? folderNames.join(' / ') : null, tab.label, 'Trove'].filter(Boolean).join(' · ');
-  }, [tab, folderNames, pageId, updates]);
+  }, [tab, folderNames, pageId, updates, missing]);
 
   // Keyboard shortcuts.
   useEffect(() => {
@@ -236,7 +251,7 @@ export default function App() {
       }
       if (e.key === 'Escape') {
         if (dialog) setDialog(null);
-        else if (pageIdRef.current || updatesRef.current) return; // the bookmark page handles its own Esc
+        else if (pageIdRef.current || updatesRef.current || missingRef.current) return; // the bookmark page handles its own Esc
         else if (tab.id === 'bookmarks' && isFiltering(bmFilterRef.current) && !document.querySelector('.bsheet-root, .cmenu')) setBmFilter(popLast(bmFilterRef.current));
         else if (tag && !e.target?.closest?.('[data-canvas]')) setTag(null);
         return;
@@ -339,15 +354,6 @@ export default function App() {
   }, []);
   const searchActions = useMemo(() => ({ selectTab, goToFolder, focusCanvas, showItem, openNote, openRequest: () => setDialog('submit') }), [selectTab, goToFolder, focusCanvas, showItem, openNote]);
 
-  // Fade behind the floating pills once the list page has scrolled a little.
-  const [scrolled, setScrolled] = useState(false);
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 8);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
-
   // Sections of the current tab, filtered by the active tag (empty ones hidden).
   const sections = (tab.sections || [])
     .map((section) => ({ section, items: (itemsBySection.get(section.id) || []).filter((it) => !tag || (it.tags || []).some((t) => tagSlug(t) === tag)) }))
@@ -359,13 +365,11 @@ export default function App() {
     return () => document.body.classList.remove('has-filter');
   }, [tag, isCanvas, locked, tab]);
 
-  // The v2 pages (the tabs and a bookmark's page): the top bar sits in the page, the
-  // tabs float at the bottom.
-  const v2 = !updates;
+  // Every page is a v2 page: the top bar sits in the page, the tabs float at the bottom.
   useEffect(() => {
-    document.body.classList.toggle('is-v2', v2);
+    document.body.classList.add('is-v2');
     return () => document.body.classList.remove('is-v2');
-  }, [v2]);
+  }, []);
 
   // The page types for the Bookmarks top bar: counts in the current folder.
   const typeScope = useMemo(() => {
@@ -382,15 +386,35 @@ export default function App() {
 
   if (logoPreview) return <LogoPreview />;
 
-  if (updates) {
+  // The pages outside the tabs (What's new, a missing page): Back in the top bar, the
+  // footer and the floating tabs, as on a bookmark's page. Back on the What's new list
+  // and on a missing page goes to the Bookmarks home; on one entry, to the list.
+  if (updates || missing) {
+    const toHome = { href: '/#bookmarks', onClick: () => selectTab('bookmarks') };
+    const toList = {
+      href: '/whats-new',
+      onClick: () => {
+        if (window.history.state?.fromList) window.history.back();
+        else {
+          navigate('/whats-new');
+          window.scrollTo({ top: 0 });
+        }
+      },
+    };
     return (
       <SearchProvider tabId="bookmarks" actions={searchActions}>
-        <Header onLogo={goHome} activeTab={null} onSelectTab={selectTab} />
-        <div className={`scroll-fade${scrolled ? ' is-visible' : ''}`} aria-hidden="true" />
-        <Suspense fallback={null}>
-          <WhatsNew id={updates.id} kind={updates.kind} />
-        </Suspense>
+        <TopBar back={updates?.id ? toList : toHome} onDonate={() => setDialog('donate')} onSubmit={() => setDialog('submit')} />
+        {updates ? (
+          <Suspense fallback={null}>
+            <WhatsNew id={updates.id} kind={updates.kind} />
+          </Suspense>
+        ) : (
+          <NotFound onHome={() => selectTab('bookmarks')} />
+        )}
         <Footer />
+        <BottomBar activeTab={null} onSelectTab={selectTab} />
+        <DonateWindow open={dialog === 'donate'} onClose={closeDialog} />
+        <SubmitWindow open={dialog === 'submit'} onClose={closeDialog} />
       </SearchProvider>
     );
   }
@@ -462,7 +486,7 @@ export default function App() {
         )}
       </main>
 
-      {!isCanvas && !locked && <Footer />}
+      {!isCanvas && <Footer />}
 
       <BottomBar activeTab={tab.id} onSelectTab={selectTab} />
 

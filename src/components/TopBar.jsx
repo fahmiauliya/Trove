@@ -1,16 +1,34 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import TroveOrb from './TroveOrb.jsx';
+import { V2ChevronLeft } from './V2Icons.jsx';
 import { PAGE_TYPES } from '../lib/bookmarkFilters.js';
 
 // The top row of the v2 tab pages (Figma "Nav/Desktop categories"): the Trove mark on
 // the left, the page types in the middle (Bookmarks only) and Donate + Submit on the
 // right. It sits in the page and scrolls away; the tabs live in the bottom bar.
 // On phones the page types drop to their own row under it, scrolling sideways.
-export default function TopBar({ onLogo, onDonate, onSubmit, children = null }) {
+// Pages under a tab (a bookmark, What's new, a missing page) pass `back` instead:
+// { href, onClick, label } shows a Back button (Figma "Bookmark page v2" header) in
+// place of the mark. A plain click runs onClick; cmd/ctrl-click opens href as usual.
+export default function TopBar({ onLogo, onDonate, onSubmit, back = null, className = '', children = null }) {
   const [hover, setHover] = useState(false);
   return (
-    <div className={`topbar container--v2${children ? ' has-center' : ''}`}>
+    <div className={`topbar container--v2${children ? ' has-center' : ''}${className ? ` ${className}` : ''}`}>
       <div className="topbar__left">
+        {back ? (
+          <a
+            className={`v2-btn v2-btn--glass topbar__back${back.className ? ` ${back.className}` : ''}`}
+            href={back.href}
+            onClick={(e) => {
+              if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !back.onClick) return;
+              e.preventDefault();
+              back.onClick(e);
+            }}
+          >
+            <V2ChevronLeft />
+            {back.label || 'Back'}
+          </a>
+        ) : (
         <button
           type="button"
           className="v2-iconbtn topbar__logo"
@@ -22,6 +40,7 @@ export default function TopBar({ onLogo, onDonate, onSubmit, children = null }) 
         >
           <TroveOrb size={20} state={hover ? 'hover' : 'idle'} tone="dark" />
         </button>
+        )}
       </div>
       {children && <div className="topbar__center">{children}</div>}
       <div className="topbar__right">

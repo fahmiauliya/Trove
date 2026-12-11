@@ -20,8 +20,8 @@ import {
 
 // What's new (Designer's option A, the timeline): /whats-new lists every entry,
 // newest first, with filter chips (All, Bookmarks, Components, Open Source, Site);
-// /whats-new/<id> is one entry on its own page, with a back link and the next older
-// entry. Entries come from src/data/updates.json (see src/lib/updates.js).
+// /whats-new/<id> is one entry on its own page (Back in the top bar goes to the list),
+// with the next older entry. Entries come from src/data/updates.json (see src/lib/updates.js).
 
 // In-app links: a real href (open in a new tab works), moved with pushState on a plain click.
 function go(e, url, state) {
@@ -133,13 +133,15 @@ function List({ kind }) {
         <p>New bookmarks, components, projects and site changes.</p>
       </header>
       {all.length > 0 && (
-        <div className="wn-chips" role="group" aria-label="Show updates for">
-          {chips.map(([k, label, n]) => (
-            <button key={label} type="button" className="wn-chip" aria-pressed={kind === k} onClick={() => navigate(listPath(k), { replace: true })}>
-              {label}
-              <span className="wn-chip__n num">{n}</span>
-            </button>
-          ))}
+        <div className="wn-chips ptypes">
+          <div className="ptypes__track" role="group" aria-label="Show updates for">
+            {chips.map(([k, label, n]) => (
+              <button key={label} type="button" className="ptab wn-chip" aria-pressed={kind === k} onClick={() => navigate(listPath(k), { replace: true })}>
+                {label}
+                <span className="wn-chip__n num">{n}</span>
+              </button>
+            ))}
+          </div>
         </div>
       )}
       {all.length === 0 ? (
@@ -149,7 +151,7 @@ function List({ kind }) {
           title={`No ${kindLabel(kind)} updates yet`}
           text="Try another tab, or see everything."
           action={
-            <button type="button" className="wn-empty__btn" onClick={() => navigate(listPath(null), { replace: true })}>
+            <button type="button" className="v2-btn v2-btn--glass wn-empty__btn" onClick={() => navigate(listPath(null), { replace: true })}>
               Show all updates
             </button>
           }
@@ -193,21 +195,8 @@ function One({ id }) {
   useEffect(() => {
     document.title = entry ? `${entry.title} · What's new · Trove` : "What's new · Trove";
   }, [entry]);
-  const back = (e) => {
-    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    e.preventDefault();
-    const from = window.history.state?.fromList;
-    if (from) window.history.back();
-    else {
-      navigate(listPath(null));
-      window.scrollTo({ top: 0 });
-    }
-  };
   return (
     <article className="wn-one">
-      <a className="wn-back" href={listPath(null)} onClick={back}>
-        <span aria-hidden="true">←</span>What&apos;s new
-      </a>
       {!entry ? (
         <Empty title="This update is not here" text="It may have moved. All updates are on the What's new page." />
       ) : (

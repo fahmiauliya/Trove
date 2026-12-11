@@ -30,9 +30,34 @@ body.is-v2 main {
   margin-top: 60px;
 }
 
-/* A tab without a footer (the locked Visuals page) keeps clear of the bottom bar. */
+/* The locked Visuals page and the 404 page: one centred block between the top bar and
+   the footer. */
 body.is-v2 .soon {
-  padding-bottom: 92px;
+  min-height: calc(100vh - 104px - 200px);
+  min-height: calc(100svh - 104px - 200px);
+}
+
+body.is-v2 .soon__icon {
+  border-radius: 18px;
+  background: var(--v2-white);
+  box-shadow: var(--v2-glass-shadow);
+}
+
+body.is-v2 .soon__title {
+  font-size: var(--text-md);
+  line-height: 21px;
+}
+
+body.is-v2 .soon__text {
+  font-size: var(--text-sm);
+  line-height: 20px;
+}
+
+.soon__code {
+  margin-bottom: var(--space-2);
+  font-size: var(--text-sm);
+  line-height: 20px;
+  color: var(--faint);
 }
 
 .container--v2 {
@@ -176,6 +201,11 @@ body.is-v2 .soon {
   display: flex;
   justify-content: center;
   min-width: 0;
+}
+
+/* Back (pages under a tab: a bookmark, What's new, a missing page). */
+.topbar__back svg {
+  color: var(--text);
 }
 
 /* Page types: a grey track with the chosen one raised. It scrolls sideways when it
@@ -1120,5 +1150,80 @@ body.is-v2 .footer__inner {
 @media (max-width: 380px) {
   .bbar .segment {
     font-size: 12.5px;
+  }
+}
+
+/* ---------- What's new in the v2 shell ----------
+   Back, Donate and Submit in the top bar, the floating tabs, the v2 footer. The
+   heading takes the bookmark page's type (24 / 32 medium), the filter chips the page
+   types' grey track. The timeline keeps its own layout. */
+
+body.is-v2 .wn {
+  padding-top: 0;
+}
+
+.wn-head h1,
+.wn-one__title {
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 32px;
+}
+
+.wn-head p {
+  margin-top: 0;
+  font-size: var(--text-md);
+  line-height: 21px;
+}
+
+.wn-chips.ptypes {
+  display: block;
+  margin-top: var(--space-5);
+  width: max-content;
+}
+
+.wn-chip.ptab {
+  gap: 4px;
+  height: 28px;
+  padding: 0 var(--space-3);
+  background: none;
+  color: rgba(17, 17, 17, 0.72);
+}
+
+.wn-chip.ptab:hover {
+  background: none;
+  color: var(--text);
+}
+
+.wn-chip.ptab[aria-pressed='true'] {
+  background: var(--v2-white);
+  color: var(--text);
+}
+
+.wn-chip.ptab .wn-chip__n,
+.wn-chip.ptab[aria-pressed='true'] .wn-chip__n {
+  font-size: 10px;
+  color: var(--text);
+  opacity: 0.5;
+}
+
+.wn-chip.ptab:focus-visible {
+  outline-offset: -2px;
+}
+
+.wn-one__meta {
+  margin-top: 0;
+}
+
+@media (max-width: 640px) {
+  .wn-head h1,
+  .wn-one__title {
+    font-size: 20px;
+    line-height: 28px;
+  }
+
+  .wn-chips.ptypes {
+    width: auto;
+    margin: var(--space-4) 0 0;
+    padding: 0;
   }
 }
