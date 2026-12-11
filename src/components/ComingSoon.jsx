@@ -14,10 +14,10 @@ export default function ComingSoon({ tab, onSelectTab }) {
         </h1>
         <p className="soon__text">We&rsquo;re still collecting and sorting the visual resources. Check back soon.</p>
         <div className="soon__actions">
-          <button type="button" className="bm-button bm-button--dark" onClick={() => onSelectTab('bookmarks')}>
+          <button type="button" className="v2-btn v2-btn--dark" onClick={() => onSelectTab('bookmarks')}>
             Browse Bookmarks
           </button>
-          <button type="button" className="bm-button bm-button--light" onClick={() => onSelectTab('components')}>
+          <button type="button" className="v2-btn v2-btn--glass" onClick={() => onSelectTab('components')}>
             Components
           </button>
         </div>

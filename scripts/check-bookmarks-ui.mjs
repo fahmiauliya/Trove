@@ -1067,17 +1067,31 @@ try {
     const one = await page.evaluate(() => ({
       path: location.pathname,
       title: document.querySelector('.wn-one__title').textContent,
-      back: document.querySelector('.wn-back')?.textContent,
+      back: document.querySelector('.topbar__back')?.textContent,
+      shell: [...document.querySelectorAll('.topbar .v2-btn')].map((b) => b.textContent.trim()).join() + (document.querySelector('.bbar') ? '+bar' : '') + (document.querySelector('.header') ? '+old' : ''),
       older: document.querySelector('.wn-pager__link--older')?.textContent || null,
       doc: document.title,
     }));
-    check(one.path === `/whats-new/${first.id}` && one.title === first.title && one.back.includes("What's new") && one.older?.startsWith('Older'), "what's new: one entry on its own page with a back link and Older", JSON.stringify(one));
+    check(one.path === `/whats-new/${first.id}` && one.title === first.title && one.back === 'Back' && one.shell === 'Back,Donate,Submit+bar' && one.older?.startsWith('Older'), "what's new: one entry on its own page in the v2 shell (Back, Donate, Submit, the floating tabs) with Older", JSON.stringify(one));
     await page.click('.wn-pager__link--older');
     await page.waitForFunction((id) => location.pathname !== `/whats-new/${id}`, first.id);
     check(/^\/whats-new\/[a-z0-9-]+$/.test(await page.evaluate(() => location.pathname)), "what's new: Older opens the next entry");
-    await page.click('.wn-back');
+    await page.click('.topbar__back');
     await page.waitForSelector('.wn-list');
-    check((await page.evaluate(() => location.pathname)) === '/whats-new', "what's new: the back link returns to the list");
+    check((await page.evaluate(() => location.pathname)) === '/whats-new', "what's new: Back returns to the list");
+    const listShell = await page.evaluate(() => ({ top: [...document.querySelectorAll('.topbar .v2-btn')].map((b) => b.textContent.trim()), bar: Boolean(document.querySelector('.bbar')), old: Boolean(document.querySelector('.header')), footer: Boolean(document.querySelector('.footer')) }));
+    check(listShell.top.join() === 'Back,Donate,Submit' && listShell.bar && !listShell.old && listShell.footer, "what's new: the list in the v2 shell, no old header", JSON.stringify(listShell));
+    await page.click('.topbar__back');
+    await page.waitForFunction(() => location.hash === '#bookmarks');
+    check((await page.evaluate(() => location.pathname)) === '/', "what's new: Back on the list goes to the Bookmarks home");
+    // A path with no page: the 404 page in the same shell; Browse Bookmarks goes home.
+    await page.goto(`${base}no-such-page`);
+    await page.waitForSelector('.soon--missing');
+    const nf = await page.evaluate(() => ({ title: document.querySelector('.soon__title')?.textContent, top: [...document.querySelectorAll('.topbar .v2-btn')].map((b) => b.textContent.trim()).join(), bar: Boolean(document.querySelector('.bbar')), footer: Boolean(document.querySelector('.footer')), doc: document.title }));
+    check(nf.title === 'This page isn’t in Trove' && nf.top === 'Back,Donate,Submit' && nf.bar && nf.footer && nf.doc === 'Page not found · Trove', '404: a missing path shows the 404 page in the v2 shell', JSON.stringify(nf));
+    await page.click('.soon--missing >> text=Browse Bookmarks');
+    await page.waitForSelector('.bm-bar');
+    check((await page.evaluate(() => location.pathname + location.hash)) === '/#bookmarks', '404: Browse Bookmarks goes to the Bookmarks home');
     await page.goto(`${base}whats-new/${first.id}`);
     await page.waitForSelector('.wn-one__title');
     check(true, "what's new: an entry's address opens it directly");

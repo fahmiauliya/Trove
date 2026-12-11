@@ -325,8 +325,6 @@ body.has-filter {
   .cbar__text::before,
   .cbar__zoom::before,
   .segment::before,
-  .nav-mark::before,
-  .nav-icon::before,
   .card__tag::before {
     content: '';
     position: absolute;
@@ -370,67 +368,6 @@ body.has-filter {
   font-size: var(--text-md);
   font-weight: 500;
   color: var(--text);
-}
-
-/* ---------- Navigation: one row of three pills, Logo | Tabs | Search ---------- */
-
-/* The row is as wide as its pills and centred; it never changes size or
-   position. Search opens as a window over the page (.swin). */
-.header {
-  position: fixed;
-  top: var(--header-top);
-  left: 50%;
-  z-index: 50;
-  transform: translateX(-50%);
-  width: max-content;
-  max-width: calc(100% - 32px);
-  height: var(--header-h);
-}
-
-/* Search open: the row sits above the backdrop. */
-.header__row {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 100%;
-}
-
-/* The mark and the search icon: 36px glass discs (the .glass material), the
-   same size on both sides so the tabs pill sits exactly in the middle. Hover
-   brightens the tint. While search is open the mark's glass clears (tint,
-   rim and shadow fade) and the orb sits on the dark search surface. */
-.nav-mark,
-.nav-icon {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: var(--header-h);
-  height: var(--header-h);
-  border-radius: 50%;
-  transition: background-color var(--ease-hover), box-shadow var(--ease-hover), opacity 120ms ease, transform 120ms ease;
-}
-
-.nav-mark::after,
-.nav-icon::after {
-  transition: opacity 120ms ease;
-}
-
-.nav-mark:hover,
-.nav-icon:hover {
-  background: rgba(255, 255, 255, 0.72);
-}
-
-.nav-mark:active,
-.nav-icon:active {
-  transform: scale(0.94);
-}
-
-.nav-mark:focus-visible,
-.nav-icon:focus-visible {
-  outline: 2px solid var(--text);
-  outline-offset: 2px;
 }
 
 .orb {
@@ -1177,24 +1114,6 @@ a.card__name:focus-visible {
 
 .socials .icon-button {
   color: #555;
-}
-
-/* Fade behind the floating pills while a list page is scrolled. */
-.scroll-fade {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 39;
-  height: 88px;
-  background: linear-gradient(to bottom, #ffffff 0%, rgba(255, 255, 255, 0.92) 55%, rgba(255, 255, 255, 0) 100%);
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 200ms ease;
-}
-
-.scroll-fade.is-visible {
-  opacity: 1;
 }
 
 /* ---------- Dialogs ---------- */
@@ -3281,19 +3200,6 @@ body.is-canvas {
     padding-top: 136px;
   }
 
-  /* One row across the screen: the mark and the icon in 44px squares, the tabs
-     take the rest and scroll sideways if they must. */
-  .header {
-    top: calc(var(--header-top) + env(safe-area-inset-top));
-    width: calc(100% - 24px);
-    max-width: none;
-    height: var(--header-h);
-  }
-
-  .header__row {
-    gap: 4px;
-  }
-
   .segments {
     flex: 1 1 auto;
   }
@@ -4078,14 +3984,6 @@ body.is-canvas {
    the pill gets beside the mark and the search icon. The mark steps aside (the
    Bookmarks tab also goes home) so every tab fits without scrolling down to 360px. */
 @media (max-width: 460px) {
-  .header .nav-mark {
-    display: none;
-  }
-
-  .header {
-    width: calc(100% - 12px);
-  }
-
   .segment {
     padding: 0 6px;
   }
@@ -5746,7 +5644,6 @@ body.is-canvas {
 .wn-empty__btn:focus-visible,
 .wn-more:focus-visible,
 .wn-title a:focus-visible,
-.wn-back:focus-visible,
 .wn-pager__link:focus-visible,
 .wn-bm:focus-visible,
 .wn-comp:focus-visible {
@@ -5961,20 +5858,6 @@ body.is-canvas {
 .wn-one .wn-empty,
 .wn-one .wn-pager {
   align-self: stretch;
-}
-.wn-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 10px 0 8px;
-  margin-left: -8px;
-  border-radius: var(--radius-sm);
-  color: var(--text);
-  transition: background-color var(--ease-hover);
-}
-.wn-back:hover {
-  background: var(--surface);
 }
 .wn-one__meta {
   margin-top: 32px;

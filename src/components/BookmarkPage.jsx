@@ -5,7 +5,8 @@ import { pageTypeOf, typeLabel } from '../lib/bookmarkFilters.js';
 import { tagSlug } from '../lib/references.js';
 import { backToGrid, bookmarkPath, findBookmark } from '../lib/bookmarkRoute.js';
 import { NOTE_MAX, displayNotes, layoutPins, newNoteId, notesWithPending, rememberPending, roundPct, sendNoteChange, shortDate, todayIso, watchOwner } from '../lib/notes.js';
-import { V2ChevronLeft, V2CloseIcon, V2ExternalIcon } from './V2Icons.jsx';
+import { V2CloseIcon, V2ExternalIcon } from './V2Icons.jsx';
+import TopBar from './TopBar.jsx';
 import '../styles/bookmark-page.css';
 
 // The bookmark page, v2 (Figma "Bookmark page v2" and "Bookmark page v2 · Phone +
@@ -487,30 +488,7 @@ export default function BookmarkPage({ id, onNavigate, onDonate, onSubmit }) {
   };
 
   const top = (
-    <div className="topbar container--v2 bp-top">
-      <div className="topbar__left">
-        <a
-          className="v2-btn v2-btn--glass bp-back"
-          href="/#bookmarks"
-          onClick={(e) => {
-            if (e.metaKey || e.ctrlKey) return;
-            e.preventDefault();
-            backToGrid(item);
-          }}
-        >
-          <V2ChevronLeft />
-          Back
-        </a>
-      </div>
-      <div className="topbar__right">
-        <button type="button" className="v2-btn v2-btn--glass" onClick={onDonate} aria-haspopup="dialog">
-          Donate
-        </button>
-        <button type="button" className="v2-btn v2-btn--dark" onClick={onSubmit} aria-haspopup="dialog">
-          Submit
-        </button>
-      </div>
-    </div>
+    <TopBar className="bp-top" back={{ href: '/#bookmarks', className: 'bp-back', onClick: () => backToGrid(item) }} onDonate={onDonate} onSubmit={onSubmit} />
   );
 
   // ---- not in the data (yet) ----

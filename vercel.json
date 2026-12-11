@@ -2,6 +2,7 @@
   "rewrites": [
     { "source": "/bookmarks/:id", "destination": "/index.html" },
     { "source": "/whats-new", "destination": "/index.html" },
-    { "source": "/whats-new/:id", "destination": "/index.html" }
+    { "source": "/whats-new/:id", "destination": "/index.html" },
+    { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

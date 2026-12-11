@@ -95,7 +95,7 @@ export function SearchProvider({ actions, children }) {
     setPhase('closing');
     const el = returnFocus.current;
     requestAnimationFrame(() => {
-      const target = el && typeof el.focus === 'function' && document.contains(el) ? el : document.querySelector('.nav-icon');
+      const target = el && typeof el.focus === 'function' && document.contains(el) ? el : document.querySelector('.bbar__search');
       target?.focus({ preventScroll: true });
     });
   }, []);
