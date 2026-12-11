@@ -172,6 +172,8 @@ try {
   st = await state(p);
   ok(st.shot && st.button === 'Save' && !st.disabled && !st.note && !st.message, 'ready: the screenshot and Save, the note off');
   ok(st.height <= 600, `ready is ${st.height}px tall (Figma: 264)`);
+  const fit = await p.$eval('#shot', (i) => ({ w: Math.round(i.getBoundingClientRect().width), h: Math.round(i.getBoundingClientRect().height), frame: getComputedStyle(i.parentElement, '::after').boxShadow }));
+  ok(fit.w === 340 && fit.h === 213 && /inset/.test(fit.frame), `the full page width, scaled down from the top, in a framed card (${fit.w} × ${fit.h}, ${fit.frame})`);
   await shot(p, '02-ready');
 
   // Note on.

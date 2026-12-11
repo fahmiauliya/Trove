@@ -8,7 +8,7 @@
 
 import { cleanUrl, findDuplicate, folderNames, guessPageType, isSavableUrl, normalizeUrl, trimTitle } from './lib/core.js';
 import { createClient } from './lib/github.js';
-import { captureSettled, retakeShot, screenshotToWebp } from './lib/image.js';
+import { captureSettled, fullWidthView, retakeShot, screenshotToWebp } from './lib/image.js';
 import { captureTab as captureWindow, withoutConsent as cleanWhile } from './lib/tall.js';
 import { SAVE_PREFIX } from './lib/saves.js';
 import { savedUrls, SAVED_KEY } from './lib/saved-icon.js';
@@ -170,7 +170,7 @@ function crossfadeShot(newSrc) {
   old.removeAttribute('id');
   old.alt = '';
   old.className = 'shot-fade';
-  Object.assign(old.style, { left: '0', top: '0', width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top' });
+  Object.assign(old.style, { left: '0', top: '0', width: '100%', height: 'auto' });
   img.after(old);
   const remove = () => old.remove();
   const preload = new Image();
@@ -269,7 +269,12 @@ async function capture() {
 // Cookie and consent banners and scrollbars are hidden (with CSS, nothing is clicked)
 // while the captures are taken, then brought back once the last capture is done.
 const withoutConsent = (run) => cleanWhile(s.tab.id, run);
-const takeShot = () => captureWindow(s.tab.windowId).then((png) => screenshotToWebp(png));
+// The saved preview (480 × 300) and, for the popup, the whole width of the capture.
+const takeShot = () => captureWindow(s.tab.windowId).then(async (png) => {
+  const shot = await screenshotToWebp(png);
+  shot.view = await fullWidthView(png).catch(() => shot.dataUrl);
+  return shot;
+});
 
 // The tall picture: background.js takes it (see lib/tall.js) and tells the popup how far
 // it is. It starts as soon as the top screenshot is in; Save need not wait for it.
@@ -304,7 +309,7 @@ function useShot(webp, flat) {
   s.shotFlat = flat;
   s.shotEdge = webp.edge || '';
   s.webpB64 = webp.base64;
-  s.shotUrl = webp.dataUrl;
+  s.shotUrl = webp.view || webp.dataUrl;
   el.shot.dataset.bytes = String(webp.size);
 }
 
@@ -314,7 +319,7 @@ async function retake() {
   render();
   try {
     const { shot, flat } = await withoutConsent(() => retakeShot(takeShot));
-    if (!flat) crossfadeShot(shot.dataUrl);
+    if (!flat) crossfadeShot(shot.view || shot.dataUrl);
     s.retakeFlat = flat;
     useShot(shot, flat);
   } catch (err) {

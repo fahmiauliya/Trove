@@ -265,6 +265,25 @@ export async function screenshotToWebp(pngDataUrl, opts = PREVIEW) {
   return { base64, dataUrl, flat, sig, edge, size: Math.floor((base64.length * 3) / 4) - (base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0) };
 }
 
+// The popup's picture of a capture (Extension v3): the whole width, scaled to `width`
+// px (2 × the 340px card), height kept, so nothing is cut at the sides. The saved
+// preview (screenshotToWebp) is still cropped to 480 × 300 for the site's cards.
+export async function fullWidthView(pngDataUrl, { width = 680, quality = 0.8 } = {}) {
+  const img = new Image();
+  img.src = pngDataUrl;
+  await img.decode();
+  const w = Math.min(width, img.naturalWidth);
+  const h = Math.max(1, Math.round((img.naturalHeight * w) / img.naturalWidth));
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, 0, 0, w, h);
+  return canvas.toDataURL('image/webp', quality);
+}
+
 // A 32 × 20 grey thumbnail of a capture, as an array of 0–255 values.
 export function signature(rgba) {
   const out = [];

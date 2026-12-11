@@ -59,8 +59,10 @@ const context = await chromium.launchPersistentContext(join(work, 'profile'), {
   channel: 'chromium',
   headless: true,
   viewport: { width: 1280, height: 800 },
+  // The real window matches the viewport: captureVisibleTab grabs the window, so a
+  // smaller default window would hand the popup only the left part of a 1280px page.
   // A tiny disk cache keeps the throwaway profile small.
-  args: [`--disable-extensions-except=${extDir}`, `--load-extension=${extDir}`, '--disk-cache-size=1'],
+  args: [`--disable-extensions-except=${extDir}`, `--load-extension=${extDir}`, '--disk-cache-size=1', '--window-size=1280,800'],
 });
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -189,6 +191,9 @@ try {
     writeFileSync(join(OUT, '08-setup-options.png'), Buffer.from(data, 'base64'));
     await cdp.detach();
   }
+  // Back to a desktop size: headless Chrome sizes the window's capture surface to the
+  // last page resized, so a 760px options page would make every capture 760px wide.
+  await extPage.setViewportSize({ width: 1280, height: 800 });
   ok((await extPage.evaluate(() => chrome.storage.local.get(['token', 'branch']))).branch === BRANCH, 'options: token and branch stored in chrome.storage.local');
 
   // ---- 1. Ready ----
@@ -202,13 +207,20 @@ try {
     await img.decode();
     return [img.naturalWidth, img.naturalHeight];
   });
-  ok(dims[0] === 480 && dims[1] === 300 && bytes > 1000, `screenshot → WebP 480 × 300, ${(bytes / 1024).toFixed(1)} KB`);
+  ok(bytes > 1000, `screenshot → saved WebP 480 × 300, ${(bytes / 1024).toFixed(1)} KB`);
+  ok(dims[0] === 680 && dims[0] / dims[1] > 1.6 && dims[0] / dims[1] < 2, `the popup shows the whole 1280px page width (${dims[0]} × ${dims[1]}), not the 16:10 crop`);
   ok(await popup.$eval('#shot-hint', (h) => h.hidden), 'a normal page gets no blank-screenshot hint');
   ok((await text(popup, '#site')).startsWith('linear.app'), `the address in the top bar: ${await text(popup, '#site')}`);
   ok(await popup.$eval('#favicon', (i) => i.complete && i.naturalWidth > 0), `the site icon shows (${(await popup.getAttribute('#favicon', 'src')).split('?')[0]})`);
-  // The screenshot fills the card (340 × 156), cover, from the top.
-  const fill = await popup.$eval('#shot', (i) => { const r = i.getBoundingClientRect(); const cs = getComputedStyle(i); return [Math.round(r.width), Math.round(r.height), cs.objectFit, cs.objectPosition].join(' '); });
-  ok(fill === '340 156 cover 50% 0%', `the screenshot fills the 340 × 156 card from the top (${fill})`);
+  // The whole page width, scaled down from the top (no side crop), inside a visible frame.
+  const fit = await popup.$eval('#shot', (i) => {
+    const r = i.getBoundingClientRect();
+    const card = i.parentElement.getBoundingClientRect();
+    const frame = getComputedStyle(i.parentElement, '::after').boxShadow;
+    return { w: Math.round(r.width), h: +r.height.toFixed(1), left: Math.round(r.left - card.left), cardW: Math.round(card.width), cardH: Math.round(card.height), ratio: +(i.naturalWidth / i.naturalHeight).toFixed(3), frame };
+  });
+  ok(fit.w === 340 && fit.cardW === 340 && fit.left === 0 && Math.abs(fit.w / fit.h - fit.ratio) < 0.02 && fit.cardH === 156, `the screenshot shows the full page width scaled down (${fit.w} × ${fit.h} in the 340 × 156 card, from the top)`);
+  ok(/inset/.test(fit.frame) && /rgba\(17, 17, 17, 0\.08\)/.test(fit.frame), `the card's frame is drawn over the picture (${fit.frame})`);
 
   // Save is ready while the tall picture is still being taken in the background.
   const early = await popup.evaluate(() => document.querySelector('#media').dataset.tall);
@@ -630,6 +642,7 @@ try {
   tabId = await visit('https://example.com');
   popup = await openPopup(tabId);
   await popup.waitForFunction(() => document.querySelector('#primary').getAttribute('aria-disabled') === 'false');
+  await shot(popup, '05a-ready-white-top'); // a page with a white top: the frame still shows
   net.offline = true;
   await popup.click('#primary');
   await popup.waitForSelector('#message.strip--alert:not([hidden])');
