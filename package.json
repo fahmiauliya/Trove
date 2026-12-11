@@ -16,9 +16,11 @@
     "backfill": "node scripts/backfill-tall.mjs",
     "test": "node --test extension/test/*.test.mjs scripts/test/*.test.mjs",
     "test:e2e": "node extension/test/e2e.mjs",
+    "test:popup": "node extension/test/popup-states.mjs",
     "test:site": "node scripts/check-bookmarks-ui.mjs",
     "prepare": "node scripts/install-hooks.mjs",
-    "test:timing": "node extension/test/timing.mjs"
+    "test:timing": "node extension/test/timing.mjs",
+    "icons:saved": "node scripts/extension-saved-icons.mjs"
   },
   "dependencies": {
     "clsx": "^2.1.1",
