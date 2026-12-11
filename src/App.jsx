@@ -359,8 +359,9 @@ export default function App() {
     return () => document.body.classList.remove('has-filter');
   }, [tag, isCanvas, locked, tab]);
 
-  // The v2 tab pages: the top bar sits in the page, the tabs float at the bottom.
-  const v2 = !pageId && !updates;
+  // The v2 pages (the tabs and a bookmark's page): the top bar sits in the page, the
+  // tabs float at the bottom.
+  const v2 = !updates;
   useEffect(() => {
     document.body.classList.toggle('is-v2', v2);
     return () => document.body.classList.remove('is-v2');
@@ -395,12 +396,17 @@ export default function App() {
   }
 
   if (pageId) {
+    // The v2 bookmark page: its own top bar (Back, Donate, Submit), the footer and the
+    // floating tabs, as on the Bookmarks home.
     return (
       <SearchProvider tabId="bookmarks" actions={searchActions}>
-        <Header onLogo={goHome} activeTab="bookmarks" onSelectTab={selectTab} />
         <Suspense fallback={null}>
-          <BookmarkPage key={pageId} id={pageId} onNavigate={(url) => navigate(url)} />
+          <BookmarkPage key={pageId} id={pageId} onNavigate={(url) => navigate(url)} onDonate={() => setDialog('donate')} onSubmit={() => setDialog('submit')} />
+          <Footer />
         </Suspense>
+        <BottomBar activeTab="bookmarks" onSelectTab={selectTab} />
+        <DonateWindow open={dialog === 'donate'} onClose={closeDialog} />
+        <SubmitWindow open={dialog === 'submit'} onClose={closeDialog} />
       </SearchProvider>
     );
   }
