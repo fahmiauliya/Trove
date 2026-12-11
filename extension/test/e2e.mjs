@@ -98,7 +98,7 @@ try {
   const openPopup = async (tabId) => {
     const known = new Set(context.pages());
     await extPage.evaluate(
-      ({ id, t }) => chrome.windows.create({ url: `chrome-extension://${id}/popup.html?tab=${t}`, type: 'popup', width: 360, height: 640, focused: true }),
+      ({ id, t }) => chrome.windows.create({ url: `chrome-extension://${id}/popup.html?tab=${t}&keep=1`, type: 'popup', width: 360, height: 640, focused: true }),
       { id: extId, t: tabId },
     );
     let popup;
@@ -112,10 +112,26 @@ try {
     await popup.evaluate(() => document.fonts.ready);
     return popup;
   };
-  const view = (popup) => popup.evaluate(() => {
-    const p = document.querySelector('#primary');
-    return p.textContent.trim();
+  // The Save pill's label, and the popup's state (data-view).
+  const view = (popup) => popup.evaluate(() => document.querySelector('#primary-label').textContent.trim());
+  const untilView = (popup, v, timeout = 10000) => popup.waitForFunction((x) => document.querySelector('#popup').dataset.view === x, v, { timeout });
+  // The tall picture background.js took for the popup's tab: settled, its size, and as an
+  // <img class="e2e-tall"> in the popup (for the pixel checks below).
+  const tallSettled = (popup, timeout = 60000) => popup.waitForFunction(() => /^(ok|failed)$/.test(document.querySelector('#media').dataset.tall), null, { timeout });
+  const tallImg = (popup) => popup.evaluate(async () => {
+    const t = Number(new URLSearchParams(location.search).get('tab'));
+    const tab = await chrome.tabs.get(t);
+    const st = await chrome.runtime.sendMessage({ type: 'tall-state', tabId: t, url: tab.url });
+    document.querySelector('.e2e-tall')?.remove();
+    if (!st?.webp?.dataUrl) return '';
+    const img = Object.assign(new Image(), { className: 'e2e-tall', hidden: true, src: st.webp.dataUrl });
+    document.body.append(img);
+    await img.decode();
+    return `${img.naturalWidth}x${img.naturalHeight}`;
   });
+  const tallSize = tallImg;
+  // The tooltip on a tab's Trove icon ("Saved to Trove" when it has the check).
+  const iconTitle = (t) => extPage.evaluate((id) => chrome.action.getTitle({ tabId: id }), t);
   const shot = async (popup, name) => {
     await popup.waitForTimeout(250);
     const h = await popup.evaluate(() => Math.ceil(document.querySelector('#popup').getBoundingClientRect().height));
@@ -142,7 +158,8 @@ try {
     }
     return lines.map((l) => l.words.join(' '));
   });
-  const twoLinesNoOrphan = (lines) => lines.length === 2 && lines[1].split(' ').length > 1;
+  // v3: the note spans the whole 340px card, so one line is fine too.
+  const twoLinesNoOrphan = (lines) => lines.length === 1 || (lines.length === 2 && lines[1].split(' ').length > 1);
   // Is a focus ring drawn on this element right now?
   const ringShown = (popup, sel) => popup.evaluate((q) => {
     const st = getComputedStyle(document.querySelector(q));
@@ -153,8 +170,8 @@ try {
   // ---- 6. First time: no token ----
   let tabId = await visit(arg('url', 'https://linear.app'));
   let popup = await openPopup(tabId);
-  await popup.waitForFunction(() => document.querySelector('#primary').textContent.includes('Open setup'));
-  ok((await text(popup, '.name--static')) === 'Connect Trove once', 'no token: the popup shows “Connect Trove once” and Open setup');
+  await untilView(popup, 'setup');
+  ok((await text(popup, '#shot-title')) === 'Connect Trove once' && (await view(popup)) === 'Open setup', 'no token: the popup shows “Connect Trove once” and Open setup');
   ok(await popup.isHidden('#settings'), 'no token: no settings disc, as designed');
   await shot(popup, '07-setup-popup');
   await popup.close();
@@ -177,9 +194,8 @@ try {
   // ---- 1. Ready ----
 
   popup = await openPopup(tabId);
-  await popup.waitForFunction(() => document.querySelector('#primary').getAttribute('aria-disabled') === 'false');
-  ok((await popup.inputValue('#name')) === 'Linear', `name prefilled with the site suffix trimmed: “${await popup.inputValue('#name')}”`);
-  ok(await popup.evaluate(() => document.activeElement.id === 'primary'), 'the Save button has focus on open');
+  await untilView(popup, 'ready');
+  ok(await popup.evaluate(() => document.activeElement.id === 'primary'), 'Save has focus on open');
   const bytes = Number(await popup.getAttribute('#shot', 'data-bytes'));
   const dims = await popup.evaluate(async () => {
     const img = document.querySelector('#shot');
@@ -187,135 +203,69 @@ try {
     return [img.naturalWidth, img.naturalHeight];
   });
   ok(dims[0] === 480 && dims[1] === 300 && bytes > 1000, `screenshot → WebP 480 × 300, ${(bytes / 1024).toFixed(1)} KB`);
-  ok((await text(popup, '#path')) === 'Bookmarks', 'folder defaults to the top level');
   ok(await popup.$eval('#shot-hint', (h) => h.hidden), 'a normal page gets no blank-screenshot hint');
+  ok((await text(popup, '#site')).startsWith('linear.app'), `the address in the top bar: ${await text(popup, '#site')}`);
+  ok(await popup.$eval('#favicon', (i) => i.complete && i.naturalWidth > 0), `the site icon shows (${(await popup.getAttribute('#favicon', 'src')).split('?')[0]})`);
+  // The screenshot fills the card (340 × 156), cover, from the top.
+  const fill = await popup.$eval('#shot', (i) => { const r = i.getBoundingClientRect(); const cs = getComputedStyle(i); return [Math.round(r.width), Math.round(r.height), cs.objectFit, cs.objectPosition].join(' '); });
+  ok(fill === '340 156 cover 50% 0%', `the screenshot fills the 340 × 156 card from the top (${fill})`);
 
-  // Bookmarks v2: Save is ready while the tall picture is still being taken in the
-  // background, with a small progress line under the buttons.
-  const early = await popup.evaluate(() => ({ loading: Boolean(document.querySelector('#secs .is-loading')), hint: document.querySelector('#hint').hidden ? '' : document.querySelector('#hint').textContent }));
-  ok(early.loading && /^Taking the tall picture(, \d of \d)?$/.test(early.hint), `Save is ready before the tall picture is in, with the progress line “${early.hint}”`);
-  await popup.waitForFunction(() => document.querySelector('#secs .cap__sec img, #secs .is-failed') && document.querySelector('#hint').hidden, null, { timeout: 30000 });
-  // The top and the tall picture, and the page type.
-  const caps = await popup.evaluate(async () => {
-    const imgs = [...document.querySelectorAll('#secs .cap__sec img')];
-    await Promise.all(imgs.map((i) => i.decode()));
-    return { cap: document.querySelector('#media').classList.contains('card__media--cap'), slots: document.querySelectorAll('#secs .cap__sec').length, imgs: imgs.map((i) => `${i.naturalWidth}x${i.naturalHeight}`) };
-  });
-  const slotFill = () => popup.evaluate(() => [document.querySelector('#shot'), ...document.querySelectorAll('#secs .cap__sec img')].map((i) => {
-    const a = i.getBoundingClientRect();
-    const b = (i.id === 'shot' ? i : i.parentElement).getBoundingClientRect();
-    const cs = getComputedStyle(i);
-    return Math.abs(a.width - b.width) < 1 && Math.abs(a.height - b.height) < 1 && Math.abs(a.width / a.height - (document.querySelector('#popup.has-notebox') ? 2 : 1.6)) < (i.id === 'shot' ? 0.02 : 9) && cs.objectFit === 'cover' && cs.objectPosition.endsWith(' 0%');
-  }));
-  ok((await slotFill()).join() === 'true,true', `both captures fill their slots (the top at 16:10, 2:1 beside the note box), cover from the top: ${(await slotFill()).join(', ')}`);
-  ok(caps.cap && caps.slots === 1 && caps.imgs.join() === '960x1440', `the top and the tall picture (960 × 1440) show side by side (${JSON.stringify(caps)})`);
-  const typeChips = () => popup.$$eval('#types .chip', (c) => c.map((x) => `${x.textContent.trim()}${x.getAttribute('aria-checked') === 'true' ? '*' : ''}`));
-  ok((await typeChips()).join(' | ') === 'Landing* | Portfolio | Blog Post | 10 more' && !(await popup.isHidden('#type-guess')), `page type guessed from the address: ${(await typeChips()).join(' | ')}`);
-  await popup.click('#types .chip--more');
-  ok((await typeChips()).length === 13 && (await popup.isHidden('#tags-field')), '“10 more” opens all 13 types in place and hides the tag suggestions');
-  await popup.fill('#name', 'Linear: the product development system for teams and agents, plan and build products');
-  const typesH = await shot(popup, '01c-types-open');
-  ok(typesH <= 557 && (await popup.isHidden('#path')), `all types open with a long name: ${typesH}px tall (the design's worst case is 556.1px), the folder line waits under the folder chips`);
-  await popup.click('#types .chip:text-is("Pricing")');
-  ok((await typeChips()).join(' | ') === 'Landing | Portfolio | Pricing* | 10 more' && !(await popup.isHidden('#tags-field')) && (await popup.isHidden('#type-guess')), `a picked type takes the third chip and the tags come back: ${(await typeChips()).join(' | ')}`);
-  await popup.click('#types .chip:text-is("Landing")');
-  await popup.fill('#name', 'Linear');
-  const suggested = await popup.$$eval('#suggest button', (b) => b.map((x) => x.textContent.trim()));
-  ok(suggested.length > 0 && suggested.length <= 4, `up to 4 suggested tags: ${suggested.join(', ')}`);
-
-  // Tags: a suggestion, then a typed one (Enter adds it, it doesn't save).
-  await popup.click('#suggest button');
-  await popup.fill('#tag-input', 'Issue tracking');
-  await popup.press('#tag-input', 'Enter');
-  let cardTags = await popup.$$eval('#card-tags .tag', (t) => t.map((x) => x.textContent.trim()));
-  ok(cardTags.length === 2 && cardTags[1] === 'Issue tracking', `tags on the card: ${cardTags.join(', ')} (Enter in the tag field added, did not save)`);
-  await popup.fill('#tag-input', 'temp');
-  await popup.press('#tag-input', 'Escape');
-  ok((await popup.inputValue('#tag-input')) === '' && !popup.isClosed(), 'Escape in the tag field with text clears it and keeps the popup open');
-
-  // Folders: step into Website Reference, pick Icons, step back.
-  await popup.click('.chip--step[aria-label="Open Website Reference"]');
-  ok((await text(popup, '.chip--back')) === 'Website Reference', 'chevron steps into a folder; a back chip shows the path');
-  await popup.click('#folders .chip[role="radio"]:text("Icons")');
-  ok((await text(popup, '#path')) === 'Bookmarks / Website Reference / Icons', 'a subfolder can be picked');
-  await shot(popup, '01b-ready-subfolder');
-  await popup.click('.chip--back');
-  await popup.click('#folders .chip[role="radio"]:text("Bookmarks")');
-  // A new folder.
-  await popup.click('.chip--add[aria-label="New folder"]');
-  await popup.fill('#folder-input', 'Productivity');
-  await popup.press('#folder-input', 'Enter');
-  ok((await text(popup, '#path')) === 'Bookmarks / Productivity', 'New makes a folder inline (created on save)');
-  await popup.click('#folders .chip[role="radio"]:text("Bookmarks")');
-
-  // B: Enter on a focused control presses it; it does not save.
-  const headB = gh.refs.get(BRANCH);
-  await popup.focus('#folders .chip[role="radio"]:text("Website Reference")');
-  await popup.keyboard.press('Enter');
-  ok((await text(popup, '#path')) === 'Bookmarks / Website Reference' && (await view(popup)).startsWith('Save to Trove') && gh.refs.get(BRANCH) === headB, 'Enter on a focused folder chip picks the folder (no save)');
-  ok(await popup.evaluate(() => document.activeElement.textContent.trim() === 'Website Reference'), 'focus stays on that chip after the row redraws');
-  await popup.focus('#folders .chip[role="radio"]:text("Bookmarks")');
-  await popup.keyboard.press('Enter');
-  ok((await text(popup, '#path')) === 'Bookmarks', 'Enter on the Bookmarks chip picks the top level');
-  await popup.fill('#tag-input', 'Throwaway');
-  await popup.press('#tag-input', 'Enter');
-  await popup.focus('#card-tags .tag[aria-label="Remove tag Throwaway"]');
-  await popup.keyboard.press('Enter');
-  cardTags = await popup.$$eval('#card-tags .tag', (t) => t.map((x) => x.textContent.trim()));
-  ok(!cardTags.includes('Throwaway') && gh.refs.get(BRANCH) === headB, 'Enter on a tag ✕ removes the tag (no save)');
-  await popup.focus('#suggest .chip:not(.chip--add)');
-  const suggestedTag = await popup.evaluate(() => document.activeElement.textContent.replace('+', '').trim());
-  await popup.keyboard.press('Enter');
-  ok((await popup.$$eval('#card-tags .tag', (t) => t.map((x) => x.textContent.trim()))).includes(suggestedTag) && gh.refs.get(BRANCH) === headB, `Enter on a suggested tag adds it (${suggestedTag})`);
-  await popup.click(`#card-tags .tag[aria-label="Remove tag ${suggestedTag}"]`);
+  // Save is ready while the tall picture is still being taken in the background.
+  const early = await popup.evaluate(() => document.querySelector('#media').dataset.tall);
+  ok(early === 'loading' && (await popup.getAttribute('#primary', 'aria-disabled')) === 'false', `Save is ready before the tall picture is in (${early})`);
+  await tallSettled(popup);
+  ok((await tallSize(popup)) === '960x1440', `the tall picture (960 × 1440) is taken in the background: ${await tallSize(popup)}`);
 
   const height = await shot(popup, '01-ready');
-  ok(height < 600, `Ready is ${height}px tall (under Chrome's 600px cap)`);
-  ok(!(await popup.isHidden('#note-box')) && (await popup.getAttribute('#note-input', 'placeholder')) === 'Add a note (optional)', 'an empty “Add a note (optional)” box under the tags');
+  ok(height <= 266, `Ready is ${height}px tall (Figma: 264)`);
+  ok((await popup.getAttribute('#note-toggle', 'aria-checked')) === 'false' && (await popup.isHidden('#note-input')), 'the note is off by default');
 
-  // The note box: Shift+Enter is a new line, the button reads Save with note, and the
-  // popup stays under 600px while it is three lines tall.
-  await popup.click('#note-input');
-  await popup.keyboard.type('The issue list feels instant.');
-  await popup.keyboard.press('Shift+Enter');
-  await popup.keyboard.type('Dark, calm, one accent.');
-  ok((await popup.inputValue('#note-input')) === 'The issue list feels instant.\nDark, calm, one accent.' && gh.refs.get(BRANCH) === headB, 'Shift+Enter in the note starts a new line (no save)');
-  ok((await view(popup)).startsWith('Save with note'), `with a note the button reads “${await view(popup)}”`);
+  // The note: Enter on the toggle opens it (no save); 50 characters at most.
+  const headB = gh.refs.get(BRANCH);
+  await popup.focus('#note-toggle');
+  await popup.keyboard.press('Enter');
+  ok((await popup.getAttribute('#note-toggle', 'aria-checked')) === 'true' && (await popup.evaluate(() => document.activeElement.id)) === 'note-input' && gh.refs.get(BRANCH) === headB, 'Enter on the Note toggle opens the note box (no save)');
+  ok((await popup.getAttribute('#note-input', 'placeholder')) === 'Add a note for this page' && (await text(popup, '#note-count')) === '0/50', 'an empty “Add a note for this page”, 0/50');
+  await popup.keyboard.type('The issue list feels instant. Dark, calm, one accent, nice.');
+  ok((await popup.inputValue('#note-input')) === 'The issue list feels instant. Dark, calm, one acce' && (await text(popup, '#note-count')) === '50/50', 'the note stops at 50 characters');
+  await popup.fill('#note-input', 'The issue list feels instant. Dark, calm.');
+  ok((await text(popup, '#note-count')) === '41/50', `the counter: ${await text(popup, '#note-count')}`);
   const noteH = await shot(popup, '01d-ready-note');
-  ok(noteH <= 600, `typing a note: ${noteH}px tall (the screenshot gets smaller, Chrome's cap is 600px)`);
+  ok(noteH <= 310, `with the note: ${noteH}px tall (Figma: 302)`);
 
   // ---- 2. Saving → 3. Saved ----
   net.patchDelay = 1500;
   const before = gh.refs.get(BRANCH);
   await popup.click('#primary');
-  await popup.waitForFunction(() => document.querySelector('#primary').textContent.includes('Saving'));
-  ok(true, 'Save to Trove (clicked) shows the Saving state');
-  const dim = await popup.evaluate(() => ({ shot: getComputedStyle(document.querySelector('#shot')).opacity, card: getComputedStyle(document.querySelector('#card')).opacity, name: getComputedStyle(document.querySelector('#name')).opacity }));
-  ok(dim.shot === '1' && dim.card === '1' && dim.name === '0.72', `Saving dims the tags, name and path but not the screenshot (${JSON.stringify(dim)})`);
-  ok((await popup.evaluate(() => document.querySelector('#note-input').disabled)) && (await text(popup, '#done')) === 'Uploading the screenshot and saving your note.', `Saving locks the note: “${await text(popup, '#done')}”`);
+  await untilView(popup, 'saving');
+  ok((await view(popup)) === 'Saving' && (await popup.getAttribute('#primary', 'class')).includes('pill--saving'), 'Save (clicked): the pill says Saving and fills');
+  ok(await popup.evaluate(() => document.querySelector('#note-input').disabled), 'Saving locks the note');
+  await popup.waitForTimeout(600);
   await shot(popup, '02-saving');
-  await popup.waitForFunction(() => document.querySelector('#primary').textContent.includes('Open in Trove'), null, { timeout: 15000 });
+  await untilView(popup, 'saved', 15000);
   net.patchDelay = 0;
-  ok((await text(popup, '#done')) === 'Saved to Bookmarks as a Landing page on the bookmark-test branch. The live site only shows main.', `Saved: “${await text(popup, '#done')}”`);
-  ok(await popup.evaluate(() => getComputedStyle(document.querySelector('#badge')).animationName === 'pop-in' && getComputedStyle(document.querySelector('#done')).animationName === 'fade-in'), 'the Saved badge pops in and the message crossfades');
-  ok((await popup.evaluate(() => document.activeElement.id)) === 'primary' && !(await ringShown(popup, '#primary')), 'after a clicked save, Open in Trove has focus with no ring at rest');
-  ok((await text(popup, '#note-text')) === 'The issue list feels instant. Dark, calm, one accent.' && (await popup.isHidden('#note-input')), 'Saved shows the note under the card');
+  ok((await view(popup)) === 'Saved' && !(await popup.isHidden('#badge')) && (await popup.getAttribute('#primary', 'class')).includes('pill--saved'), 'Saved: the badge on the picture and the glass Saved pill');
+  ok(await popup.evaluate(() => getComputedStyle(document.querySelector('#badge')).animationName === 'pop-in'), 'the Saved badge pops in');
+  ok((await popup.evaluate(() => document.activeElement.id)) === 'primary' && !(await ringShown(popup, '#primary')), 'after a clicked save, Saved has focus with no ring at rest');
   await shot(popup, '03-saved');
   let head = gh.refs.get(BRANCH);
   ok(gh.commits.get(head).parents[0] === before, `one commit on ${BRANCH}: “${gh.commits.get(head).message.split('\n')[0]}”`);
   let json = JSON.parse(gh.blobs.get(gh.fileAt(head, BOOKMARKS_PATH)).content);
   const entry = json.at(-1);
-  ok(entry.name === 'Linear' && entry.url === 'https://linear.app' && /^\d{4}-\d{2}-\d{2}$/.test(entry.added) && entry.tags.length === 2, `entry: ${JSON.stringify(entry)}`);
-  ok(entry.notes?.length === 1 && entry.notes[0].text === 'The issue list feels instant.\nDark, calm, one accent.' && entry.notes[0].date === entry.added && !('x' in entry.notes[0]), `the note is saved with the bookmark, without a spot: ${JSON.stringify(entry.notes)}`);
+  ok(entry.name === 'Linear' && entry.url === 'https://linear.app' && /^\d{4}-\d{2}-\d{2}$/.test(entry.added) && !entry.tags?.length, `entry, at the top level (no folder used yet): ${JSON.stringify(entry)}`);
+  ok(entry.notes?.length === 1 && entry.notes[0].text === 'The issue list feels instant. Dark, calm.' && entry.notes[0].date === entry.added && !('x' in entry.notes[0]), `the note is saved with the bookmark, without a spot: ${JSON.stringify(entry.notes)}`);
   const webp = Buffer.from(gh.blobs.get(gh.fileAt(head, 'public/previews/linear-app.webp')).content, 'base64');
   ok(webp.subarray(8, 12).toString() === 'WEBP', `public/previews/linear-app.webp is a WebP (${webp.length} bytes)`);
   writeFileSync(join(OUT, 'linear-app.webp'), webp);
   const tallFile = gh.fileAt(head, 'public/previews/linear-app-tall.webp');
   const tallBytes = tallFile ? Buffer.from(gh.blobs.get(tallFile).content, 'base64') : Buffer.alloc(0);
-  ok(entry.pageType === 'landing' && entry.tall === '/previews/linear-app-tall.webp' && !entry.sections && tallBytes.subarray(8, 12).toString() === 'WEBP', `the entry carries the page type and the tall picture, committed as public/previews/linear-app-tall.webp (${Math.round(tallBytes.length / 1024)} KB)`);
+  ok(entry.pageType === 'landing' && entry.tall === '/previews/linear-app-tall.webp' && !entry.sections && tallBytes.subarray(8, 12).toString() === 'WEBP', `the entry carries the guessed page type and the tall picture, committed as public/previews/linear-app-tall.webp (${Math.round(tallBytes.length / 1024)} KB)`);
   if (tallBytes.length) writeFileSync(join(OUT, 'linear-app-tall.webp'), tallBytes);
   writeFileSync(join(OUT, 'bookmarks.json'), `${JSON.stringify(json, null, 2)}\n`);
-  // After a save, Enter opens Open in Trove.
+  // The check on the icon: this tab's icon and tooltip, and the saved list.
+  ok((await iconTitle(tabId)) === 'Saved to Trove', `the tab's Trove icon gets the check, tooltip “${await iconTitle(tabId)}”`);
+  ok((await extPage.evaluate(() => chrome.storage.local.get('troveSavedUrls'))).troveSavedUrls.includes('linear.app'), 'the saved list has linear.app');
+  // After a save, Enter opens the bookmark in Trove.
   await popup.keyboard.press('Enter').catch(() => {}); // the popup closes itself
   let trovePage;
   for (let i = 0; i < 50 && !trovePage; i += 1) {
@@ -324,36 +274,45 @@ try {
   }
   ok(trovePage && trovePage.url() === 'https://trove-collection.vercel.app/bookmarks/linear?new=1', `Open in Trove opens ${trovePage?.url()}`);
   await trovePage?.close();
+  // Without ?keep the popup closes itself a second after Saved.
+  {
+    const known = new Set(context.pages());
+    await extPage.evaluate(({ id, t }) => chrome.windows.create({ url: `chrome-extension://${id}/popup.html?tab=${t}`, type: 'popup', width: 360, height: 640 }), { id: extId, t: tabId });
+    let p2;
+    for (let i = 0; i < 80 && !p2; i += 1) { p2 = context.pages().find((p) => !known.has(p) && p.url().includes('popup.html')); if (!p2) await wait(100); }
+    await untilView(p2, 'already', 20000);
+    await p2.click('#primary');
+    await untilView(p2, 'saved', 15000);
+    for (let i = 0; i < 30 && !p2.isClosed(); i += 1) await wait(100);
+    ok(p2.isClosed(), 'Update, then the popup closes about a second after Saved');
+  }
 
-  // ---- 4. Already saved: edit and save changes ----
+  // ---- 4. Already saved: Update ----
   popup = await openPopup(tabId);
-  await popup.waitForSelector('.badge--quiet:not([hidden])');
-  ok((await text(popup, '#note strong')).startsWith('You saved this on'), `Already: “${await text(popup, '#note')}”`);
-  ok((await popup.getAttribute('#secondary', 'aria-disabled')) === 'true', 'Save changes waits for an edit');
+  await untilView(popup, 'already', 20000);
+  const alreadyLine = await text(popup, '#message');
+  ok(/^✓ Already in Trove · saved \d{1,2} [A-Z][a-z]{2}( \d{4})? Open in Trove ↗$/.test(alreadyLine) && (await view(popup)) === 'Update', `Already: “${alreadyLine}”, Update`);
   await popup.waitForTimeout(400);
   await shot(popup, '04-already');
-  ok((await text(popup, '#note')).includes('Rename it here, or open it in Trove.') && (await popup.$$eval('#note .chip', (c) => c.map((x) => x.textContent.trim()))).join(' | ') === 'Edit folder and tags | Use today’s screenshot', 'Already: the note has the two action chips');
-  ok(await popup.isHidden('#hint'), 'no hint line under Already saved');
-  await popup.click('#edit-fields');
-  const editH = await shot(popup, '04b-already-editing');
-  ok(!(await popup.isHidden('#folder-field')) && editH < 600, `Edit folder and tags opens the folder and tag rows (${editH}px tall)`);
-  await popup.fill('#name', 'Linear app');
-  ok((await popup.getAttribute('#secondary', 'aria-disabled')) === 'false', 'an edit wakes Save changes');
-  await popup.press('#name', 'Enter');
-  await popup.waitForFunction(() => document.querySelector('#primary').textContent.includes('Open in Trove') && document.querySelector('#close:not([hidden])'), null, { timeout: 15000 });
-  ok(/Changes saved/.test(await text(popup, '#done')), `Enter in the name field saves the changes: “${await text(popup, '#done')}”`);
-  ok((await ringShown(popup, '#primary')), 'after a keyboard save, the focused Open in Trove shows its ring');
   head = gh.refs.get(BRANCH);
-  json = JSON.parse(gh.blobs.get(gh.fileAt(head, BOOKMARKS_PATH)).content);
-  ok(json.at(-1).name === 'Linear app' && json.filter((n) => n.url === 'https://linear.app').length === 1, 'the entry was updated in place, not added twice');
-  ok(Object.keys(gh.trees.get(gh.commits.get(head).tree).entries).length === 1, 'the update commit carries only the JSON (screenshot kept)');
+  await popup.keyboard.press('Enter');
+  await untilView(popup, 'saved', 15000);
+  ok(await ringShown(popup, '#primary'), 'Enter saves the update; after a keyboard save the Saved pill shows its ring');
+  const headU = gh.refs.get(BRANCH);
+  json = JSON.parse(gh.blobs.get(gh.fileAt(headU, BOOKMARKS_PATH)).content);
+  ok(headU !== head && gh.commits.get(headU).message.startsWith('Bookmark updated: Linear') && json.filter((n) => n.url === 'https://linear.app').length === 1, 'Update changes the entry in place, not twice');
+  ok(Boolean(gh.trees.get(gh.commits.get(headU).tree).entries['public/previews/linear-app.webp']), 'the update commit carries today’s screenshot');
   await popup.close();
 
-  // A site that is already in the data file.
+  // A site that is already in the data file. Loading another page in the tab took the
+  // check off its icon; the popup finding it in Trove puts it back.
   tabId = await visit('https://phantom.com/');
+  ok((await iconTitle(tabId)) !== 'Saved to Trove', `another page in that tab: the check goes (“${await iconTitle(tabId)}”)`);
   popup = await openPopup(tabId);
-  await popup.waitForSelector('.badge--quiet:not([hidden])');
-  ok((await popup.inputValue('#name')) === 'Phantom', 'phantom.com (already in the file) opens as Already saved');
+  await untilView(popup, 'already', 20000);
+  ok((await view(popup)) === 'Update', 'phantom.com (already in the file) opens as Already in Trove');
+  for (let i = 0; i < 20 && (await iconTitle(tabId)) !== 'Saved to Trove'; i += 1) await wait(100);
+  ok((await iconTitle(tabId)) === 'Saved to Trove', 'and its icon gets the check');
   await popup.close();
 
   // A page that stays on its loading screen: retried, then kept with the hint.
@@ -381,7 +340,7 @@ try {
   ok(geo.gap >= 8, `the focus ring has room inside the note (${geo.gap}px right of Retake)`);
   ok(!/transition:\s*all/.test(readFileSync(join(extDir, 'popup.css'), 'utf8')), 'no transition: all in popup.css');
   const flatLines = await noteLines(popup);
-  ok(twoLinesNoOrphan(flatLines), `“Looks blank…” fits in 2 lines, no lone last word: ${flatLines.map((l) => `“${l}”`).join(' / ')}`);
+  ok(twoLinesNoOrphan(flatLines), `“Looks blank…” fits in 2 lines at most, no lone last word: ${flatLines.map((l) => `“${l}”`).join(' / ')}`);
   ok((await popup.$eval('#retake', (b) => b.offsetWidth)) <= 68, `Retake is about 64px wide (${await popup.$eval('#retake', (b) => b.offsetWidth)}px)`);
   const flatH = await shot(popup, '01c-ready-flat-hint');
   ok(flatH <= 600, `the popup with the note fits in 600px (${flatH}px)`);
@@ -402,7 +361,7 @@ try {
   ok((await text(popup, '#shot-hint [role=status]')) === 'Still looks blank. Try again in a moment.', 'a still-flat Retake changes the note to “Still looks blank. Try again in a moment.”');
   ok((await popup.evaluate(() => document.querySelector('#shot-hint').getBoundingClientRect().height)) <= geo.noteH + 1, 'the note does not grow with the new text');
   const stillLines = await noteLines(popup);
-  ok(twoLinesNoOrphan(stillLines), `“Still looks blank…” fits in 2 lines, no lone last word: ${stillLines.map((l) => `“${l}”`).join(' / ')}`);
+  ok(twoLinesNoOrphan(stillLines), `“Still looks blank…” fits in 2 lines at most, no lone last word: ${stillLines.map((l) => `“${l}”`).join(' / ')}`);
   await shot(popup, '01f-ready-still-blank');
   // Keyboard: the ring shows on Retake once the keyboard moved focus there.
   await popup.keyboard.press('Shift+Tab');
@@ -426,7 +385,7 @@ try {
   ok((await popup.getAttribute('#shot', 'src')) !== flatSrc, 'Retake replaces the screenshot and the note goes');
   ok((await popup.evaluate(() => window.__fades)) === 1, 'the old screenshot crossfades to the new one');
   await popup.waitForFunction(() => !document.querySelector('.shot-fade'), null, { timeout: 3000 });
-  ok(gh.commits.size === commitsBefore && (await view(popup)).startsWith('Save to Trove'), 'Enter on the focused Retake retakes and does not save');
+  ok(gh.commits.size === commitsBefore && (await view(popup)) === 'Save', 'Enter on the focused Retake retakes and does not save');
   ok(await popup.evaluate(() => document.activeElement.id === 'primary'), 'focus moves to Save once the note is gone');
   await shot(popup, '01e-ready-after-retake');
   await popup.close();
@@ -448,26 +407,20 @@ try {
   );
   tabId = await visit('https://tall-page.test/work');
   popup = await openPopup(tabId);
-  await popup.waitForFunction(() => /^Taking the tall picture, [1-4] of 4$/.test(document.querySelector('#hint').textContent.trim()), null, { timeout: 20000, polling: 20 });
-  const capturing = await text(popup, '#hint');
-  ok(/^Taking the tall picture, [1-4] of 4$/.test(capturing) && (await popup.getAttribute('#primary', 'aria-disabled')) === 'false', `while the tall picture is taken, the line says “${capturing}” and Save can be pressed`);
-  await shot(popup, '01g-capturing');
-  await popup.waitForFunction(() => !document.querySelector('#secs .is-loading'), null, { timeout: 30000 });
-  const tallState = await popup.$$eval('#secs .cap__sec', (c) => c.map((x) => (x.classList.contains('is-failed') ? 'failed' : 'ok')).join());
-  ok(tallState === 'failed' && (await text(popup, '#secs .is-failed')) === 'Try again' && (await view(popup)).startsWith('Save to Trove'), `a blank page: the tall picture offers Try again and Save still works (${tallState})`);
-  ok((await typeChips()).join(' | ') === 'Landing | Portfolio* | Blog Post | 10 more', `/work is guessed as a Portfolio page: ${(await typeChips()).join(' | ')}`);
-  await popup.fill('#name', 'Off the Wall Studio: independent design and development for ambitious brands');
-  await popup.click('#types .chip--more');
-  await popup.click('#types .chip:text-is("Case Study")');
-  await popup.click('#types .chip--more');
-  await popup.mouse.move(0, 0);
-  const worstH = await shot(popup, '01h-worst-case');
-  ok(worstH <= 557, `worst case (long name, a failed tall picture, all types open): ${worstH}px tall (the design's is 556.1px)`);
+  await popup.waitForFunction(() => document.querySelector('#media').dataset.tall === 'loading' && document.querySelector('#primary').getAttribute('aria-disabled') === 'false', null, { timeout: 20000, polling: 20 });
+  ok(true, 'while the tall picture is taken, Save can be pressed');
+  await tallSettled(popup, 30000);
+  const tallState = await popup.evaluate(() => document.querySelector('#media').dataset.tall);
+  ok(tallState === 'failed' && (await view(popup)) === 'Save' && (await popup.getAttribute('#primary', 'aria-disabled')) === 'false', `a blank page: the tall picture fails and Save still works (${tallState})`);
   await site.evaluate((html) => { document.getElementById('late').outerHTML = html; }, `${band(0, '#1d2a6b', 'Independent design and development', 800)}${band(1300, '#7a2f1d', 'Selected work, 2019 to now', 900)}${band(2300, '#164d3a', 'Contact and studio notes', 1900)}`);
-  await popup.click('#secs .is-failed');
-  await popup.waitForFunction(() => !document.querySelector('#secs .is-loading, #secs .is-failed'), null, { timeout: 20000 });
-  ok((await popup.$$eval('#secs .cap__sec img', (i) => i.length)) === 1, 'Try again takes the tall picture once the page has drawn');
-  ok((await slotFill()).join() === 'true,true', 'after Try again, both captures still fill their slots');
+  // Taken again (as background.js does for a save) once the page has drawn.
+  await popup.evaluate(async () => {
+    const t = Number(new URLSearchParams(location.search).get('tab'));
+    const tab = await chrome.tabs.get(t);
+    await chrome.runtime.sendMessage({ type: 'tall-start', tab: { id: t, windowId: tab.windowId }, url: tab.url, again: true });
+  });
+  await popup.waitForFunction(() => document.querySelector('#media').dataset.tall === 'ok', null, { timeout: 30000 });
+  ok((await tallImg(popup)) === '960x1440', 'taken again, the tall picture comes once the page has drawn');
   await shot(popup, '01i-try-again-done');
   await popup.close();
 
@@ -484,13 +437,14 @@ try {
   );
   tabId = await visit('https://inner-scroll.test/');
   popup = await openPopup(tabId);
-  await popup.waitForFunction(() => document.querySelectorAll('#secs .cap__sec').length === 1 && !document.querySelector('#secs .is-loading'), null, { timeout: 30000 });
-  const innerState = await popup.$$eval('#secs .cap__sec', (c) => c.map((x) => (x.classList.contains('is-failed') ? 'failed' : 'ok')).join());
+  await tallSettled(popup, 30000);
+  const innerState = await popup.evaluate(() => document.querySelector('#media').dataset.tall);
+  await tallImg(popup);
   ok(innerState === 'ok', `a page that scrolls a container gets its tall picture (${innerState})`);
   // Share of the cookie bar's red, and of each band's colour, in each capture.
   // In document order: the top (#shot), then the tall picture. At 1280 px wide the tall
   // picture holds 1920 px of page, so the green band (from 1600 px) is in it too.
-  const colours = await popup.$$eval('#shot, #secs .cap__sec img', async (imgs) =>
+  const colours = await popup.$$eval('#shot, .e2e-tall', async (imgs) =>
     Promise.all(imgs.map(async (img) => {
       await img.decode().catch(() => {});
       const c = document.createElement('canvas');
@@ -564,7 +518,7 @@ try {
     ${band(0, '#7a2f1d', 'Work', 900).replace('absolute', 'relative')}${band(0, '#5a1d6b', 'More', 900).replace('absolute', 'relative')}${band(0, '#164d3a', 'Contact', 900).replace('absolute', 'relative')}
     <script>addEventListener('scroll', () => { document.getElementById('hdr').style.position = scrollY > 700 ? 'fixed' : 'static'; });</script></body>` }));
   // The picture rows (of 1440) that hold a colour, from the tall picture in the popup.
-  const rowsWith = (popup, rgb) => popup.$eval('#secs .cap__sec img', async (img, [r, g, b]) => {
+  const rowsWith = async (popup, rgb) => (await tallImg(popup), popup.$eval('.e2e-tall', async (img, [r, g, b]) => {
     await img.decode().catch(() => {});
     const c = document.createElement('canvas');
     c.width = img.naturalWidth;
@@ -582,12 +536,12 @@ try {
       if (n > 20) rows.push(y);
     }
     return { rows, h: c.height };
-  }, rgb);
+  }, rgb));
   const bands = (rows) => rows.reduce((acc, y) => (acc.length && y - acc.at(-1).to <= 2 ? (acc.at(-1).to = y, acc) : [...acc, { from: y, to: y }]), []);
 
   tabId = await visit('https://canvas-nav.test/');
   popup = await openPopup(tabId);
-  await popup.waitForFunction(() => document.querySelector('#secs .cap__sec img, #secs .is-failed'), null, { timeout: 60000 });
+  await tallSettled(popup, 60000);
   {
     const { rows, h } = await rowsWith(popup, [255, 0, 255]);
     const navBands = bands(rows);
@@ -598,7 +552,7 @@ try {
 
   tabId = await visit('https://canvas-scene.test/');
   popup = await openPopup(tabId);
-  await popup.waitForFunction(() => document.querySelector('#secs .cap__sec img, #secs .is-failed'), null, { timeout: 90000 });
+  await tallSettled(popup, 90000);
   {
     const { rows, h } = await rowsWith(popup, [255, 0, 255]);
     const navBands = bands(rows);
@@ -608,7 +562,7 @@ try {
 
   tabId = await visit('https://late-fixed.test/');
   popup = await openPopup(tabId);
-  await popup.waitForFunction(() => document.querySelector('#secs .cap__sec img, #secs .is-failed'), null, { timeout: 60000 });
+  await tallSettled(popup, 60000);
   {
     const { rows, h } = await rowsWith(popup, [0, 0x50, 0xff]);
     const hdr = bands(rows);
@@ -678,14 +632,13 @@ try {
   await popup.waitForFunction(() => document.querySelector('#primary').getAttribute('aria-disabled') === 'false');
   net.offline = true;
   await popup.click('#primary');
-  await popup.waitForSelector('#note.note--alert:not([hidden])');
-  ok((await text(popup, '#note strong')) === 'Couldn’t reach GitHub.' && (await view(popup)).startsWith('Try again'), 'offline: “Couldn’t reach GitHub.” with Try again');
-  ok((await popup.inputValue('#name')) === 'Example Domain', 'the name is kept');
+  await popup.waitForSelector('#message.strip--alert:not([hidden])');
+  ok((await text(popup, '#message-text')) === 'Couldn’t save. Check your connection and try again.' && (await view(popup)) === 'Try again', `offline: “${await text(popup, '#message-text')}” with Try again`);
   ok((await popup.evaluate(() => document.activeElement.id)) === 'primary' && !(await ringShown(popup, '#primary')), 'the error state focuses Try again with no ring at rest');
   await shot(popup, '05-error-network');
   net.offline = false;
   await popup.click('#primary');
-  await popup.waitForFunction(() => document.querySelector('#primary').textContent.includes('Open in Trove'), null, { timeout: 15000 });
+  await popup.waitForFunction(() => document.querySelector('#popup').dataset.view === 'saved', null, { timeout: 15000 });
   ok(true, 'Try again saves once the connection is back');
   await popup.close();
 
@@ -695,10 +648,10 @@ try {
   await popup.waitForFunction(() => document.querySelector('#primary').getAttribute('aria-disabled') === 'false');
   net.patchDelay = 1500;
   const headBeforeEsc = gh.refs.get(BRANCH);
-  await popup.focus('#folders .chip[role="radio"]:text("Bookmarks")');
+  await popup.focus('#note-toggle');
   await popup.keyboard.press('Meta+Enter');
-  await popup.waitForFunction(() => document.querySelector('#primary').textContent.includes('Saving'));
-  ok(true, '⌘ Enter saves even with a chip focused');
+  await popup.waitForFunction(() => document.querySelector('#popup').dataset.view === 'saving');
+  ok(true, '⌘ Enter saves even with the Note toggle focused');
   await popup.keyboard.press('Escape').catch(() => {});
   await wait(300);
   ok(popup.isClosed(), 'Escape closes the popup while saving');
@@ -715,11 +668,11 @@ try {
   await context.route('https://bg-fail.test/**', (route) => route.fulfill({ contentType: 'text/html', body: longPage('Background failure') }));
   tabId = await visit('https://bg-save.test/');
   popup = await openPopup(tabId);
-  await popup.waitForFunction(() => document.querySelector('#primary').getAttribute('aria-disabled') === 'false' && document.querySelector('#secs .is-loading'), null, { timeout: 20000, polling: 20 });
+  await popup.waitForFunction(() => document.querySelector('#primary').getAttribute('aria-disabled') === 'false' && document.querySelector('#media').dataset.tall === 'loading', null, { timeout: 20000, polling: 20 });
   const headBeforeBg = gh.refs.get(BRANCH);
   await popup.click('#primary');
-  await popup.waitForFunction(() => /Finishing the tall picture/.test(document.querySelector('#done').textContent), null, { timeout: 5000, polling: 20 });
-  ok(true, `Save while the tall picture is coming: “${await text(popup, '#done')}”`);
+  await untilView(popup, 'saving', 5000);
+  ok((await popup.evaluate(() => document.querySelector('#media').dataset.tall)) === 'loading', 'Save while the tall picture is coming: Saving');
   await shot(popup, '02b-saving-while-capturing');
   await popup.keyboard.press('Escape').catch(() => {});
   await wait(300);
@@ -731,14 +684,14 @@ try {
     const e = JSON.parse(gh.blobs.get(gh.fileAt(h, BOOKMARKS_PATH)).content).at(-1);
     const tf = gh.fileAt(h, 'public/previews/bg-save-test-tall.webp');
     ok(h !== headBeforeBg && e.url === 'https://bg-save.test' && e.tall === '/previews/bg-save-test-tall.webp' && Boolean(tf) && /^#[0-9a-f]{6}$/.test(e.edge || ''), `the popup closed mid-capture, and the commit still came with the tall picture and edge ${e.edge} (${gh.commits.get(h).message.split('\n')[0]})`);
-    ok((await extPage.evaluate(() => chrome.action.getBadgeText({}))) === '✓', 'the toolbar badge shows ✓');
+    for (let i = 0; i < 20 && (await iconTitle(tabId)) !== 'Saved to Trove'; i += 1) await wait(100);
+    ok((await iconTitle(tabId)) === 'Saved to Trove' && (await extPage.evaluate(() => chrome.action.getBadgeText({}))) === '', 'saved with the popup closed: that tab’s icon gets the check (no badge text)');
   }
   // The same with GitHub unreachable: the badge shows !, and the next popup on that page
   // shows the error with Try again, which saves what was sent (tall picture included).
   tabId = await visit('https://bg-fail.test/');
   popup = await openPopup(tabId);
-  await popup.waitForFunction(() => document.querySelector('#primary').getAttribute('aria-disabled') === 'false' && document.querySelector('#secs .is-loading'), null, { timeout: 20000, polling: 20 });
-  await popup.click('#types .chip:text-is("Portfolio")');
+  await popup.waitForFunction(() => document.querySelector('#primary').getAttribute('aria-disabled') === 'false' && document.querySelector('#media').dataset.tall === 'loading', null, { timeout: 20000, polling: 20 });
   net.offline = true;
   await popup.click('#primary');
   await popup.keyboard.press('Escape').catch(() => {});
@@ -746,16 +699,16 @@ try {
   ok((await extPage.evaluate(() => chrome.action.getBadgeText({}))) === '!', 'a background save that fails shows ! on the toolbar badge');
   net.offline = false;
   popup = await openPopup(tabId);
-  await popup.waitForSelector('#note.note--alert:not([hidden])', { timeout: 15000 });
-  ok((await text(popup, '#note strong')) === 'Couldn’t reach GitHub.' && (await view(popup)).startsWith('Try again'), 'the next popup on that page shows the error, with Try again');
+  await popup.waitForSelector('#message.strip--alert:not([hidden])', { timeout: 15000 });
+  ok((await text(popup, '#message-text')) === 'Couldn’t save. Check your connection and try again.' && (await view(popup)) === 'Try again', 'the next popup on that page shows the error, with Try again');
   await shot(popup, '05b-error-after-close');
   const headBeforeRetry = gh.refs.get(BRANCH);
   await popup.click('#primary');
-  await popup.waitForFunction(() => document.querySelector('#primary').textContent.includes('Open in Trove'), null, { timeout: 15000 });
+  await popup.waitForFunction(() => document.querySelector('#popup').dataset.view === 'saved', null, { timeout: 15000 });
   {
     const h = gh.refs.get(BRANCH);
     const e = JSON.parse(gh.blobs.get(gh.fileAt(h, BOOKMARKS_PATH)).content).at(-1);
-    ok(h !== headBeforeRetry && e.url === 'https://bg-fail.test' && e.pageType === 'portfolio' && e.tall === '/previews/bg-fail-test-tall.webp' && Boolean(gh.fileAt(h, 'public/previews/bg-fail-test-tall.webp')), 'Try again commits the save as it was sent: its type and tall picture');
+    ok(h !== headBeforeRetry && e.url === 'https://bg-fail.test' && e.pageType === 'landing' && e.tall === '/previews/bg-fail-test-tall.webp' && Boolean(gh.fileAt(h, 'public/previews/bg-fail-test-tall.webp')), 'Try again commits the save as it was sent: its guessed type and tall picture');
   }
   await popup.close();
 
@@ -791,15 +744,13 @@ try {
 
   tabId = await visit(RESAVE[0]);
   popup = await openPopup(tabId);
-  await popup.waitForSelector('#swap-shot', { timeout: 20000 });
+  await untilView(popup, 'already', 20000);
   ok((await tallDone(tabId, RESAVE[0])) === 'ok', 'its tall picture is taken in the background');
-  ok((await text(popup, '#swap-shot')) === 'Use today’s screenshot' && (await popup.getAttribute('#secondary', 'aria-disabled')) === 'true', 'an old bookmark opens as Already saved, with “Use today’s screenshot”');
+  ok((await view(popup)) === 'Update', 'an old bookmark opens as Already in Trove, with Update');
   // The owner looks at it for a while: Chrome stops the idle worker.
   await stopWorker();
-  await popup.click('#swap-shot');
-  ok((await popup.getAttribute('#secondary', 'aria-disabled')) === 'false', '“Use today’s screenshot” wakes Save changes');
   let headBefore = gh.refs.get(BRANCH);
-  await popup.click('#secondary');
+  await popup.click('#primary');
   await popup.close();
   for (let i = 0; i < 100 && gh.refs.get(BRANCH) === headBefore; i += 1) await wait(200);
   {
@@ -816,27 +767,26 @@ try {
   // The popup says it was not saved (no endless Saving), and Try again sends it again.
   tabId = await visit(RESAVE[1]);
   popup = await openPopup(tabId);
-  await popup.waitForSelector('#swap-shot', { timeout: 20000 });
+  await untilView(popup, 'already', 20000);
   await tallDone(tabId, RESAVE[1]);
-  await popup.click('#swap-shot');
   let release;
   net.holdPatch = new Promise((r) => (release = r));
   net.patchSeen = false;
   net.abortPatch = true;
   headBefore = gh.refs.get(BRANCH);
-  await popup.click('#secondary');
+  await popup.click('#primary');
   for (let i = 0; i < 100 && !net.patchSeen; i += 1) await wait(100);
   await stopWorker();
   release();
   net.holdPatch = null;
   await wait(300);
   net.abortPatch = false;
-  await popup.waitForSelector('#note.note--alert:not([hidden])', { timeout: 15000 });
-  ok(gh.refs.get(BRANCH) === headBefore && (await text(popup, '#note strong')) === 'Not saved to GitHub.' && (await view(popup)).startsWith('Try again'), `cut off mid-save: “${await text(popup, '#note')}”, with Try again`);
+  await popup.waitForSelector('#message.strip--alert:not([hidden])', { timeout: 15000 });
+  ok(gh.refs.get(BRANCH) === headBefore && (await text(popup, '#message-text')).startsWith('Not saved to GitHub.') && (await view(popup)) === 'Try again', `cut off mid-save: “${await text(popup, '#message-text')}”, with Try again`);
   ok((await badgeText()) === '!', 'and the toolbar badge shows !');
   await shot(popup, '05c-error-interrupted');
   await popup.click('#primary');
-  await popup.waitForFunction(() => document.querySelector('#primary').textContent.includes('Open in Trove'), null, { timeout: 30000 });
+  await popup.waitForFunction(() => document.querySelector('#popup').dataset.view === 'saved', null, { timeout: 30000 });
   {
     const h = gh.refs.get(BRANCH);
     const e = entryAt(h, RESAVE[1]);
@@ -850,12 +800,12 @@ try {
   // the owner opens the popup on another page: the ! used to go and the error with it.
   tabId = await visit(RESAVE[0]);
   popup = await openPopup(tabId);
-  await popup.waitForSelector('.badge--quiet:not([hidden])', { timeout: 20000 });
-  await popup.click('#edit-fields');
-  await popup.fill('#name', 'Resave renamed');
+  await untilView(popup, 'already', 20000);
+  await popup.click('#note-toggle');
+  await popup.keyboard.type('Second look');
   net.holdPatch = new Promise((r) => (release = r));
   net.patchSeen = false;
-  await popup.click('#secondary');
+  await popup.click('#primary');
   for (let i = 0; i < 100 && !net.patchSeen; i += 1) await wait(100);
   await popup.close();
   await wait(300);
@@ -872,24 +822,24 @@ try {
   await popup.waitForFunction(() => document.querySelector('#primary').getAttribute('aria-disabled') === 'false', null, { timeout: 20000 });
   await wait(500);
   const title = await extPage.evaluate(() => chrome.action.getTitle({}));
-  ok((await badgeText()) === '!' && /Resave renamed/.test(title), `the ! stays after a popup on another page and a worker restart (“${title}”)`);
+  ok((await badgeText()) === '!' && /Old resave\.test/.test(title), `the ! stays after a popup on another page and a worker restart (“${title}”)`);
   await popup.close();
   tabId = await visit(RESAVE[0]); // (the one test tab went to example.com)
   popup = await openPopup(tabId);
-  await popup.waitForSelector('#note.note--alert:not([hidden])', { timeout: 15000 });
-  ok((await text(popup, '#note strong')) === 'Couldn’t reach GitHub.' && (await view(popup)).startsWith('Try again'), 'the popup on that page still shows the error after the worker restarted');
+  await popup.waitForSelector('#message.strip--alert:not([hidden])', { timeout: 15000 });
+  ok(/^Couldn’t (save|reach GitHub)/.test(await text(popup, '#message-text')) && (await view(popup)) === 'Try again', `the popup on that page still shows the error after the worker restarted (“${await text(popup, '#message-text')}”)`);
   headBefore = gh.refs.get(BRANCH);
   await popup.click('#primary');
-  await popup.waitForFunction(() => document.querySelector('#primary').textContent.includes('Open in Trove'), null, { timeout: 30000 });
-  ok(gh.refs.get(BRANCH) !== headBefore && entryAt(gh.refs.get(BRANCH), RESAVE[0]).name === 'Resave renamed' && (await badgeText()) !== '!', 'Try again saves it and the ! goes');
+  await popup.waitForFunction(() => document.querySelector('#popup').dataset.view === 'saved', null, { timeout: 30000 });
+  ok(gh.refs.get(BRANCH) !== headBefore && (entryAt(gh.refs.get(BRANCH), RESAVE[0]).notes || []).some((n) => n.text === 'Second look') && (await badgeText()) !== '!', 'Try again saves it and the ! goes');
   await popup.close();
 
   // Wrong token.
   await extPage.evaluate(() => chrome.storage.local.set({ token: 'github_pat_WRONG' }));
   tabId = await visit('https://stripe.com');
   popup = await openPopup(tabId);
-  await popup.waitForSelector('#note.note--alert:not([hidden])');
-  ok((await text(popup, '#note strong')) === 'GitHub didn’t accept the token.' && (await view(popup)).startsWith('Fix token'), 'wrong token: “GitHub didn’t accept the token.” with Fix token');
+  await popup.waitForSelector('#message.strip--alert:not([hidden])');
+  ok(/^GitHub didn’t accept the token/.test(await text(popup, '#message-text')) && (await view(popup)) === 'Fix token', `wrong token: “${await text(popup, '#message-text')}” with Fix token`);
   ok(!(await ringShown(popup, '#primary')), 'the token error focuses Fix token with no ring at rest');
   await shot(popup, '06-error-token');
   await popup.close();
@@ -898,8 +848,9 @@ try {
   await site.goto('about:blank');
   // (same tab as before: site is one tab that keeps navigating)
   popup = await openPopup(tabId);
-  await popup.waitForFunction(() => document.querySelector('#primary').textContent.includes('Close'));
-  ok((await text(popup, '.name--static')) === 'Nothing to save here', 'about:blank: Nothing to save here');
+  await untilView(popup, 'blocked');
+  ok((await text(popup, '#shot-title')) === 'Trove can’t save this page' && (await popup.getAttribute('#primary', 'aria-disabled')) === 'true', 'about:blank: Trove can’t save this page, Save faded');
+  await shot(popup, '09-cant-save');
   await popup.close();
 
   // ---- config.local.json (dummy values only) ----
@@ -908,32 +859,32 @@ try {
   writeFileSync(configFile, JSON.stringify({ token: TOKEN, repo: 'fahmiauliya/Trove', branch: BRANCH }));
   tabId = await visit('https://example.org');
   popup = await openPopup(tabId);
-  await popup.waitForFunction(() => document.querySelector('#primary').getAttribute('aria-disabled') === 'false' || document.querySelector('#primary').textContent.includes('Open setup'));
-  ok((await view(popup)).startsWith('Save to Trove') && (await text(popup, '#site')).includes(BRANCH), 'config.local.json present: straight to Ready on its branch, no setup');
+  await popup.waitForFunction(() => document.querySelector('#primary').getAttribute('aria-disabled') === 'false' || document.querySelector('#popup').dataset.view === 'setup');
+  ok((await view(popup)) === 'Save' && (await text(popup, '#site')).includes(BRANCH), 'config.local.json present: straight to Ready on its branch, no setup');
   await popup.close();
   // File values win over stored options (a wrong stored token and another branch).
   await extPage.evaluate(() => chrome.storage.local.set({ token: 'github_pat_WRONG', branch: 'stored-branch' }));
   popup = await openPopup(tabId);
-  await popup.waitForFunction(() => document.querySelector('#primary').getAttribute('aria-disabled') === 'false' || document.querySelector('#note:not([hidden])'));
-  ok((await view(popup)).startsWith('Save to Trove') && (await text(popup, '#site')).includes(BRANCH), 'the file token and branch win over the stored ones');
+  await popup.waitForFunction(() => document.querySelector('#primary').getAttribute('aria-disabled') === 'false' || document.querySelector('#message:not([hidden])'));
+  ok((await view(popup)) === 'Save' && (await text(popup, '#site')).includes(BRANCH), 'the file token and branch win over the stored ones');
   await popup.close();
   // A wrong token in the file: Fix token, naming the file.
   writeFileSync(configFile, JSON.stringify({ token: 'github_pat_WRONG_IN_FILE', branch: BRANCH }));
   popup = await openPopup(tabId);
-  await popup.waitForSelector('#note.note--alert:not([hidden])');
-  ok((await view(popup)).startsWith('Fix token') && (await text(popup, '#note')).includes('extension/config.local.json'), `wrong token in the file: “${await text(popup, '#note')}”`);
+  await popup.waitForSelector('#message.strip--alert:not([hidden])');
+  ok((await view(popup)) === 'Fix token' && (await text(popup, '#message-text')).includes('extension/config.local.json'), `wrong token in the file: “${await text(popup, '#message-text')}”`);
   await shot(popup, '06b-error-token-file');
   await popup.close();
   // Bad JSON counts as no file: back to the stored settings (here none, so setup).
   await extPage.evaluate(() => chrome.storage.local.clear());
   writeFileSync(configFile, '{ "token": ');
   popup = await openPopup(tabId);
-  await popup.waitForFunction(() => document.querySelector('#primary').textContent.includes('Open setup'));
+  await popup.waitForFunction(() => document.querySelector('#popup').dataset.view === 'setup');
   ok(true, 'bad JSON in config.local.json is ignored (setup screen, no crash)');
   await popup.close();
   rmSync(configFile);
   popup = await openPopup(tabId);
-  await popup.waitForFunction(() => document.querySelector('#primary').textContent.includes('Open setup'));
+  await popup.waitForFunction(() => document.querySelector('#popup').dataset.view === 'setup');
   ok(true, 'no file and no stored token: the setup screen as before');
   await popup.close();
 

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Save to Trove",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "description": "Save the current site to Trove's Bookmarks tab: link, title, screenshot, folder and tags, committed to the Trove repo on GitHub.",
   "action": {
     "default_title": "Save to Trove",
@@ -24,13 +24,20 @@
   "options_page": "options.html",
   "content_scripts": [
     {
-      "matches": ["https://trove-collection.vercel.app/*", "http://127.0.0.1/*", "http://localhost/*"],
-      "js": ["trove-page.js"],
+      "matches": [
+        "https://trove-collection.vercel.app/*",
+        "http://127.0.0.1/*",
+        "http://localhost/*"
+      ],
+      "js": [
+        "trove-page.js"
+      ],
       "run_at": "document_idle"
     }
   ],
   "permissions": [
     "activeTab",
+    "favicon",
     "notifications",
     "scripting",
     "storage"

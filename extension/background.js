@@ -11,10 +11,10 @@
 // Saves: the popup first writes the save to chrome.storage (lib/saves.js); that write
 // wakes this worker, which runs it, so it happens even when the popup is closed at
 // once and this worker had been stopped. The popup then sends { type: 'save', … } and
-// gets the answer if it is still open. Either way the toolbar badge shows ✓ or !. A
-// save that did not reach GitHub stays in storage, pictures included: the badge stays
-// at ! and a notification names it until it is saved, and the next popup on that page
-// shows the error with Try again. A save cut off because Chrome stopped this worker
+// gets the answer if it is still open. A saved page's tab gets the check on its icon;
+// a failed save puts ! on the toolbar badge. A save that did not reach GitHub stays in
+// storage, pictures included: the badge stays at ! and a notification names it until
+// it is saved, and the next popup on that page shows the error with Try again. A save cut off because Chrome stopped this worker
 // is found by the next worker and counts as failed too.
 
 import { normalizeUrl, planSave, planUpdate } from './lib/core.js';
@@ -23,6 +23,7 @@ import { createSaveLog, savedEntry, tallForSave } from './lib/saves.js';
 import { getSettings } from './lib/settings.js';
 import { shootTall } from './lib/tall.js';
 import { listenForNotes, withPopupNote } from './lib/notes.js';
+import { addSaved, applyIcon } from './lib/saved-icon.js';
 
 const pending = new Map(); // normalised URL → Promise of the save result
 const talls = new Map(); // tab id → { url, status, k, n, webp, error, promise }
@@ -107,12 +108,38 @@ async function badge(text, color) {
   try {
     await chrome.action.setBadgeBackgroundColor({ color });
     await chrome.action.setBadgeText({ text });
-    // The ✓ goes after 4 s, unless a ! has taken its place since.
-    if (text === '✓') setTimeout(async () => {
-      if ((await chrome.action.getBadgeText({}).catch(() => '')) === '✓') chrome.action.setBadgeText({ text: '' }).catch(() => {});
-    }, 4000);
   } catch {}
 }
+
+// ---- the check on the icon (Extension v3) ------------------------------------------
+// A tab showing a page that is in Trove gets the icon with a check and the tooltip
+// "Saved to Trove" (lib/saved-icon.js). Without the "tabs" permission this worker does
+// not see where a tab goes, so the check is set when a save lands or a popup finds the
+// page already in Trove, and taken off when that tab loads another page.
+const MARKED = 'troveCheckedTabs';
+const session = chrome.storage.session || chrome.storage.local;
+async function markedTabs() {
+  const got = await session.get({ [MARKED]: [] }).catch(() => ({}));
+  return new Set(Array.isArray(got[MARKED]) ? got[MARKED] : []);
+}
+async function setChecked(tabId, saved) {
+  if (!Number.isInteger(tabId) || tabId < 0) return;
+  const tabs = await markedTabs();
+  if (saved) tabs.add(tabId);
+  else if (!tabs.delete(tabId)) return; // never checked: nothing to take off
+  await session.set({ [MARKED]: [...tabs] }).catch(() => {});
+  await applyIcon(chrome.action, tabId, saved).catch(() => {});
+}
+chrome.tabs.onUpdated.addListener((tabId, info) => {
+  // Another page (or a reload) in a checked tab: back to the plain icon until a popup
+  // on it finds it in Trove again.
+  if (info.status === 'loading') setChecked(tabId, false);
+});
+chrome.tabs.onRemoved.addListener((tabId) => {
+  markedTabs().then((tabs) => {
+    if (tabs.delete(tabId)) session.set({ [MARKED]: [...tabs] }).catch(() => {});
+  });
+});
 
 const nameOf = (req) => req?.name || req?.url || 'A bookmark';
 
@@ -182,8 +209,9 @@ function save(req) {
       await log.done(key).catch(() => {});
       chrome.notifications?.clear(`trove-failed:${req.url}`).catch(() => {});
       await showFailures();
-      // Another page's failed save keeps its !.
-      if (!(await log.failures().catch(() => [])).length) await badge('✓', '#1a7f37');
+      // The page is in Trove now: its tab's icon gets the check.
+      await addSaved(chrome.storage.local, req.url).catch(() => {});
+      await setChecked(req.tabId, true);
       return r;
     })
     .catch(async (err) => {
@@ -282,11 +310,13 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
       reply(tallState(tallFor(msg.tabId, msg.url)));
       return false;
     case 'opened':
-      // The ✓ goes when a popup opens; a ! stays while a save is still to be tried again.
-      showFailures().then(async () => {
-        if ((await chrome.action.getBadgeText({})) === '✓') await chrome.action.setBadgeText({ text: '' });
-      }).catch(() => {});
+      // A ! stays while a save is still to be tried again.
+      showFailures().catch(() => {});
       return false;
+    case 'saved-here':
+      // A popup found its page already in Trove.
+      setChecked(msg.tabId, true).then(() => reply(true));
+      return true;
     default:
       return false;
   }

@@ -61,81 +61,12 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   box-shadow: inset 0 1px 1px var(--glass-hi), inset 0 -1px 1px var(--ink-05), 0 0 0 .5px var(--ink-08), 0 6px 20px var(--ink-08), 0 1px 3px var(--ink-06);
 }
 
-/* The popup: 360px, Chrome caps the height at 600px */
-.popup { width: 360px; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-3) var(--space-4) var(--space-4); }
-.bar { display: flex; align-items: center; gap: var(--space-2); height: 36px; }
-.disc { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 36px; height: 36px; border-radius: 50%; color: var(--text); transition: background-color var(--ease-hover), transform 120ms ease; }
-.disc img { width: 22px; height: 22px; border-radius: 6px; display: block; }
-.disc svg { width: 16px; height: 16px; }
-button.disc:hover { background: var(--glass-hover); }
-button.disc:active { transform: scale(.96); }
-button.disc:disabled { opacity: .5; cursor: default; }
-.bar__site { flex: 1 1 auto; min-width: 0; font-size: var(--text-xs); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-/* The card: the same tile the bookmark becomes in Trove */
-.card { position: relative; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-md); background: var(--surface); min-width: 0; transition: opacity var(--ease-hover); }
-.card__tags { display: flex; flex-wrap: wrap; gap: var(--space-1); min-height: 22px; padding-right: 76px; }
-.tag { display: inline-flex; align-items: center; gap: 2px; height: 22px; padding: 0 var(--space-2); border: 1px solid var(--white); border-radius: var(--radius-pill); background: var(--white); font-size: var(--text-xs); line-height: 1; color: var(--muted); white-space: nowrap; transition: color var(--ease-hover), border-color var(--ease-hover); }
-button.tag:hover { color: var(--text); border-color: var(--line); }
-button.tag:active { background: var(--surface-hover); }
-.tag svg { width: 10px; height: 10px; opacity: .6; }
-.card__media { position: relative; display: flex; justify-content: center; padding: var(--space-2) 0; }
-/* On the screenshot when it still looks like a loading screen after the retries. */
-/* 6px in from the image's sides: the text then fits both sentences in two lines. */
-.shot-hint { position: absolute; left: calc(12.5% + 6px); right: calc(12.5% + 6px); bottom: calc(var(--space-2) * 2); display: flex; align-items: center; gap: var(--space-2); padding: 6px var(--space-2) 6px var(--space-2); border-radius: var(--radius-sm); }
-.shot-hint__text { flex: 1; min-width: 0; margin: 0; font-size: var(--text-xs); line-height: 1.35; color: var(--text); text-wrap: pretty; } /* two lines, no lone last word */
-/* A button on the glass: 28px tall with a ~40px hit area (::before) that doesn't grow the note.
-   The note's 8px right padding leaves room for the 2px ring at 2px offset. While a retake
-   runs the label stays "Retake" and the chip dims, so its width never changes. */
-.shot-hint .shot-hint__retake { position: relative; height: 28px; padding: 0 var(--space-3); background: var(--surface-hover); color: var(--text); font-size: var(--text-xs); transition: background-color var(--ease-hover), opacity 120ms ease; }
-.shot-hint .shot-hint__retake::before { content: ""; position: absolute; inset: -6px; }
-.shot-hint .shot-hint__retake:hover { background: var(--line); }
-.shot-hint .shot-hint__retake:active { background-color: var(--line); background-image: linear-gradient(var(--ink-05), var(--ink-05)); }
-.shot-hint .shot-hint__retake[aria-disabled="true"] { cursor: default; background: var(--surface); opacity: .6; }
-/* Motion: transform and opacity only. The note rises in, fades out; a retake crossfades the screenshot. */
-.shot-hint--in { animation: shot-hint-in 160ms ease-out both; }
-.shot-hint--out { animation: fade-out 120ms ease both; pointer-events: none; }
-.shot-fade { position: absolute; pointer-events: none; }
-@keyframes shot-hint-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-@keyframes fade-out { from { opacity: 1; } to { opacity: 0; } }
-.card__media img { width: 75%; aspect-ratio: 571 / 300; object-fit: cover; object-position: top; border-radius: var(--radius-sm); box-shadow: 0 1px 2px var(--ink-06), 0 8px 24px var(--ink-10); display: block; }
-.card__media--empty { aspect-ratio: 571 / 300; width: 75%; margin: 0 auto; border-radius: var(--radius-sm); background: var(--surface-hover); }
-.name { display: block; height: 28px; margin: 0 calc(var(--space-2) * -1); padding: 0 var(--space-2); width: calc(100% + 16px); border: 1px solid transparent; border-bottom-color: var(--faint); border-radius: 6px; background: transparent; font-size: var(--text-md); font-weight: 500; transition: border-color var(--ease-hover), background-color var(--ease-hover); }
-input.name:hover { border-color: var(--faint); background: var(--white); }
-input.name:focus-visible { outline: none; border-color: var(--text); background: var(--white); }
-input.name:disabled { color: var(--muted); }
-.name--static { display: flex; align-items: center; border: 0; background: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.card__path { margin-top: calc(var(--space-2) * -1); font-size: var(--text-xs); color: var(--chip-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.card__path--wrap { white-space: normal; }
-.badge { position: absolute; top: var(--space-4); right: var(--space-4); display: inline-flex; align-items: center; gap: var(--space-1); height: 22px; padding: 0 var(--space-2); border-radius: var(--radius-pill); background: var(--text); color: var(--white); font-size: var(--text-xs); }
-.badge svg { width: 12px; height: 12px; }
-.badge--quiet { background: var(--white); color: var(--text); box-shadow: 0 0 0 1px var(--line); }
-
-/* Fields */
-.field { display: flex; flex-direction: column; gap: var(--space-2); }
-.field__label { font-size: var(--text-xs); color: var(--muted); }
-.row { display: flex; flex-wrap: wrap; gap: var(--space-1); }
-.row--scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: calc(var(--space-4) * -1); padding-right: var(--space-6); -webkit-mask-image: linear-gradient(to right, #000 80%, transparent); mask-image: linear-gradient(to right, #000 80%, transparent); }
-.row--scroll::-webkit-scrollbar { display: none; }
+/* Shared with the options page */
 .chip { display: inline-flex; align-items: center; gap: var(--space-1); flex: none; height: 28px; padding: 0 var(--space-3); border-radius: var(--radius-pill); background: var(--surface); font-size: var(--text-sm); color: var(--chip-text); white-space: nowrap; transition: background-color var(--ease-hover), color var(--ease-hover); }
 .chip:hover { background: var(--surface-hover); color: var(--text); }
 .chip:active { background: var(--line); }
 .chip[aria-pressed="true"], .chip[aria-checked="true"] { background: var(--text); color: var(--white); }
 .chip svg { width: 12px; height: 12px; flex: none; }
-.chip--add { background: var(--white); box-shadow: inset 0 0 0 1px var(--faint); }
-.chip--add:focus-within { box-shadow: inset 0 0 0 2px var(--text); }
-.chip input { width: 88px; border: 0; background: transparent; outline: none; font-size: var(--text-sm); color: var(--text); }
-.chip input:focus-visible { outline: 2px solid transparent; }
-.chip input::placeholder { color: var(--faint); }
-.chip--typing { box-shadow: inset 0 0 0 1px var(--text); color: var(--text); }
-/* A folder with folders inside: the chip and its step-in chevron are one pill */
-.chip-pair { display: inline-flex; flex: none; border-radius: var(--radius-pill); }
-.chip-pair .chip:first-child { border-radius: var(--radius-pill) 0 0 var(--radius-pill); padding-right: var(--space-2); }
-.chip-pair .chip--step { border-radius: 0 var(--radius-pill) var(--radius-pill) 0; padding: 0 var(--space-2) 0 6px; box-shadow: inset 1px 0 0 var(--seam); }
-.chip-pair .chip--step svg { width: 12px; height: 12px; }
-.chip-pair .chip--step[data-on="true"] { background: var(--text); color: var(--white); box-shadow: inset 1px 0 0 var(--on-dark-30); }
-.chip--back { background: var(--white); box-shadow: inset 0 0 0 1px var(--line); color: var(--text); max-width: 200px; }
-.chip--back span { overflow: hidden; text-overflow: ellipsis; }
 
 /* Actions */
 .actions { display: flex; gap: var(--space-2); }
@@ -151,15 +82,8 @@ input.name:disabled { color: var(--muted); }
 .button svg { width: 14px; height: 14px; }
 kbd { font-family: var(--mono); font-size: var(--text-xs); line-height: 1; padding: var(--space-1); border-radius: 4px; background: var(--on-dark-16); color: inherit; }
 .button--light kbd { background: var(--white); }
-.hint { margin: calc(var(--space-2) * -1) 0 0; text-align: center; font-size: var(--text-xs); color: var(--muted); }
-
-/* Saving */
-.is-busy .card__tags, .is-busy .name, .is-busy .card__path { opacity: .72; }
 .spinner { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--on-dark-30); border-top-color: var(--white); animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.progress { height: 2px; border-radius: 2px; background: var(--surface); overflow: hidden; margin-top: calc(var(--space-2) * -1); }
-.progress span { display: block; height: 100%; width: 40%; background: var(--text); border-radius: inherit; animation: slide 1.2s ease-in-out infinite; }
-@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 
 /* Messages */
 .note { display: flex; gap: var(--space-3); align-items: flex-start; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--surface); font-size: var(--text-sm); }
@@ -177,8 +101,6 @@ kbd { font-family: var(--mono); font-size: var(--text-xs); line-height: 1; paddi
 .note span { color: var(--chip-text); }
 .note--alert svg { color: var(--alert); }
 .note--ok svg { color: var(--ok); }
-.done-line { margin: 0; font-size: var(--text-sm); color: var(--muted); }
-.done-line strong { color: var(--text); font-weight: 500; }
 
 /* Options page */
 .options-page { min-height: 100vh; display: grid; place-items: start center; padding: 48px 16px; background: var(--surface); }
@@ -201,76 +123,121 @@ kbd { font-family: var(--mono); font-size: var(--text-xs); line-height: 1; paddi
 .pair label { font-size: var(--text-xs); color: var(--muted); }
 .pair .input { margin-top: var(--space-1); }
 
-/* State changes: the message line and actions crossfade; the Saved badge pops in.
-   The card and screenshot stay still. */
 .fade-in { animation: fade-in 150ms ease both; }
 .pop-in { animation: pop-in 200ms ease both; }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes pop-in { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
 
+/* ---------- The popup (Extension v3) ---------- */
+/* On the screenshot when it still looks like a loading screen after the retries. */
+/* 6px in from the image's sides: the text then fits both sentences in two lines. */
+.shot-hint { position: absolute; left: calc(12.5% + 6px); right: calc(12.5% + 6px); bottom: calc(var(--space-2) * 2); display: flex; align-items: center; gap: var(--space-2); padding: 6px var(--space-2) 6px var(--space-2); border-radius: var(--radius-sm); }
+.shot-hint__text { flex: 1; min-width: 0; margin: 0; font-size: var(--text-xs); line-height: 1.35; color: var(--text); text-wrap: pretty; } /* two lines, no lone last word */
+/* A button on the glass: 28px tall with a ~40px hit area (::before) that doesn't grow the note.
+   The note's 8px right padding leaves room for the 2px ring at 2px offset. While a retake
+   runs the label stays "Retake" and the chip dims, so its width never changes. */
+.shot-hint .shot-hint__retake { position: relative; height: 28px; padding: 0 var(--space-3); background: var(--surface-hover); color: var(--text); font-size: var(--text-xs); transition: background-color var(--ease-hover), opacity 120ms ease; }
+.shot-hint .shot-hint__retake::before { content: ""; position: absolute; inset: -6px; }
+.shot-hint .shot-hint__retake:hover { background: var(--line); }
+.shot-hint .shot-hint__retake:active { background-color: var(--line); background-image: linear-gradient(var(--ink-05), var(--ink-05)); }
+.shot-hint .shot-hint__retake[aria-disabled="true"] { cursor: default; background: var(--surface); opacity: .6; }
+/* Motion: transform and opacity only. The note rises in, fades out; a retake crossfades the screenshot. */
+.shot-hint--in { animation: shot-hint-in 160ms ease-out both; }
+.shot-hint--out { animation: fade-out 120ms ease both; pointer-events: none; }
+.shot-fade { position: absolute; pointer-events: none; }
+@keyframes shot-hint-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes fade-out { from { opacity: 1; } to { opacity: 0; } }
+/* Discs (the options page head; the popup's settings button) */
+.disc { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 36px; height: 36px; border-radius: 50%; color: var(--text); transition: background-color var(--ease-hover), transform 120ms ease; }
+.disc img { width: 22px; height: 22px; border-radius: 6px; display: block; }
+button.disc:hover { background: var(--glass-hover); }
+button.disc:active { transform: scale(.96); }
+button.disc:disabled { opacity: .5; cursor: default; }
+
+/* 360 wide, 10px all round, 12px between the parts (Figma "Extension v3", Popup).
+   Chrome draws the popup's own frame, so the page itself has no radius or shadow. */
+.popup { width: 360px; display: flex; flex-direction: column; gap: var(--space-3); padding: 10px; }
+
+/* Top bar: the site's icon (flat), its address, the settings button */
+.bar { display: flex; align-items: center; gap: var(--space-2); min-height: 32px; padding-left: var(--space-1); }
+.bar__icon { flex: none; width: 20px; height: 20px; border-radius: 5px; object-fit: contain; }
+.bar__site { flex: 1 1 auto; min-width: 0; font-size: var(--text-xs); line-height: 21px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Raised/Glass, 32px */
+.bar .disc { width: 32px; height: 32px; border-radius: var(--radius-lg); background: linear-gradient(180deg, #ffffff 0%, #f3f3f3 100%); box-shadow: inset 0 1px 1px var(--glass-hi), inset 0 -1px 1px var(--ink-05), 0 0 0 .5px var(--ink-08), 0 1px 3px var(--ink-06); }
+.bar .disc img { width: 16px; height: 16px; border-radius: 0; }
+.bar .disc:hover { background: linear-gradient(180deg, #ffffff 0%, #ededed 100%); }
+
+/* The screenshot fills the card: 340 × 156, 8px radius */
+.shot { position: relative; height: 156px; overflow: hidden; border-radius: var(--radius-sm); background: var(--surface-hover); }
+.shot > img#shot { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.shot__empty { position: absolute; inset: 0; background: var(--surface-hover); }
+.is-loading .shot__empty { background: linear-gradient(90deg, var(--surface-hover) 25%, var(--line) 50%, var(--surface-hover) 75%); background-size: 200% 100%; animation: shimmer 1.2s linear infinite; }
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+/* "Trove can't save this page" and the first-time message sit in the middle of the grey card */
+.shot__msg { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-1); padding: 0 var(--space-5); text-align: center; color: #000; }
+.shot__msg p { margin: 0; }
+.shot__title { font-size: var(--text-sm); line-height: 20px; font-weight: 500; }
+.shot__body { font-size: var(--text-xs); line-height: 18px; opacity: .6; text-wrap: pretty; }
+/* Popup/Status badge, State=Saved: on the picture's corner */
+.badge { position: absolute; top: var(--space-2); right: var(--space-2); display: inline-flex; align-items: center; gap: var(--space-1); height: 22px; padding: 0 var(--space-2); border-radius: var(--radius-pill); background: var(--text); color: var(--white); font-size: var(--text-xs); line-height: 18px; font-weight: 500; }
+.badge img { width: 12px; height: 12px; display: block; }
+.shot .shot-hint { left: var(--space-2); right: var(--space-2); bottom: var(--space-2); }
+
+/* Extension/Note box: a grey rounded box, the Note toggle on the left, Save on the right */
+.notebox { display: flex; flex-direction: column; gap: 10px; padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3); border-radius: var(--radius-lg); background: var(--surface); }
+.notebox--on { padding-top: var(--space-3); }
+.notebox textarea { display: block; width: 100%; min-height: 20px; max-height: 60px; padding: 0 var(--space-2) 0 0; border: 0; outline: none; resize: none; background: transparent; font: inherit; font-size: var(--text-sm); line-height: 20px; color: var(--text); field-sizing: content; }
+.notebox textarea::placeholder { color: var(--faint); }
+.notebox textarea:focus-visible { outline: 2px solid transparent; }
+.notebox textarea:disabled { color: var(--text); }
+.notebox__foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.notebox__actions { display: flex; align-items: center; gap: var(--space-2); }
+.notebox__count { font-size: var(--text-sm); line-height: 20px; color: var(--faint); font-variant-numeric: tabular-nums; }
+
+/* Toggle: the design's two states (Toggle/Off, Toggle/On) */
+.toggle { display: inline-flex; align-items: center; gap: var(--space-2); height: 24px; border-radius: var(--radius-pill); font-size: var(--text-sm); line-height: 20px; color: var(--faint); transition: color var(--ease-hover); }
+.toggle[aria-checked="true"] { color: var(--text); }
+.toggle:hover { color: var(--text); }
+.toggle[aria-disabled="true"] { cursor: default; }
+.toggle[aria-disabled="true"][aria-checked="false"], .toggle[aria-disabled="true"][aria-checked="false"]:hover { color: var(--faint); }
+.toggle__track { position: relative; flex: none; width: 28px; height: 16px; }
+.toggle__track img { position: absolute; display: block; max-width: none; transition: opacity var(--ease-hover); }
+.toggle__off { inset: 0; }
+/* The on state's file carries its shadow: 30 × 18, one unit out on the left. */
+.toggle__on { left: -1px; top: 0; opacity: 0; }
+.toggle[aria-checked="true"] .toggle__off { opacity: 0; }
+.toggle[aria-checked="true"] .toggle__on { opacity: 1; }
+
+/* Save: a 24px pill. Raised/Dark; Saving fills from the left; Saved turns to Raised/Glass with a tick. */
+.pill { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 24px; padding: 0 var(--space-3); overflow: hidden; border-radius: var(--radius-pill); background: linear-gradient(180deg, #2e2e2e 0%, #111111 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 1px 1px rgba(0, 0, 0, .1), 0 1px 2px -1px rgba(0, 0, 0, .15); color: var(--white); font-size: var(--text-xs); line-height: 14px; white-space: nowrap; transition: opacity var(--ease-hover), transform 120ms ease; }
+.pill:hover { background: linear-gradient(180deg, #3a3a3a 0%, #1c1c1c 100%); }
+.pill:active { transform: scale(.97); }
+.pill[aria-disabled="true"] { cursor: default; transform: none; }
+.pill--off { opacity: .35; }
+.pill--off:hover { background: linear-gradient(180deg, #2e2e2e 0%, #111111 100%); }
+.pill__label, .pill__icon { position: relative; }
+.pill__icon { display: none; width: 12px; height: 12px; }
+.pill__fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: rgba(255, 255, 255, .22); }
+.pill--saving .pill__fill { animation: fill 6s cubic-bezier(.2, .7, .3, 1) forwards; }
+@keyframes fill { from { width: 8%; } to { width: 92%; } }
+.pill--saved, .pill--saved:hover { background: linear-gradient(180deg, #ffffff 0%, #f3f3f3 100%); box-shadow: inset 0 1px 1px var(--glass-hi), inset 0 -1px 1px var(--ink-05), 0 0 0 .5px var(--ink-08), 0 1px 3px var(--ink-06); color: var(--text); }
+.pill--saved .pill__icon { display: block; }
+.pill--saved .pill__fill { display: none; }
+
+/* The line under the popup: Already in Trove, or why a save did not work.
+   In Figma it floats 8px under the popup; a Chrome popup can't draw outside itself,
+   so it is the popup's last part. */
+.strip { display: flex; align-items: flex-start; gap: var(--space-2); padding: 10px 14px; border-radius: 14px; background: var(--white); box-shadow: 0 0 0 .5px var(--ink-08), 0 1px 3px var(--ink-06); font-size: var(--text-xs); line-height: 18px; color: var(--chip-text); }
+.strip__text { flex: 1; min-width: 0; margin: 0; text-wrap: pretty; }
+.strip__link { flex: none; font-size: var(--text-xs); line-height: 18px; font-weight: 500; color: var(--chip-text); border-radius: 4px; transition: color var(--ease-hover); }
+.strip__link:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.strip--alert { background: #fff2f0; box-shadow: none; color: #d92e21; }
+.strip--alert .strip__link { color: #d92e21; }
+
 @media (prefers-reduced-motion: reduce) {
   .fade-in, .pop-in { animation: none; }
   .shot-hint--in { animation-name: fade-in; }
-  .spinner, .progress span { animation: none; }
-  .progress span { width: 100%; opacity: .4; }
-  .button, .disc, .chip, .tag, .name, .card { transition: none; }
+  .spinner, .is-loading .shot__empty { animation: none; }
+  .pill--saving .pill__fill { animation: none; width: 60%; }
+  .button, .disc, .chip, .pill, .toggle, .toggle__track img { transition: none; }
 }
-
-/* ---------- Bookmarks v2: page type and the three captures ----------
-   Height budget: 8px between blocks, 12px inside the card, 4px between a label and
-   its row, so the tallest state (long name and address, a failed section, all 13
-   types open) is 556px, 44px under Chrome's 600px popup limit. */
-.popup { gap: var(--space-2); }
-.card { padding: var(--space-3); gap: var(--space-2); }
-.card .badge { top: var(--space-3); right: var(--space-3); }
-.field { gap: var(--space-1); }
-.actions { margin-top: var(--space-1); }
-.name { text-overflow: ellipsis; }
-
-/* The top takes two thirds of the width; the two sections stack on the right, as on the tile in Trove. */
-.card__media--cap { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--space-2); padding: 0; }
-.card__media--cap #shot { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: top; }
-.card__media--cap .card__media--empty { width: 100%; aspect-ratio: 16 / 10; }
-.card__media--cap .shot-hint { left: 6px; right: 6px; bottom: 6px; }
-.cap__secs { display: grid; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-2); min-height: 0; }
-.cap__sec { position: relative; display: flex; align-items: center; justify-content: center; gap: var(--space-1); min-height: 0; overflow: hidden; border-radius: 6px; background: var(--white); box-shadow: 0 1px 2px var(--ink-06), 0 6px 16px var(--ink-08); }
-.cap__tall { grid-row: 1 / -1; }
-.card__media .cap__sec img { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; object-fit: cover; object-position: top; border-radius: 0; box-shadow: none; }
-.cap__sec.is-loading { background: linear-gradient(90deg, var(--surface-hover) 25%, var(--line) 50%, var(--surface-hover) 75%); background-size: 200% 100%; box-shadow: none; animation: cap-shimmer 1.2s linear infinite; }
-@keyframes cap-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
-.cap__sec.is-failed, .cap__sec.is-same { background: var(--surface-hover); box-shadow: none; font-size: var(--text-xs); color: var(--chip-text); }
-.cap__sec.is-failed { width: 100%; border: 0; font: inherit; font-size: var(--text-xs); cursor: pointer; transition: background-color var(--ease-hover), color var(--ease-hover); }
-.cap__sec.is-failed:hover { background: var(--line); color: var(--text); }
-.cap__sec.is-failed:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
-.cap__sec.is-failed svg { width: 12px; height: 12px; flex: none; }
-
-/* Page type: three chips and "10 more". */
-.field__label b { font-weight: 400; color: var(--chip-text); }
-.chip--more { background: var(--white); box-shadow: inset 0 0 0 1px var(--line); color: var(--text); }
-.chip--more:hover { background: var(--surface); }
-@media (prefers-reduced-motion: reduce) { .cap__sec.is-loading { animation: none; } }
-
-/* The note box (optional): one line at rest, three while typing. Typing shrinks the
-   screenshot so the popup stays under Chrome's 600px; the saved note sits under the card. */
-.notebox { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--white); box-shadow: inset 0 0 0 1px var(--line); transition: box-shadow var(--ease-hover); }
-.notebox:hover { box-shadow: inset 0 0 0 1px var(--faint); }
-.notebox:focus-within, .notebox--typing { box-shadow: inset 0 0 0 1px var(--text); }
-.notebox svg { flex: none; width: 14px; height: 14px; margin-top: 3px; color: var(--muted); }
-.notebox textarea { flex: 1; min-width: 0; height: 20px; padding: 0; border: 0; outline: none; resize: none; background: transparent; font: inherit; font-size: var(--text-md); line-height: 20px; color: var(--text); }
-.notebox textarea:focus-visible { outline: 2px solid transparent; }
-.notebox textarea::placeholder { color: var(--faint); }
-.notebox textarea:disabled { color: var(--muted); }
-.notebox--typing textarea { height: 60px; }
-.notebox--saved { box-shadow: inset 0 0 0 1px var(--line); }
-.notebox__text { flex: 1; min-width: 0; margin: 0; font-size: var(--text-md); line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.is-busy .notebox { opacity: .72; }
-/* Room for the box (Ready was already 598px with two rows of tags): 8px between the
-   parts, 12px inside the card, and a shorter screenshot row (the top of the page, same
-   width, so the blank-screen note wraps the same). While a note is typed the screenshots
-   shrink to a thumbnail, half as wide. */
-.popup.has-notebox { gap: var(--space-2); }
-.popup.has-notebox .card { padding-top: var(--space-3); padding-bottom: var(--space-3); }
-.popup.has-notebox .card__media--cap #shot, .popup.has-notebox .card__media--cap .card__media--empty { aspect-ratio: 2 / 1; }
-.popup.has-notebox.is-noting .card__media--cap { width: 50%; margin: 0 auto; }
-.popup.has-notebox.is-noting .card__media--cap #shot, .popup.has-notebox.is-noting .card__media--cap .card__media--empty { aspect-ratio: 16 / 10; }
-.popup.has-notebox.is-noting .card__media:not(.card__media--cap) img, .popup.has-notebox.is-noting .card__media:not(.card__media--cap) .card__media--empty { width: 40%; }
