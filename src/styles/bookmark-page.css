@@ -245,6 +245,12 @@
 .bp-pic.is-cropped .bp-shot img {
   border-radius: 0;
 }
+/* The fade ends in plain white, as in Figma: no rounded bottom corners, or their
+   anti-aliased curve shows as a thin line against the white page. */
+.bp-pic.is-cropped {
+  border-bottom-left-radius: 0 !important;
+  border-bottom-right-radius: 0 !important;
+}
 .bp-shot img.is-loaded {
   opacity: 1;
 }
