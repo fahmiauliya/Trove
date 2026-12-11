@@ -1,158 +1,277 @@
-/* The bookmark page (/bookmarks/<id>), round 4: the floating layout.
-   Loaded with the page only; every class starts with bp- (plus body.is-bpage). */
+/* The bookmark page (/bookmarks/<id>), v2: Figma "Bookmark page v2" (desktop) and
+   "Bookmark page v2 · Phone + states". Loaded with the page only; every class starts
+   with bp- (plus body.is-bpage). The top bar, buttons, footer and bottom bar come from
+   v2.css. */
 
 .bp-col,
-.bp-list,
-.bp-dock,
 .bp-toast,
-.bp-mbar,
 .bp-mcard,
-.bp-sheet-root {
+.bp-full {
   --pin: 28px;
   --shadow-float: 0 0 0 0.5px rgba(17, 17, 17, 0.08), 0 12px 32px rgba(17, 17, 17, 0.14), 0 2px 6px rgba(17, 17, 17, 0.06);
-  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
   font-size: var(--text-md);
   line-height: 21px;
 }
 
-/* The tabs' 104px top padding is for their intro; the page sets its own. */
-body.is-bpage {
-  padding-top: 0;
-}
-
-/* ---- the column: intro, then the picture ---- */
+/* ---- the column: head, note card, picture (800px; the content starts 104px down) ---- */
 .bp-col {
-  width: min(880px, 100% - 40px);
-  margin: 0 auto;
-  padding: 72px 0 120px;
-  transition: margin 240ms var(--ease-sheet);
-}
-body.bp-list-open .bp-col {
-  margin-left: max(20px, calc((100% - 880px - 340px) / 2));
-}
-.bp-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 10px 0 8px;
-  margin-left: -8px;
-  border-radius: var(--radius-sm);
-  color: var(--muted);
-  font-size: var(--text-sm);
-  text-decoration: none;
-  transition: background-color var(--ease-hover), color var(--ease-hover);
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: min(800px, 100% - 2 * var(--gutter));
+  margin-inline: auto;
+  padding-bottom: 24px;
 }
 .bp-back svg {
-  width: 16px;
-  height: 16px;
-}
-.bp-back:hover {
-  background: var(--surface);
   color: var(--text);
 }
 .bp-intro {
-  margin: 16px 0 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.bp-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.bp-name {
+  min-width: 0;
 }
 .bp-intro h1 {
   margin: 0;
-  font-size: 16px;
-  line-height: 24px;
+  font-size: 24px;
+  line-height: 32px;
   font-weight: 500;
+  color: var(--text);
+  overflow-wrap: anywhere;
 }
-.bp-facts {
-  margin-top: 2px;
+.bp-sub {
+  margin: 0;
+  font-size: var(--text-md);
+  line-height: 21px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.bp-actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+.bp-visit svg {
+  color: #fff;
+}
+
+/* The Note switch and the chips: one row, the switch left and the chips right. */
+.bp-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 8px;
+  min-height: 24px;
+}
+.bp-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
   font-size: var(--text-sm);
   line-height: 20px;
+  color: var(--faint);
+  cursor: pointer;
+}
+.bp-switch:hover {
   color: var(--muted);
 }
-.bp-facts a {
-  color: var(--text);
-  text-decoration: none;
+.bp-switch:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+  border-radius: 4px;
 }
-.bp-facts a:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.bp-switch__track {
+  position: relative;
+  flex: none;
+  width: 28px;
+  height: 16px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.12);
+  box-shadow: var(--v2-track);
+  transition: background-color 160ms var(--ease-out);
 }
-.bp-about {
-  max-width: 640px;
-  margin: 10px 0 0;
-  color: #404040;
-  font-size: var(--text-md);
-  line-height: 22px;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+.bp-switch__knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: var(--v2-raised);
+  transition: transform 160ms var(--ease-out);
+}
+.bp-switch[aria-checked='true'] .bp-switch__track {
+  background: linear-gradient(180deg, #2e2e2e 0%, #111111 100%);
+  box-shadow: var(--v2-raised), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+.bp-switch[aria-checked='true'] .bp-switch__knob {
+  transform: translateX(12px);
 }
 .bp-tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 8px;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-left: auto;
 }
-.bp-tag {
+.bp-chip {
   display: inline-flex;
   align-items: center;
-  height: 28px;
-  padding: 0 12px;
+  justify-content: center;
+  min-width: 62px;
+  height: 24px;
+  padding: 0 8px;
   border-radius: var(--radius-pill);
-  background: var(--surface);
-  color: #555;
-  font-size: var(--text-sm);
+  background: var(--v2-white);
+  box-shadow: var(--v2-raised);
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--muted);
+  text-shadow: var(--v2-lift);
   text-decoration: none;
-  transition: background-color var(--ease-hover), color var(--ease-hover);
+  white-space: nowrap;
+  transition: color var(--dur-micro) var(--ease-out);
 }
-.bp-tag:hover {
-  background: var(--surface-hover);
+.bp-chip--type,
+.bp-chip:hover {
   color: var(--text);
 }
+.bp-chip:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
 
-/* ---- the picture ---- */
+/* ---- the note card(s) (Figma "Note card") ---- */
+.bp-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: -4px;
+}
+.bp-note {
+  padding: 14px 16px 16px;
+  border-radius: 16px;
+  background: var(--surface);
+  transition: box-shadow 150ms ease;
+}
+.bp-note.is-sel {
+  box-shadow: 0 0 0 1.5px var(--text);
+}
+.bp-note__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.bp-note__head small {
+  flex: 1;
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+.bp-note__pin {
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: 99px;
+  cursor: pointer;
+}
+.bp-note__pin:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.bp-note__text {
+  margin: 0;
+  font-size: var(--text-md);
+  line-height: 21px;
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.bp-note--hint {
+  color: var(--muted);
+}
+.bp-note--edit {
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--text);
+}
+
+/* ---- the picture: the top of the page in a 4:5 box, faded out over "See full page" ---- */
 .bp-pic {
   position: relative;
-  /* Never wider than the stored 960 px picture, so it stays sharp; centred. */
-  max-width: 960px;
-  margin-inline: auto;
-  aspect-ratio: 2 / 3;
-  border-radius: var(--radius-md);
+  border-radius: 16px;
+  overflow: hidden;
   background: var(--surface);
+}
+.bp-pic.is-loading,
+.bp-pic.is-missing,
+.bp-pic.is-cropped {
+  aspect-ratio: 4 / 5;
+}
+.bp-pic.is-loading {
+  background: var(--surface-hover);
+}
+/* While pins show, the box lets them (and their cards) reach past its edge. */
+.bp-pic.is-loaded:not(.is-cropped) {
+  overflow: visible;
 }
 .bp-shot {
   position: relative;
-  border-radius: var(--radius-md);
+  border-radius: inherit;
 }
 .bp-shot img {
   display: block;
   width: 100%;
   height: auto;
-  border-radius: var(--radius-md);
+  border-radius: inherit;
   opacity: 0;
   transition: opacity 220ms ease;
   user-select: none;
   -webkit-user-select: none;
 }
+.bp-pic.is-cropped .bp-shot img {
+  border-radius: 0;
+}
 .bp-shot img.is-loaded {
   opacity: 1;
+}
+.bp-shot.is-openable {
+  cursor: zoom-in;
 }
 .bp-col.is-owner .bp-shot.is-addable,
 .bp-col.is-placing .bp-shot {
   cursor: crosshair;
 }
-.bp-skel {
-  background: var(--surface-hover);
-  border-radius: 6px;
-  animation: bp-pulse 2s ease-in-out infinite;
-}
-.bp-pic__skel {
+.bp-fade {
   position: absolute;
-  inset: 0;
-  border-radius: var(--radius-md);
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 26%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.85) 55%, #ffffff 100%);
+  pointer-events: none;
 }
-@keyframes bp-pulse {
-  50% {
-    opacity: 0.5;
-  }
+.bp-seefull {
+  position: absolute;
+  left: 50%;
+  bottom: 32px;
+  transform: translateX(-50%);
+}
+.bp-seefull:active:not(:disabled) {
+  transform: translateX(-50%) scale(0.97);
 }
 .bp-pic.is-missing {
   display: grid;
@@ -423,245 +542,115 @@ body.bp-list-open .bp-col {
   font-size: var(--text-xs);
   color: var(--faint);
 }
-.bp-composer--big {
-  padding: 10px;
-  border-radius: var(--radius-md);
-  box-shadow: 0 0 0 1px var(--text);
-}
-.bp-composer--big .bp-composer__field {
-  display: flex;
-  gap: 10px;
-}
-.bp-composer--big .bp-btn {
-  height: 44px;
-}
 
-/* ---- buttons ---- */
-.bp-btn {
-  height: 36px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: none;
-  font: 500 var(--text-sm) / 1 var(--font);
-  color: var(--text);
-  white-space: nowrap;
-  text-decoration: none;
-  cursor: pointer;
-  transition: background-color var(--ease-hover), color var(--ease-hover), opacity var(--ease-hover);
-}
-.bp-btn svg {
-  width: 16px;
-  height: 16px;
-  flex: none;
-}
-.bp-btn:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-.bp-btn--pri {
-  background: var(--text);
-  color: #fff;
-}
-.bp-btn--pri:hover:not(:disabled) {
-  background: var(--dark-hover);
-}
-.bp-btn--sec {
-  background: var(--surface);
-}
-.bp-btn--ghost {
-  color: var(--muted);
-}
-.bp-btn--ghost:hover {
-  color: var(--text);
-  background: var(--surface);
-}
 .bp-btn--sm {
-  height: 32px;
-  padding: 0 12px;
+  height: 28px;
+  padding: 0 10px;
 }
 
-/* ---- the floating bar ---- */
-.bp-dock {
+/* ---- the full-screen view (Figma "Full screen view") ---- */
+.bp-full {
   position: fixed;
-  left: 50%;
-  bottom: 20px;
-  transform: translateX(-50%);
-  z-index: 40;
-  height: 52px;
-  border-radius: var(--radius-pill);
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 6px;
-}
-.bp-dock > * {
-  position: relative;
-  z-index: 3;
-}
-.bp-dock .bp-btn {
-  height: 40px;
-}
-.bp-dock .bp-btn--sec {
-  background: transparent;
-}
-.bp-dock .bp-btn--sec:hover:not(:disabled) {
-  background: rgba(17, 17, 17, 0.06);
-}
-.bp-dock .bp-btn--sec.is-on,
-.bp-dock .bp-btn--sec.is-on:hover:not(:disabled) {
+  inset: 0;
+  z-index: 95;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--text);
-  color: #fff;
+  animation: bp-full-in 180ms var(--ease-out) both;
 }
-.bp-sep {
-  width: 1px;
-  height: 22px;
-  margin: 0 4px;
-  background: rgba(17, 17, 17, 0.1);
+@keyframes bp-full-in {
+  from {
+    opacity: 0;
+  }
 }
-.bp-count {
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: 99px;
-  background: var(--text);
-  color: #fff;
-  font-size: 11px;
-  display: grid;
-  place-items: center;
-}
-.bp-dock .is-on .bp-count {
-  background: #fff;
-  color: var(--text);
-}
-.bp-ibtn {
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 99px;
-  background: none;
-  color: var(--text);
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-}
-.bp-ibtn svg {
-  width: 20px;
-  height: 20px;
-}
-.bp-ibtn:disabled {
-  opacity: 0.45;
-}
-
-/* ---- the floating notes list (desktop) ---- */
-.bp-list {
-  position: fixed;
-  z-index: 30;
-  top: 64px;
-  right: 20px;
-  width: 320px;
-  max-height: calc(100vh - 160px);
-  display: flex;
-  flex-direction: column;
-  border-radius: var(--radius-lg);
-  background: #fff;
-  box-shadow: var(--shadow-float);
-  animation: bp-fade 200ms ease both;
-}
-.bp-list__head {
+.bp-full__bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 8px 6px 16px;
+  gap: 12px;
+  height: 72px;
+  padding: 0 20px;
+  padding-top: env(safe-area-inset-top, 0px);
+  background: var(--text);
 }
-.bp-list__head b {
-  font-weight: 500;
-}
-.bp-list__head b span {
-  margin-left: 6px;
-  color: var(--muted);
-  font-weight: 400;
-}
-.bp-list__body {
-  overflow: auto;
-  padding: 0 8px 12px;
-  -webkit-mask: linear-gradient(#000 calc(100% - 24px), transparent);
-  mask: linear-gradient(#000 calc(100% - 24px), transparent);
-}
-.bp-row {
-  position: relative;
+.bp-full__site {
   display: flex;
-  gap: 10px;
-  padding: 10px 8px;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  transition: background-color 150ms ease, box-shadow 150ms ease;
-}
-.bp-row:hover,
-.bp-row.is-sel {
-  background: var(--surface);
-}
-.bp-row.is-sel {
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-.bp-row:focus-visible {
-  outline: 2px solid var(--text);
-  outline-offset: -2px;
-}
-.bp-row--edit {
-  display: block;
-  cursor: auto;
-  background: var(--surface);
-}
-.bp-row__text {
-  flex: 1;
+  align-items: center;
+  gap: 12px;
   min-width: 0;
 }
-.bp-row p {
-  margin: 0;
-  font-size: 13.5px;
-  line-height: 20px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.bp-row small {
-  display: block;
-  margin-top: 2px;
-  font-size: var(--text-xs);
-  color: var(--muted);
-}
-.bp-row__menu {
+.bp-fav {
+  display: grid;
   flex: none;
-  align-self: flex-start;
-  margin: -4px -4px 0 0;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 12px;
+  background: #fff;
 }
-.bp-empty {
-  margin: 4px 8px 8px;
-  padding: 16px;
-  border: 1px dashed #d9d9d9;
-  border-radius: var(--radius-md);
-  text-align: center;
-  color: var(--muted);
-  font-size: var(--text-sm);
-  line-height: 20px;
-}
-.bp-empty b {
+.bp-fav img {
   display: block;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+}
+.bp-fav__letter {
+  font-weight: 500;
   color: var(--text);
+}
+.bp-full__name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.bp-full__name b {
   font-weight: 500;
   font-size: var(--text-md);
+  line-height: 21px;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bp-full__name span {
+  font-size: 12px;
+  line-height: 18px;
+  color: rgba(255, 255, 255, 0.55);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bp-full__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+.bp-full__close svg {
+  color: var(--muted);
+}
+.bp-full__shot {
+  width: min(960px, 100% - 40px);
+  margin: 0 auto;
+  border-radius: 12px 12px 0 0;
+  overflow: hidden;
+  background: #fff;
+}
+.bp-full__shot img {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 
 /* ---- toast ---- */
 .bp-toast {
   position: fixed;
   left: 50%;
-  bottom: 86px;
+  bottom: calc(64px + env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
   z-index: 90;
   height: 40px;
@@ -706,11 +695,11 @@ body.bp-list-open .bp-col {
   }
 }
 
+
 /* ---- not in the data ---- */
 .bp-missing__box {
-  margin-top: 24px;
   padding: 24px;
-  border-radius: var(--radius-md);
+  border-radius: 16px;
   background: var(--surface);
   display: flex;
   flex-direction: column;
@@ -722,96 +711,43 @@ body.bp-list-open .bp-col {
   color: var(--text);
   font-weight: 500;
 }
-.bp-missing__box .bp-btn {
+.bp-missing__box .v2-btn {
   margin-top: 12px;
-  background: #fff;
 }
 
-/* ---- phones ---- */
+/* ---- phones (Figma "Phone 390 / 360") ---- */
 @media (max-width: 640px) {
-  body.is-bpage .header,
-  body.is-bpage .scroll-fade {
-    display: none;
-  }
-  .bp-col,
-  .bp-mcard,
-  .bp-sheet-root {
-    --pin: 28px;
+  /* The content starts 68px down: the 12px + 32px top bar and 24px of air. */
+  body.is-v2 main.bp-col {
+    margin-top: 24px;
   }
   .bp-col {
-    width: auto;
-    padding: 0 0 110px;
-  }
-  .bp-mbar {
-    position: sticky;
-    top: 0;
-    z-index: 40;
-    height: 52px;
-    display: flex;
-    align-items: center;
-    padding: 0 8px;
-    padding-top: env(safe-area-inset-top, 0px);
-    background: rgba(255, 255, 255, 0.9);
-    -webkit-backdrop-filter: blur(18px);
-    backdrop-filter: blur(18px);
-    border-bottom: 0.5px solid var(--line);
-  }
-  .bp-mbar__back {
-    height: 44px;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 0 10px 0 6px;
-    border: 0;
-    border-radius: var(--radius-sm);
-    background: none;
-    color: var(--muted);
-    font: 400 var(--text-md) var(--font);
-    cursor: pointer;
-  }
-  .bp-mbar__back svg {
-    width: 20px;
-    height: 20px;
-    color: var(--text);
+    gap: 20px;
   }
   .bp-intro {
-    margin: 14px 16px 16px;
+    gap: 14px;
   }
-  .bp-missing {
-    padding: 12px 16px 110px;
+  .bp-title {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
   }
-  .bp-facts {
-    font-size: var(--text-xs);
-  }
-  .bp-about {
-    margin-top: 6px;
-    -webkit-line-clamp: 3;
+  .bp-meta {
+    flex-direction: column;
+    align-items: flex-start;
   }
   .bp-tags {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    margin: 10px -16px 0;
-    padding: 0 16px;
-    scrollbar-width: none;
-    -webkit-mask: linear-gradient(90deg, #000 85%, transparent);
-    mask: linear-gradient(90deg, #000 85%, transparent);
+    justify-content: flex-start;
+    margin-left: 0;
   }
-  .bp-tags::-webkit-scrollbar {
-    display: none;
-  }
-  .bp-tag {
-    position: relative;
-    flex: none;
-    height: 36px;
-    font-size: var(--text-md);
-  }
-  .bp-tag::before {
-    content: '';
-    position: absolute;
-    inset: -4px 0;
+  .bp-notes {
+    margin-top: 0;
   }
   .bp-pic {
-    margin: 0 16px;
+    border-radius: 12px;
+  }
+  .bp-seefull {
+    bottom: 24px;
   }
   /* A bigger tap area that still leaves close pins (6 px apart) each their own. */
   .bp-pin::before {
@@ -819,120 +755,45 @@ body.bp-list-open .bp-col {
     position: absolute;
     inset: -4px;
   }
-  .bp-dock {
-    left: 12px;
-    right: 12px;
-    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-    transform: none;
-    justify-content: space-between;
-    height: 56px;
-    padding: 6px;
-  }
-  .bp-dock .bp-btn {
-    height: 44px;
-    padding: 0 14px;
-    font-size: var(--text-md);
-  }
-  .bp-dock .bp-btn--pri {
-    flex: 1;
-    max-width: 180px;
-  }
   .bp-mcard {
     position: fixed;
     left: 12px;
     right: 12px;
     bottom: calc(80px + env(safe-area-inset-bottom, 0px));
-    z-index: 45;
+    z-index: 46;
     padding: 12px 12px 12px 14px;
     border-radius: var(--radius-lg);
     background: #fff;
     box-shadow: var(--shadow-float);
     animation: bp-fade 200ms ease both;
   }
-  .bp-mcard .bp-ib {
+  .bp-mcard .bp-ib,
+  .bp-note .bp-ib {
     width: 36px;
     height: 36px;
   }
   .bp-toast {
-    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
-  }
-  .bp-scrim {
-    position: fixed;
-    inset: 0;
-    z-index: 60;
-    background: rgba(0, 0, 0, 0.32);
-    animation: bp-dim 200ms ease both;
-  }
-  .bp-sheet {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 61;
-    display: flex;
-    flex-direction: column;
-    max-height: 70vh;
-    padding-bottom: env(safe-area-inset-bottom, 0px);
-    border-radius: 20px 20px 0 0;
-    background: #fff;
-    box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.18);
-    transition: transform 240ms var(--ease-sheet);
-    animation: bp-sheet 240ms var(--ease-sheet) both;
-  }
-  .bp-grab {
-    display: grid;
-    place-items: center;
-    height: 20px;
-    touch-action: none;
-    cursor: grab;
-  }
-  .bp-grab span {
-    width: 36px;
-    height: 5px;
-    border-radius: 9px;
-    background: #d4d4d4;
-  }
-  .bp-sheet .bp-list__head .bp-ib {
-    width: 44px;
-    height: 44px;
-  }
-  .bp-sheet .bp-list__body {
-    padding: 0 8px 24px;
-  }
-  .bp-sheet .bp-row {
-    padding: 12px 8px;
-  }
-  .bp-sheet .bp-row__menu .bp-ib {
-    width: 44px;
-    height: 44px;
-  }
-  .bp-sheet__compose {
-    padding: 0 16px 16px;
+    bottom: calc(80px + env(safe-area-inset-bottom, 0px));
   }
   .bp-menu button {
     height: 44px;
   }
-  @keyframes bp-sheet {
-    from {
-      transform: translateY(100%);
-    }
+  .bp-full__bar {
+    height: 64px;
+    padding: 0 16px;
   }
-  @keyframes bp-dim {
-    from {
-      opacity: 0;
-    }
+  .bp-full__shot {
+    width: 100%;
+    border-radius: 0;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bp-col,
   .bp-pin,
   .bp-pop,
-  .bp-list,
   .bp-toast,
   .bp-mcard,
-  .bp-sheet,
-  .bp-scrim,
+  .bp-full,
   .bp-shot img {
     animation: none !important;
     transition: none !important;
@@ -947,3 +808,4 @@ body.bp-list-open .bp-col {
     }
   }
 }
+
