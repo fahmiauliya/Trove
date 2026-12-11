@@ -9,11 +9,14 @@ import { LockIcon } from './Icons.jsx';
 // track scrolls sideways and would clip it.
 function LockedTab({ tab }) {
   const ref = useRef(null);
-  const [tip, setTip] = useState(null); // { x, y } in the viewport
+  const [tip, setTip] = useState(null); // { x, y, above } in the viewport
   const timer = useRef(null);
+  // Under the tab, or above it when the tabs sit at the bottom of the window (the v2 bar).
   const show = () => {
     const r = ref.current?.getBoundingClientRect();
-    if (r) setTip({ x: r.left + r.width / 2, y: r.bottom + 8 });
+    if (!r) return;
+    const above = r.bottom + 48 > window.innerHeight;
+    setTip({ x: r.left + r.width / 2, y: above ? r.top - 8 : r.bottom + 8, above });
   };
   const hide = () => setTip(null);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -49,7 +52,7 @@ function LockedTab({ tab }) {
       <span className="segment__label">{tab.label}</span>
       {tip &&
         createPortal(
-          <span id="locked-tip" role="tooltip" className="locked-tip" style={{ left: tip.x, top: tip.y }}>
+          <span id="locked-tip" role="tooltip" className={`locked-tip${tip.above ? ' is-above' : ''}`} style={{ left: tip.x, top: tip.y }}>
             Coming soon
           </span>,
           document.body

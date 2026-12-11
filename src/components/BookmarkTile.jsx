@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { imageState } from './PreviewImage.jsx';
 import { useLongPress } from './CardMenu.jsx';
-import { DownloadIcon, ImgIcon, LinkIcon, MoreIcon, OpenIcon } from './BookmarkIcons.jsx';
-import { Card, CardFooter } from '@/components/ui/card';
+import { ImgIcon } from './BookmarkIcons.jsx';
+import { V2ArrowUpRight } from './V2Icons.jsx';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getSlug } from '../lib/references.js';
 import { addRecent } from '../lib/search.js';
@@ -12,44 +12,20 @@ import { dataEdge, edgeColour, pictureLayouts, sideRoom, zoomFor } from '../lib/
 import { useNearView } from '../lib/nearView.js';
 import { fetchHigh, phoneSrc } from '../lib/phoneImage.js';
 
-// One bookmark as a tall card (Bookmarks v3, on shadcn/ui's Card).
+// One bookmark as a card (Bookmarks v2 home, Figma "Bookmark tile").
 //
-// The picture is 2:3, edge to edge with 12px corners, showing the page from its top,
-// or, when it is a one-screen picture that would cover less than 2/3 of it, zoomed
-// gently from the top (at most 1.5x, centred; see lib/bookmarkPicture.js). Nothing sits on it: no
-// tags, no New badge. Under it, 12px down, the name (16px, one line, the link,
-// stretched over the whole card, opens the bookmark's page) and the page type in grey.
+// The picture fills the card (16px corners) and shows the page from its top, or,
+// when it is a one-screen picture that would cover too little of it, zoomed gently
+// from the top (at most 1.5x, centred; see lib/bookmarkPicture.js). On it: the site's
+// name in a white pill at the top left (the link to the bookmark's page, stretched
+// over the whole card) and its page type in a smaller pill at the bottom left.
 //
 // The name link is stretched over the whole card, so it has no title: a native
-// tooltip would open over the card wherever the pointer rests, and on macOS it takes
-// the hover from the page, so the actions blinked on and off under a still pointer.
+// tooltip would open over the card wherever the pointer rests.
 //
-// Desktop: hover or keyboard focus shades the picture from the top, underlines the
-// name and shows a glass group in the picture's top corners: Copy link and
-// Download (icon, with a CSS tooltip) on the left, Open in a disc on the right. The
-// group never hides under the floating nav: see placeActs. Phones: a ⋯ button next
-// to the name (or a long press) opens the action sheet.
-
-// The nav floats 12px from the top and is 36px tall; the group keeps 8px below it.
-const NAV_CLEAR = 56;
-const GROUP_H = 32;
-
-// Put the action group in the picture's top corners, and slide it down while the
-// card's top is under the nav: its top is max(8px, 56px − the picture's top in
-// the window), never past the picture's bottom minus 48px.
-export function placeActs(tile) {
-  const acts = tile?.querySelector('.bm__acts');
-  const pic = tile?.querySelector('.bm__top');
-  if (!acts || !pic) return;
-  const t = tile.getBoundingClientRect();
-  const m = pic.getBoundingClientRect();
-  // While the card is still rising in, its 8px offset is not where it will rest.
-  const rising = parseFloat(getComputedStyle(tile).translate.split(' ')[1]) || 0;
-  const y = Math.max(8, Math.min(NAV_CLEAR - (m.top - rising), m.height - GROUP_H - 16));
-  acts.style.top = `${Math.round(m.top - t.top + y)}px`;
-  acts.style.left = `${Math.round(m.left - t.left + 8)}px`;
-  acts.style.width = `${Math.round(m.width - 16)}px`;
-}
+// Hover (or keyboard focus): the picture darkens from the middle, "See details"
+// shows in the centre and a Visit site button at the top right opens the site in a
+// new tab. Right click (long press on phones) opens Copy link / Download / Open.
 
 // Download the best picture that exists (the tall one, else the older ones).
 export async function downloadImage(item) {
@@ -173,68 +149,43 @@ function Picture({ item, eager = false, high = eager }) {
   );
 }
 
-export default function BookmarkTile({ item, index = 0, where = null, onCopy, onSheet, onMenu }) {
+export default function BookmarkTile({ item, index = 0, where = null, onSheet, onMenu }) {
   const ref = useRef(null);
   const eager = index < 6;
   const type = typeLabel(pageTypeOf(item));
   const press = useLongPress(() => onSheet?.(item));
-  const place = () => placeActs(ref.current);
 
   return (
-    <Card
-      ref={ref}
-      className="bm gap-0 rounded-none border-0 bg-transparent py-0 shadow-none"
-      data-key={item.key}
-      onPointerEnter={place}
-      onFocus={place}
-      onAnimationEnd={place}
-      onContextMenu={onMenu ? (e) => onMenu(e, item) : undefined}
-      {...press}
-    >
+    <article ref={ref} className="bm" data-key={item.key} onContextMenu={onMenu ? (e) => onMenu(e, item) : undefined} {...press}>
       <Picture item={item} eager={eager} high={fetchHigh(index)} />
+      <span className="bm__shade" aria-hidden="true" />
+      <span className="bm__see" aria-hidden="true">
+        See details
+      </span>
 
-      <CardFooter className="bm__foot px-0">
-        <div className="bm__text">
-          <a
-            className="bm__name"
-            href={bookmarkPath(item.id)}
-            onClick={(e) => {
-              addRecent(`item:${item.key}`);
-              // A plain click opens the bookmark's page here; ⌘/Ctrl or middle click a new tab.
-              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-              e.preventDefault();
-              openBookmark(item);
-            }}
-          >
-            {item.name}
-          </a>
-          <span className="bm__meta">
-            <span>{type}</span>
-            {where && <span className="bm__where">{where}</span>}
-          </span>
-        </div>
-        <button type="button" className="bm__more" aria-label={`Actions for ${item.name}`} aria-haspopup="dialog" onClick={() => onSheet?.(item)}>
-          <MoreIcon width={18} height={18} />
-        </button>
-      </CardFooter>
+      <a
+        className="bm__name bm-label"
+        href={bookmarkPath(item.id)}
+        onClick={(e) => {
+          addRecent(`item:${item.key}`);
+          // A plain click opens the bookmark's page here; ⌘/Ctrl or middle click a new tab.
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+          e.preventDefault();
+          openBookmark(item);
+        }}
+      >
+        <span className="bm__name-text">{item.name}</span>
+        <span className="visually-hidden">, see details</span>
+      </a>
 
-      <div className="bm__acts">
-        <span className="bm__group glass">
-          <button type="button" className="bm-act" onClick={() => onCopy?.(item)} aria-label={`Copy link to ${item.name}`}>
-            <LinkIcon />
-            <span aria-hidden="true">Copy link</span>
-          </button>
-          <button type="button" className="bm-act bm-act--icon" aria-label="Download image" onClick={() => downloadImage(item)}>
-            <DownloadIcon />
-            <span className="bm-tip" aria-hidden="true">
-              Download image
-            </span>
-          </button>
-        </span>
-        <a className="bm__open glass" href={item.url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${item.name} in a new tab`} onClick={() => addRecent(`item:${item.key}`)}>
-          <OpenIcon />
-        </a>
-      </div>
-    </Card>
+      <span className="bm__tags">
+        <span className="bm-tag">{type}</span>
+        {where && <span className="bm-tag bm__where">{where}</span>}
+      </span>
+
+      <a className="bm__visit bm-label" href={item.url} target="_blank" rel="noopener noreferrer" aria-label={`Visit ${item.name} (opens in a new tab)`} title="Visit site" onClick={() => addRecent(`item:${item.key}`)}>
+        <V2ArrowUpRight />
+      </a>
+    </article>
   );
 }
