@@ -1,29 +1,32 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import BookmarkTile, { copyLink, downloadImage, placeActs } from './BookmarkTile.jsx';
+import BookmarkTile, { copyLink, downloadImage } from './BookmarkTile.jsx';
+import Pagination from './Pagination.jsx';
 import { pictureLayouts } from '../lib/bookmarkPicture.js';
 import BottomSheet from './BottomSheet.jsx';
 import { FolderArt } from './FolderCard.jsx';
 import { preloadItems } from './PreviewImage.jsx';
-import { ActiveTags, EmptyResult, FiltersButton, FiltersPanel, FiltersSheetBody, PhoneTypeRow, SortMenu, TypePills } from './BookmarkFilters.jsx';
+import { ActiveTags, FiltersButton, FiltersPanel, FiltersSheetBody, SortMenu } from './BookmarkFilters.jsx';
 import { CheckIcon16, DownloadIcon, LinkIcon, OpenIcon, XIcon16 } from './BookmarkIcons.jsx';
 import { linkEntries, useCardMenu } from './CardMenu.jsx';
 import { countItems, folderBookmarks, folderChildren, folderCountLabel, folderPath, isFolder, itemForNode, tagLabel, walkBookmarks } from '../lib/references.js';
-import { activeCount, bookmarksUnder, clearAll, clearTypes, indexOrder, isFiltering, matches, pageTypeOf, sortItems, tagCounts, toggle, typeCounts, typeLabel } from '../lib/bookmarkFilters.js';
+import { activeCount, bookmarksUnder, clearAll, clearTypes, indexOrder, isFiltering, matches, sortItems, tagCounts, toggle, typeCounts, typeLabel } from '../lib/bookmarkFilters.js';
+import { clampPage, pageCount, pageItems, readPage, writePage } from '../lib/pagination.js';
 import { useRowHeightCheck } from '../lib/layoutChecks.js';
 // Tailwind for the shadcn/ui components (src/components/ui): this tab only.
 import '../styles/bookmarks.css';
 
-// The Bookmarks tab (v3: tall cards on shadcn/ui).
+// The Bookmarks tab (v2 home, Figma "Bookmarks v2").
 //
-// Row 1: the breadcrumb (Bookmarks / Galleries / Awards, every part clickable) on
-// the left; the count, Filters and Sort on the right. Row 2: All plus 13 page-type
-// pills (several can be on). With tags on, a row of black chips and Clear all.
+// The page types sit in the top bar (TopBar.jsx, PageTypeTabs). Here: one row with
+// "Folders" (inside a folder, the folder path; with a filter on, the count) on the
+// left and Filters + Most recent on the right; the folder cards; the bookmark cards,
+// 12 per page, 3 per row on desktop, 2 on tablets, 1 on phones; then the page numbers.
 // Filters opens an inline panel on desktop and tablet and a bottom sheet on phones.
 //
-// Without filters the current folder shows its subfolders as compact tiles, then its
-// own bookmarks. With any filter on, every bookmark in the folder at any depth that
-// matches is listed in one grid and each card says which folder it is in. Filters
-// live in the URL (?type=…&tags=…&sort=oldest), the folder in the hash.
+// Without filters the current folder shows its subfolders, then its own bookmarks.
+// With any filter on, every bookmark in the folder at any depth that matches is
+// listed in one grid and each card says which folder it is in. Filters live in the
+// URL (?type=…&tags=…&sort=oldest), the page too (?page=2), the folder in the hash.
 
 const phoneQuery = '(max-width: 640px)';
 
@@ -160,6 +163,7 @@ function ActionSheetBody({ item, onCopy, onClose }) {
 export default function BookmarksView({ tab, folderIds, filter, setFilter, onOpenFolder, onReveal }) {
   const gridRef = useRef(null);
   const regionRef = useRef(null);
+  const topRef = useRef(null);
   const { openMenu, element: menuEl } = useCardMenu();
   const [panel, setPanel] = useState(false);
   const [sheet, setSheet] = useState(null); // null | 'filters' | { item }
@@ -175,12 +179,34 @@ export default function BookmarksView({ tab, folderIds, filter, setFilter, onOpe
   const items = filtering
     ? sortItems(scope.filter((it) => matches(it, filter)), filter.sort)
     : sortItems(folderBookmarks(current).map(itemForNode).filter(Boolean), filter.sort);
-  const total = current === tab ? countItems(tab) : scope.length;
-  const countText = filtering ? `${items.length} of ${total} bookmark${total === 1 ? '' : 's'}` : current === tab ? `${total} bookmarks` : folderCountLabel(current);
+  const countText = `${items.length} bookmark${items.length === 1 ? '' : 's'}`;
   const tagsInScope = useMemo(() => tagCounts(scope), [scope]);
   const typeCountsNow = typeCounts(scope, filter);
   const folderList = useMemo(() => allFolders(tab), [tab]);
   const n = activeCount(filter);
+
+  // Page numbers: 12 per page, the page in the URL. Another filter, sort or folder
+  // goes back to page 1.
+  const total = pageCount(items.length);
+  const [pageWanted, setPageWanted] = useState(() => readPage(window.location.search));
+  const page = clampPage(pageWanted, total);
+  const filterKey = JSON.stringify([folderIds, filter.types, filter.tags, filter.sort]);
+  const lastFilterKey = useRef(filterKey);
+  useEffect(() => {
+    if (lastFilterKey.current === filterKey) return;
+    lastFilterKey.current = filterKey;
+    setPageWanted(1);
+  }, [filterKey]);
+  useEffect(() => {
+    const next = writePage(window.location.href, page);
+    if (next !== window.location.href) window.history.replaceState(window.history.state, '', next);
+  }, [page, filterKey]);
+  const shown = pageItems(items, page);
+  const goPage = useCallback((p) => {
+    setPageWanted(p);
+    const top = topRef.current?.getBoundingClientRect().top;
+    if (top !== undefined && top < 0) window.scrollTo({ top: window.scrollY + top - 24, behavior: reducedMotion() ? 'auto' : 'smooth' });
+  }, []);
 
   // Warm the top-level folders' screenshots when the browser is idle.
   useEffect(() => {
@@ -189,13 +215,6 @@ export default function BookmarksView({ tab, folderIds, filter, setFilter, onOpe
     const id = idle(() => preloadItems(warm));
     return () => (window.cancelIdleCallback || clearTimeout)(id);
   }, [tab]);
-
-  // The action group follows the nav while the page scrolls under a hovered or focused tile.
-  useEffect(() => {
-    const onScroll = () => document.querySelectorAll('.bm:hover, .bm:focus-within').forEach(placeActs);
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
 
   // Moving to a phone width closes the desktop panel, and back.
   useEffect(() => {
@@ -210,7 +229,7 @@ export default function BookmarksView({ tab, folderIds, filter, setFilter, onOpe
     return () => mq.removeEventListener('change', on);
   }, []);
 
-  const viewKey = JSON.stringify([folderIds, filter.types, filter.tags, filter.sort]);
+  const viewKey = JSON.stringify([folderIds, filter.types, filter.tags, filter.sort, page]);
   const folderKey = folderIds.join('/');
 
   const on = useMemo(
@@ -282,11 +301,9 @@ export default function BookmarksView({ tab, folderIds, filter, setFilter, onOpe
   useRise(regionRef, leaving ? `${shownKey}:leaving` : viewKey);
   useRowHeightCheck(gridRef, [shownKey]);
 
-  const scopeName = current === tab ? 'Trove' : current.name;
-  const alone = [
-    ...filter.types.map((id) => ({ key: `type:${id}`, short: typeLabel(id), phrase: `${typeLabel(id)} pages`, count: scope.filter((it) => pageTypeOf(it) === id).length, only: () => setFilter((f) => ({ ...clearAll(f), types: [id], order: [`type:${id}`] })) })),
-    ...filter.tags.map((slug) => ({ key: `tag:${slug}`, short: tagLabel(slug), phrase: `tagged ${tagLabel(slug)}`, count: scope.filter((it) => matches(it, { types: [], tags: [slug] })).length, only: () => setFilter((f) => ({ ...clearAll(f), tags: [slug], order: [`tag:${slug}`] })) })),
-  ];
+  // Nothing matches: "No Ecommerce pages yet" for one page type, else a general line.
+  const oneType = filter.types.length === 1 && !filter.tags.length ? typeLabel(filter.types[0]) : null;
+  const emptyTitle = oneType ? `No ${oneType} pages yet` : 'No bookmarks match these filters';
 
   const results = (
     <div ref={regionRef} key={viewKey} className="bm-results">
@@ -297,70 +314,71 @@ export default function BookmarksView({ tab, folderIds, filter, setFilter, onOpe
           ))}
         </div>
       )}
-      {items.length ? (
+      {shown.length ? (
         <div className="bm-grid" ref={gridRef}>
-          {items.map((it, k) => (
+          {shown.map((it, k) => (
             <BookmarkTile
               key={it.key}
               item={it}
               index={k}
               where={filtering && it.folderNames.length ? `in ${it.folderNames.join(' / ')}` : null}
-              onCopy={copy}
               onSheet={openSheet}
               onMenu={menuFor}
             />
           ))}
         </div>
       ) : filtering ? (
-        <EmptyResult filter={filter} labelOf={tagLabel} scopeName={scopeName} alone={alone} on={on} />
+        <div className="bm-empty2" role="status">
+          <h2>{emptyTitle}</h2>
+          <p>Try another page type, or see all bookmarks.</p>
+          <button type="button" className="v2-btn v2-btn--glass" onClick={on.clear}>
+            Show all bookmarks
+          </button>
+        </div>
       ) : (
         !folders.length && <p className="content__empty bm-empty-folder">This folder is empty.</p>
       )}
+      <Pagination page={page} total={total} onPage={goPage} />
     </div>
   );
   if (!leaving) frozen.current = results;
 
   const sheetItem = sheet && sheet !== 'filters' ? sheet.item : null;
+  const inFolder = path.length > 0;
 
   return (
-    <div className="bookmarks bm-view">
+    <div className="bookmarks bm-view" ref={topRef}>
       <div className="bm-bar">
-        <nav className="bm-crumbs" aria-label="Folder path">
-          {parts.map((part, k) => {
-            const last = k === parts.length - 1;
-            return (
-              <Fragment key={part.id || 'root'}>
-                {k > 0 && (
-                  <span className="bm-crumbs__sep" aria-hidden="true">
-                    /
-                  </span>
-                )}
-                <button type="button" className={`bm-crumbs__part${last ? ' is-current' : ''}`} aria-current={last ? 'page' : undefined} onClick={() => onOpenFolder(folderIds.slice(0, k))} title={part.name}>
-                  {part.name}
-                </button>
-              </Fragment>
-            );
-          })}
-        </nav>
+        {inFolder ? (
+          <nav className="bm-crumbs" aria-label="Folder path">
+            {parts.map((part, k) => {
+              const last = k === parts.length - 1;
+              return (
+                <Fragment key={part.id || 'root'}>
+                  {k > 0 && (
+                    <span className="bm-crumbs__sep" aria-hidden="true">
+                      /
+                    </span>
+                  )}
+                  <button type="button" className={`bm-crumbs__part${last ? ' is-current' : ''}`} aria-current={last ? 'page' : undefined} onClick={() => onOpenFolder(folderIds.slice(0, k))} title={part.name}>
+                    {part.name}
+                  </button>
+                </Fragment>
+              );
+            })}
+          </nav>
+        ) : (
+          <p className="bm-label-row">{filtering || !folders.length ? <span className="bm-count num" aria-live="polite">{countText}</span> : 'Folders'}</p>
+        )}
         <div className="bm-tools">
-          <span className="bm-count num" aria-live="polite">
-            {countText}
-          </span>
-          <span className="bm-desk">
-            <FiltersButton count={n} expanded={panel} onClick={openFilters} />
-          </span>
-          <span className="bm-desk">
-            <SortMenu sort={filter.sort} onSort={on.sort} />
-          </span>
+          {inFolder && (
+            <span className="bm-count num" aria-live="polite">
+              {countText}
+            </span>
+          )}
+          <FiltersButton count={n} expanded={phone ? sheet === 'filters' : panel} onClick={openFilters} />
+          <SortMenu sort={filter.sort} onSort={on.sort} />
         </div>
-      </div>
-
-      <div className="bm-pills bm-types bm-desk" role="group" aria-label="Page type">
-        <TypePills filter={filter} onToggleType={on.toggleType} onAll={on.allTypes} counts={typeCountsNow} showCounts={false} />
-      </div>
-      <div className="bm-ptools">
-        <FiltersButton count={n} expanded={sheet === 'filters'} onClick={() => setSheet('filters')} />
-        <PhoneTypeRow filter={filter} onToggleType={on.toggleType} onAll={on.allTypes} counts={typeCountsNow} />
       </div>
 
       {panel && (

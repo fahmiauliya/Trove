@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { CheckIcon16, ChevIcon, FilterIcon, XIcon16 } from './BookmarkIcons.jsx';
+import { CheckIcon16, XIcon16 } from './BookmarkIcons.jsx';
+import { V2ChevronDown as ChevIcon, V2FilterIcon as FilterIcon } from './V2Icons.jsx';
 import { PAGE_TYPES, typeLabel } from '../lib/bookmarkFilters.js';
 
 // The Bookmarks toolbar parts: page-type pills (wrapping on desktop, one scrolling

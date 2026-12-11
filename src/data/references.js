@@ -47,6 +47,10 @@
 //
 // How to add a social link (footer icons):
 //   Add to `socials` below. Allowed ids: x | linkedin | instagram | threads | website
+//   The footer hides them until SHOW_SOCIALS (below) is true.
+//
+// Donate window: DONATE_URL (below) is the Buy me a coffee link. While it is empty the
+//   button shows but is disabled.
 // ============================================================
 
 import bookmarks from './bookmarks.json' with { type: 'json' };
@@ -239,6 +243,8 @@ export const tabs = [
 ];
 
 // Footer social icons. Allowed ids: x | linkedin | instagram | threads | website
+// Hidden for now (the links come later): set SHOW_SOCIALS to true to show them.
+export const SHOW_SOCIALS = false;
 export const socials = [
   { id: 'x', label: 'X', url: 'https://x.com/fahmiauliyaa' },
   { id: 'linkedin', label: 'LinkedIn', url: 'https://www.linkedin.com/in/fahmiauliya' },
@@ -246,3 +252,7 @@ export const socials = [
   { id: 'threads', label: 'Threads', url: 'https://www.threads.net/@fahmiauliyaa' },
   { id: 'website', label: 'Website', url: 'https://fahmiauliya.com' },
 ];
+
+// The Donate window's "Buy me a coffee" link (opens in a new tab). Empty = not live
+// yet: the button shows, disabled.
+export const DONATE_URL = '';

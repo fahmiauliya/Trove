@@ -52,15 +52,15 @@ export function pictureLayouts(item) {
   return out;
 }
 
-// The card's height over its width (2:3).
-export const CARD_RATIO = 3 / 2;
+// The card's height over its width (the v2 card: 451 × 338 at 1440).
+export const CARD_RATIO = 338 / 451;
 // Below this share of the card's height a single picture is zoomed.
 export const ZOOM_BELOW = 2 / 3;
 // The most a short picture is zoomed.
 export const MAX_ZOOM = 1.5;
 
 // Would a picture of this natural size, shown at the card's full width, cover less
-// than ZOOM_BELOW of the card's height? (Less tall than wide, for a 2:3 card.)
+// than ZOOM_BELOW of the card's height?
 export const coversLittle = (w, h) => w > 0 && h > 0 && h / w / CARD_RATIO < ZOOM_BELOW;
 
 // How much to zoom a lone picture of natural size w × h: 1 unless it covers little;

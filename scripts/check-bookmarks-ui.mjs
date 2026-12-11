@@ -95,7 +95,7 @@ const readPictures = () =>
     const covered = imgs.reduce((h, i) => h + i.getBoundingClientRect().height, 0);
     const gap = kind !== 'missing' && imgs.length > 0 && covered < b.height - 1 && (!frame || getComputedStyle(frame).backgroundColor === 'rgb(244, 244, 244)');
     const img = imgs[0]?.getBoundingClientRect();
-    return { kind, ratio: +(b.width / b.height).toFixed(3), cover: cover === null ? null : +cover.toFixed(3), zoom, ok, gap, box: [b.left, b.width], img: img && [img.left, img.width], name: p.closest('.bm').querySelector('.bm__name').textContent };
+    return { kind, ratio: +(b.width / b.height).toFixed(3), cover: cover === null ? null : +cover.toFixed(3), zoom, ok, gap, box: [b.left, b.width], img: img && [img.left, img.width], name: p.closest('.bm').querySelector('.bm__name-text').textContent };
   });
 
 try {
@@ -106,80 +106,118 @@ try {
     await page.waitForSelector('.bm-bar');
     check(page.url().includes('tags=website') && !/[?&]tag=/.test(page.url()), 'old ?tag= link becomes ?tags=', page.url());
     // Page types with bookmarks read in ink and pass 4.5:1.
+    // The page types in the top bar read in ink on their grey track and pass 4.5:1.
     await page.goto(`${base}#bookmarks`);
-    await page.waitForSelector('.bm-pills');
-    const full = await page.evaluate(chipContrast, ['.bm-types.bm-desk', '.bm-pill:not([aria-pressed="true"]):not(.is-zero)']);
-    check(full.length > 0 && full.every((c) => c.ratio >= 4.5), 'type pills with bookmarks pass 4.5:1', JSON.stringify(full.slice(0, 2)));
+    await page.waitForSelector('.topbar .ptypes');
+    const full = await page.evaluate(() => {
+      const track = getComputedStyle(document.querySelector('.ptypes__track')).backgroundColor;
+      return [...document.querySelectorAll('.ptab')].map((el) => {
+        const rgb = (v) => v.match(/[\d.]+/g).map(Number);
+        const lum = ([r, g, b]) => {
+          const f = (c) => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+          return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+        };
+        const cs = getComputedStyle(el);
+        const fg = rgb(cs.color);
+        const bg = el.getAttribute('aria-pressed') === 'true' ? [255, 255, 255] : rgb(track);
+        const a = fg[3] ?? 1;
+        const mixed = [0, 1, 2].map((i) => fg[i] * a + bg[i] * (1 - a));
+        const [l1, l2] = [lum(mixed), lum(bg)].sort((x, y) => y - x);
+        return { text: el.textContent.trim(), ratio: (l1 + 0.05) / (l2 + 0.05) };
+      });
+    });
+    check(full.length > 0 && full.every((c) => c.ratio >= 4.5), 'page types in the top bar pass 4.5:1', JSON.stringify(full.slice(0, 2)));
     await page.goto(`${base}?tag=website#bookmarks`);
     await page.waitForSelector('.bm-bar');
-    await page.locator('.bm-types .bm-pill', { hasText: 'Other' }).click();
+    await page.locator('.ptypes .ptab', { hasText: 'Other' }).click();
     check(page.url().includes('type=other'), 'page type goes into the URL', page.url());
-    await page.locator('.bm-desk .bm-tbtn', { hasText: 'Filters' }).click();
+    await page.locator('.bm-view .bm-tbtn', { hasText: 'Filters' }).click();
     await page.waitForSelector('.bm-fpanel');
     // Measure the chips at rest: no hover on the pill just clicked, colour fades done.
     await page.mouse.move(5, 5);
     await page.waitForTimeout(300);
     const chips = await page.evaluate(chipContrast, '.bm-view');
-    check(chips.length >= 3 && chips.every((c) => c.text && c.ratio >= 4.5), 'selected chips readable on desktop', JSON.stringify(chips));
+    check(chips.length >= 2 && chips.every((c) => c.text && c.ratio >= 4.5), 'selected chips readable on desktop', JSON.stringify(chips));
     await page.locator('.bm-fpanel .bm-tbtn', { hasText: 'Done' }).click();
     await page.keyboard.press('Escape');
     check(page.url().includes('tags=website') && !page.url().includes('type='), 'Esc turns off the filter added last', page.url());
 
-    // A tile half under the nav: the action group stays 8px below it.
+    // Hover on a card: the shade, "See details" in the middle and Visit site at the top right.
     await page.goto(`${base}#bookmarks`);
     await page.waitForSelector('.bm');
-    const tile = page.locator('.bm').nth(4);
+    const tile = page.locator('.bm').nth(1);
     await tile.scrollIntoViewIfNeeded();
-    await page.evaluate(() => {
-      const r = document.querySelectorAll('.bm')[4].querySelector('.bm__top').getBoundingClientRect();
-      window.scrollBy(0, r.top - 20);
-    });
+    await page.waitForTimeout(400);
+    const rest = await tile.evaluate((el) => Number(getComputedStyle(el.querySelector('.bm__see')).opacity));
     const box = await tile.boundingBox();
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height - 60);
-    // Wait for the rise-in and the hover fade to finish (a cold Vite start can be slow).
-    await page.waitForFunction(() => {
-      const t = document.querySelectorAll('.bm')[4].querySelector('.bm__acts').getBoundingClientRect().top;
-      return t >= 55.5 && t <= 57;
-    }, null, { timeout: 3000 }).catch(() => {});
-    const top = await page.evaluate(() => document.querySelectorAll('.bm')[4].querySelector('.bm__acts').getBoundingClientRect().top);
-    check(top >= 55.5 && top <= 57, 'action group 8px below the nav', `top ${top}`);
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForTimeout(400);
+    const hov = await tile.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const see = el.querySelector('.bm__see').getBoundingClientRect();
+      const visit = el.querySelector('.bm__visit');
+      const v = visit.getBoundingClientRect();
+      return {
+        see: Number(getComputedStyle(el.querySelector('.bm__see')).opacity),
+        text: el.querySelector('.bm__see').textContent.trim(),
+        mid: Math.abs(see.left + see.width / 2 - (r.left + r.width / 2)) < 1 && Math.abs(see.top + see.height / 2 - (r.top + r.height / 2)) < 1,
+        visit: Number(getComputedStyle(visit).opacity),
+        corner: Math.abs(r.right - v.right - 4) < 1 && Math.abs(v.top - r.top - 4) < 1,
+        newTab: visit.target === '_blank',
+      };
+    });
+    check(rest === 0 && hov.see === 1 && hov.text === 'See details' && hov.mid && hov.visit === 1 && hov.corner && hov.newTab, 'hover: "See details" in the middle, Visit site (new tab) at the top right', JSON.stringify({ rest, ...hov }));
+    await page.mouse.move(5, 5);
 
-    // Tall cards: every picture is 2:3. One that covers 2/3 of the card's height or
+    // Cards: every picture is 451:338. One that covers 2/3 of the card's height or
     // more (at full width, by its natural size) shows the page from its top: full
     // width at its own height (never zoomed), the first at the top, and never a grey
     // gap: below it the frame takes the page's bottom-edge colour. A lone picture
     // that covers less is zoomed by at most 1.5x, centred, the top still at the top.
     await page.evaluate(loadAllPictures);
     const pics = await page.evaluate(readPictures);
-    const off = pics.filter((p) => Math.abs(p.ratio - 2 / 3) > 0.01 || !p.ok);
+    const off = pics.filter((p) => Math.abs(p.ratio - 451 / 338) > 0.01 || !p.ok);
     const gaps = pics.filter((p) => p.gap);
     const kinds = [...new Set(pics.map((p) => p.kind))];
     const zoomed = pics.filter((p) => p.zoom > 1);
-    check(pics.length > 10 && !off.length, `${pics.length} cards are 2:3 and show the page from the top: ${pics.length - zoomed.length} at full width, ${zoomed.length} short ones zoomed ${zoomed.map((p) => `${p.name} ${p.zoom.toFixed(2)}x`).join(', ') || '(none)'} (${kinds.join(', ')})`, JSON.stringify(off.slice(0, 3)));
+    check(pics.length > 10 && !off.length, `${pics.length} cards are 451:338 and show the page from the top: ${pics.length - zoomed.length} at full width, ${zoomed.length} short ones zoomed ${zoomed.map((p) => `${p.name} ${p.zoom.toFixed(2)}x`).join(', ') || '(none)'} (${kinds.join(', ')})`, JSON.stringify(off.slice(0, 3)));
     check(!gaps.length, 'no grey gap under a picture shorter than its card (the page\'s edge colour fills it)', JSON.stringify(gaps.slice(0, 3)));
     const wrongZoom = pics.filter((p) => p.cover !== null && p.cover >= 2 / 3 && p.zoom !== 1);
     check(!wrongZoom.length, 'only a lone picture covering less than 2/3 of its card is zoomed', JSON.stringify(wrongZoom.slice(0, 3)));
-    // Nothing on the picture (no tags, no New badge), and no Save anywhere.
-    const extra = await page.evaluate(() => ({
-      onPic: document.querySelectorAll('.bm .bm-tag, .bm .card__new').length,
-      save: [...document.querySelectorAll('.bm-view button, .bm-view [role="menuitem"]')].filter((b) => /^\s*(Save|Saved)\s*$/.test(b.textContent)).length,
-    }));
-    check(extra.onPic === 0 && extra.save === 0, 'no tags, New badge or Save on the cards', JSON.stringify(extra));
+    // On the picture: the site's name at the top left and its page type at the bottom
+    // left, 4px in; no New badge and no Save anywhere.
+    const extra = await page.evaluate(() => {
+      const cards = [...document.querySelectorAll('.bm')];
+      const placed = cards.filter((c) => {
+        const r = c.getBoundingClientRect();
+        const n = c.querySelector('.bm__name-text')?.getBoundingClientRect();
+        const t = c.querySelectorAll('.bm-tag');
+        const tr = t[0]?.getBoundingClientRect();
+        return n && tr && t.length === 1 && Math.abs(n.left - r.left - 4) < 1 && Math.abs(n.top - r.top - 4) < 1 && Math.abs(tr.left - r.left - 4) < 1 && Math.abs(r.bottom - tr.bottom - 4) < 1;
+      }).length;
+      return {
+        cards: cards.length,
+        placed,
+        badge: document.querySelectorAll('.bm .card__new').length,
+        save: [...document.querySelectorAll('.bm-view button, .bm-view [role="menuitem"]')].filter((b) => /^\s*(Save|Saved)\s*$/.test(b.textContent)).length,
+      };
+    });
+    check(extra.cards === 12 && extra.placed === 12 && extra.badge === 0 && extra.save === 0, 'each card: name top left, page type bottom left; no New badge or Save; 12 on the page', JSON.stringify(extra));
     await page.close();
   }
 
   // Stand-in pictures in the first three cards, whatever the data holds, each white
   // with a dark "nav" bar in its top band:
-  //   a. 960 × 600 (covers 0.42), nav from x 180 to 780: zoomed the full 1.5x;
-  //   b. 960 × 600, logo at x 12 and nav ending 12px from the right: barely zoomed,
+  //   a. 960 × 400 (covers 0.56), nav from x 180 to 780: zoomed the full 1.5x;
+  //   b. 960 × 400, logo at x 12 and nav ending 12px from the right: barely zoomed,
   //      and both stay inside the card;
-  //   c. 960 × 1000 (covers 0.69): not zoomed, at the top, the edge colour below.
+  //   c. 960 × 500 (covers 0.70): not zoomed, at the top, the edge colour below.
   {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     const stand = (w, h, bars) => sharp({ create: { width: w, height: h, channels: 3, background: '#ffffff' } })
       .composite(bars.map(([x0, x1]) => ({ input: { create: { width: x1 - x0, height: 24, channels: 3, background: '#222222' } }, left: x0, top: 24 })))
       .webp().toBuffer();
-    const bodies = [await stand(960, 600, [[180, 780]]), await stand(960, 600, [[12, 80], [700, 948]]), await stand(960, 1000, [[180, 780]])];
+    const bodies = [await stand(960, 400, [[180, 780]]), await stand(960, 400, [[12, 80], [700, 948]]), await stand(960, 500, [[180, 780]])];
     await page.goto(`${base}#bookmarks`);
     await page.waitForSelector('.bm-pic img');
     const srcs = await page.evaluate(() => [...document.querySelectorAll('.bm-pic')].slice(0, 3).map((p) => p.querySelector('img')?.getAttribute('src')));
@@ -195,12 +233,12 @@ try {
     };
     check(a.ok && !a.gap && Math.abs(a.zoom - 1.5) < 0.001 && inCard(a, 180) && inCard(a, 780), 'a short stand-in with its nav well inside is zoomed 1.5x, centred, nav in view, edge colour below', JSON.stringify(a));
     check(b.ok && !b.gap && b.zoom < 1.06 && inCard(b, 12) && inCard(b, 948), 'a short stand-in with its logo and nav at the edges is barely zoomed and keeps both in view', JSON.stringify(b));
-    check(c.ok && !c.gap && c.zoom === 1 && c.cover >= 2 / 3, 'a stand-in covering 0.69 is not zoomed: at the top, the edge colour below', JSON.stringify(c));
+    check(c.ok && !c.gap && c.zoom === 1 && c.cover >= 2 / 3, 'a stand-in covering 0.70 is not zoomed: at the top, the edge colour below', JSON.stringify(c));
     await page.close();
   }
 
-  // Columns: 4 from 1680px, 3 from 1025px, 2 on tablets, 1 on phones.
-  for (const [width, cols] of [[1920, 4], [1440, 3], [1100, 3], [768, 2], [390, 1]]) {
+  // Columns: 3 from 1025px (also on wide screens, as in the design), 2 on tablets, 1 on phones.
+  for (const [width, cols] of [[1920, 3], [1440, 3], [1100, 3], [768, 2], [390, 1]]) {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     await page.goto(`${base}#bookmarks`);
     await page.waitForSelector('.bm-grid');
@@ -217,7 +255,7 @@ try {
     await page.waitForSelector('.bm-bar');
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     check(wide <= 0, `no sideways scroll at ${width}`, `${wide}px too wide`);
-    await page.locator('.bm-ptools .bm-tbtn').click();
+    await page.locator('.bm-view .bm-tbtn', { hasText: 'Filters' }).click();
     await page.waitForSelector('.bsheet');
     await page.waitForTimeout(500);
     const chips = await page.evaluate(chipContrast, '.bsheet');
@@ -239,14 +277,14 @@ try {
     await page.waitForSelector('.bm');
     await page.waitForTimeout(1500);
     for (const name of ['Wild Week', 'Otaku Desu', 'Immersive Garden', 'Bequant']) {
-      const card = page.locator('.bm').filter({ has: page.locator('.bm__name', { hasText: name }) }).first();
+      const card = page.locator('.bm').filter({ has: page.locator('.bm__name-text', { hasText: name }) }).first();
       // In the middle of the window, so the floating nav is never over the spot.
       await card.evaluate((el) => el.scrollIntoView({ block: 'center' }));
       await page.waitForTimeout(400);
       const pic = await card.locator('.bm__top').boundingBox();
       await page.mouse.move(pic.x + pic.width * 0.55, pic.y + 14, { steps: 4 });
       const r = await card.evaluate(async (el) => {
-        const acts = el.querySelector('.bm__acts');
+        const acts = el.querySelector('.bm__see');
         const start = el.getBoundingClientRect();
         let off = 0, moved = 0, frames = 0;
         const t0 = performance.now();
@@ -261,19 +299,19 @@ try {
         }
         return { frames, off, moved, title: el.querySelector('.bm__name').hasAttribute('title') };
       });
-      check(r.frames > 100 && r.off === 0 && r.moved === 0 && !r.title, `${engine.name()}: pointer still 5 s on ${name}: the actions stay on every frame, the card doesn't move`, JSON.stringify(r));
+      check(r.frames > 100 && r.off === 0 && r.moved === 0 && !r.title, `${engine.name()}: pointer still 5 s on ${name}: "See details" stays on every frame, the card doesn't move`, JSON.stringify(r));
       await page.mouse.move(2, 400);
       await page.waitForTimeout(500);
     }
     {
       // A hover that drops for a moment (here 60 ms off the card) doesn't blink the group.
-      const card = page.locator('.bm').filter({ has: page.locator('.bm__name', { hasText: 'Wild Week' }) }).first();
+      const card = page.locator('.bm').filter({ has: page.locator('.bm__name-text', { hasText: 'Wild Week' }) }).first();
       await card.evaluate((el) => el.scrollIntoView({ block: 'center' }));
       const pic = await card.locator('.bm__top').boundingBox();
       await page.mouse.move(pic.x + pic.width * 0.55, pic.y + 14);
       await page.waitForTimeout(600);
       await card.evaluate((el) => {
-        const acts = el.querySelector('.bm__acts');
+        const acts = el.querySelector('.bm__see');
         window.__minOpacity = 1;
         const t0 = performance.now();
         const tick = () => {
@@ -287,7 +325,7 @@ try {
       await page.mouse.move(pic.x + pic.width * 0.55, pic.y + 14);
       await page.waitForTimeout(1000);
       const min = await page.evaluate(() => window.__minOpacity);
-      check(min > 0.95, `${engine.name()}: a hover that drops for 60 ms doesn't blink the actions`, `lowest opacity ${min}`);
+      check(min > 0.95, `${engine.name()}: a hover that drops for 60 ms doesn't blink "See details"`, `lowest opacity ${min}`);
     }
     await page.close();
     if (b !== browser) await b.close();
@@ -311,10 +349,10 @@ try {
     await page.goto(`${base}?sort=oldest#bookmarks`);
     await page.waitForSelector('.bm-grid');
     const card = page.locator('.bm__name').nth(7);
+    const name = await page.locator('.bm__name-text').nth(7).textContent();
     await card.scrollIntoViewIfNeeded();
     await page.waitForTimeout(300);
     const before = await page.evaluate(() => ({ y: window.scrollY, href: location.href }));
-    const name = await card.textContent();
     await card.click();
     await page.waitForSelector('.bp-intro h1');
     check(/\/bookmarks\/[^/?#]+$/.test(new URL(page.url()).pathname) && (await page.textContent('.bp-intro h1')) === name, 'a card opens its own page at /bookmarks/<id>', page.url());
@@ -586,61 +624,83 @@ try {
   }
 
   // ---- Bookmarks balance ----
-  // Folder tiles follow the cards' columns: 3 on desktop, 2 on tablets, 1 on phones;
-  // the cards' 24px gap between them, 8px on phones.
-  for (const [width, cols, gap] of [[1920, 3, 24], [1440, 3, 24], [1100, 3, 24], [768, 2, 24], [390, 1, 8], [360, 1, 8]]) {
+  // Folder cards: 220px wide, 16px apart on desktop and tablets; 2 per row, 12px apart,
+  // on phones, where a long name ends in "…" on one line.
+  for (const [width, per, gap] of [[1440, 0, 16], [768, 0, 16], [390, 2, 12], [360, 2, 12]]) {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     await page.goto(`${base}#bookmarks`);
     await page.waitForSelector('.bm-folders .bm-ftile');
+    await page.evaluate(() => document.fonts.ready);
     const r = await page.evaluate(() => {
       const tiles = [...document.querySelectorAll('.bm-folders .bm-ftile')].map((t) => t.getBoundingClientRect());
       const row = tiles.filter((t) => Math.abs(t.top - tiles[0].top) < 1);
-      const box = document.querySelector('.bm-folders').getBoundingClientRect();
-      const below = tiles.find((t) => t.top > tiles[0].bottom);
-      return {
-        n: tiles.length,
-        perRow: row.length,
-        colGap: row.length > 1 ? Math.round(row[1].left - row[0].right) : null,
-        rowGap: below ? Math.round(below.top - tiles[0].bottom) : null,
-        fill: Math.round(row[row.length - 1].right - box.right),
-      };
+      const names = [...document.querySelectorAll('.bm-ftile__name')].map((n) => ({
+        text: n.textContent,
+        cut: n.scrollWidth > n.clientWidth + 0.5,
+        ellipsis: getComputedStyle(n).textOverflow === 'ellipsis' && getComputedStyle(n).whiteSpace === 'nowrap',
+        lines: Math.round(n.getBoundingClientRect().height / parseFloat(getComputedStyle(n).lineHeight)),
+      }));
+      return { n: tiles.length, perRow: row.length, width: Math.round(tiles[0].width), height: Math.round(tiles[0].height), colGap: row.length > 1 ? Math.round(row[1].left - row[0].right) : null, names };
     });
-    const want = Math.min(cols, r.n);
-    check(r.perRow === want && (r.colGap === null || r.colGap === gap) && (r.rowGap === null || r.rowGap === gap) && (r.n < cols || r.fill === 0),
-      `folder tiles: ${cols} per row, ${gap}px apart at ${width}`, JSON.stringify(r));
+    const sizeOk = per ? r.perRow === Math.min(per, r.n) : r.width === 220;
+    check(sizeOk && r.height === 64 && (r.colGap === null || r.colGap === gap) && r.names.every((n) => n.ellipsis && n.lines === 1),
+      `folder cards: ${per ? `${per} per row` : '220px wide'}, ${gap}px apart, names on one line at ${width}`, JSON.stringify(r));
+    if (width === 360) check(r.names.some((n) => n.cut), 'folder cards at 360: a long folder name ends in "…"', JSON.stringify(r.names));
     await page.close();
   }
 
-  // Page types with no bookmarks are hidden, on desktop and in the phone row; one chosen
-  // from a link stays visible so it can be turned off.
+  // Page types in the top bar: All and the design's seven always (Ecommerce shows even
+  // with no bookmarks, for its empty state); any other type only once it has
+  // bookmarks; one chosen from a link always shows, so it can be turned off. On phones
+  // the row scrolls sideways on its own; the page does not.
   {
     const { PAGE_TYPES } = await server.ssrLoadModule('/src/lib/bookmarkFilters.js');
+    const core = ['Landing', 'Portfolio', 'Blog', 'Ecommerce', 'About Us', 'Career', 'Sign Up'];
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await page.goto(`${base}#bookmarks`);
-    await page.waitForSelector('.bm-types .bm-pill');
-    const desk = await page.evaluate(() => [...document.querySelectorAll('.bm-types.bm-desk .bm-pill')].map((b) => ({ text: b.textContent.trim(), zero: b.classList.contains('is-zero'), shown: b.getBoundingClientRect().width > 0 })));
-    const zeros = desk.filter((c) => c.zero);
-    check(zeros.length > 0 && zeros.every((c) => !c.shown) && desk.filter((c) => !c.zero).every((c) => c.shown), 'page types with 0 bookmarks are hidden on desktop', JSON.stringify(desk));
-    const id = PAGE_TYPES.find(([, label]) => label === zeros[0]?.text)?.[0];
-    await page.goto(`${base}?type=${id}#bookmarks`);
-    await page.waitForSelector('.bm-types .bm-pill');
-    const chosen = await page.evaluate(() => [...document.querySelectorAll('.bm-types.bm-desk .bm-pill[aria-pressed="true"]')].map((b) => b.getBoundingClientRect().width > 0));
-    check(Boolean(id) && chosen.length === 1 && chosen[0], 'a chosen page type with 0 bookmarks stays visible', JSON.stringify({ id, chosen }));
+    await page.waitForSelector('.ptypes .ptab');
+    const desk = await page.evaluate(() => [...document.querySelectorAll('.ptypes .ptab')].map((b) => ({ text: b.textContent.trim(), zero: b.classList.contains('is-zero') })));
+    const names = desk.map((d) => d.text);
+    const extraZero = desk.filter((d) => d.zero && !core.includes(d.text));
+    check(names[0] === 'All' && core.every((c) => names.includes(c)) && !extraZero.length, 'page types: All and the seven from the design, others only with bookmarks', JSON.stringify(desk));
+    const hidden = PAGE_TYPES.find(([, label]) => !names.includes(label));
+    if (hidden) {
+      await page.goto(`${base}?type=${hidden[0]}#bookmarks`);
+      await page.waitForSelector('.ptypes .ptab');
+      const chosen = await page.evaluate(() => [...document.querySelectorAll('.ptypes .ptab[aria-pressed="true"]')].map((b) => b.textContent.trim()));
+      check(chosen.length === 1 && chosen[0] === hidden[1], 'a chosen page type with 0 bookmarks shows, so it can be turned off', JSON.stringify({ hidden, chosen }));
+    }
+    // One type at a time: a click picks it, a second click shows all again.
+    await page.goto(`${base}#bookmarks`);
+    await page.waitForSelector('.ptypes .ptab');
+    await page.locator('.ptab', { hasText: 'Landing' }).click();
+    await page.locator('.ptab', { hasText: 'Portfolio' }).click();
+    const one = new URL(page.url()).searchParams.get('type');
+    await page.locator('.ptab', { hasText: 'Portfolio' }).click();
+    const none = new URL(page.url()).searchParams.get('type');
+    check(one === 'portfolio' && none === null, 'page types: one at a time; clicking the chosen one again shows all', JSON.stringify({ one, none }));
     await page.close();
-    const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true });
-    const phone = await ctx.newPage();
-    await phone.goto(`${base}#bookmarks`);
-    await phone.waitForSelector('.bm-prow .bm-pill');
-    const row = await phone.evaluate(() => [...document.querySelectorAll('.bm-prow .bm-pill')].map((b) => ({ text: b.textContent.trim(), zero: b.classList.contains('is-zero'), shown: b.getBoundingClientRect().width > 0 })));
-    check(row.some((c) => c.zero) && row.every((c) => c.shown === !c.zero), 'page types with 0 bookmarks are hidden in the phone row', JSON.stringify(row));
-    await ctx.close();
+    for (const width of [360, 390]) {
+      const ctx = await browser.newContext({ viewport: { width, height: 800 }, isMobile: true, hasTouch: true });
+      const phone = await ctx.newPage();
+      await phone.goto(`${base}#bookmarks`);
+      await phone.waitForSelector('.ptypes .ptab');
+      const row = await phone.evaluate(() => {
+        const el = document.querySelector('.ptypes');
+        const r = el.getBoundingClientRect();
+        const top = document.querySelector('.topbar__right').getBoundingClientRect();
+        return { scrolls: el.scrollWidth > el.clientWidth, edge: Math.round(r.left) === 0 && Math.round(r.right) === innerWidth, below: r.top >= top.bottom, wide: document.documentElement.scrollWidth - innerWidth };
+      });
+      check(row.scrolls && row.edge && row.below && row.wide <= 0, `phone: page types in their own row under the buttons, scrolling sideways edge to edge, at ${width}`, JSON.stringify(row));
+      await ctx.close();
+    }
   }
 
   // Filters panel on desktop: tags two thirds, folders one third, folder rows full width
   // with the count at the right edge; the bar's count is hidden but keeps its room.
   {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-    await page.goto(`${base}#bookmarks`);
+    await page.goto(`${base}?type=landing#bookmarks`);
     await page.waitForSelector('.bm-bar .bm-count');
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(500);
@@ -651,7 +711,7 @@ try {
       height: document.querySelector('.bm-bar').getBoundingClientRect().height,
     }));
     const before = await bar();
-    await page.locator('.bm-desk .bm-tbtn', { hasText: 'Filters' }).click();
+    await page.locator('.bm-view .bm-tbtn', { hasText: 'Filters' }).click();
     await page.waitForSelector('.bm-fpanel');
     await page.waitForTimeout(300);
     const open = await bar();
@@ -673,7 +733,7 @@ try {
     await page.locator('.bm-fpanel .bm-tbtn', { hasText: 'Done' }).click();
     check((await bar()).count === 'visible', 'the bar\'s count is back when the panel closes');
     // The Sort menu does not hide the count.
-    await page.locator('.bm-desk .bm-tbtn', { hasText: /Most recent|Oldest|Sort/ }).click();
+    await page.locator('.bm-view .bm-tbtn', { hasText: /Most recent|Oldest|Sort/ }).click();
     check((await bar()).count === 'visible', 'the Sort menu leaves the count in view');
     await page.close();
   }
@@ -792,7 +852,7 @@ try {
     const page = await ctx.newPage();
     await page.goto(`${base}#bookmarks`);
     await page.waitForSelector('.bm-bar');
-    await page.tap('.nav-icon');
+    await page.tap('.bbar__search');
     await page.waitForSelector('.swin.is-open');
     await page.waitForTimeout(200);
     const sheet = await page.evaluate(() => {
@@ -815,7 +875,7 @@ try {
       toggle: document.querySelector('.intro__toggle')?.textContent || null,
       title: document.querySelector('.intro__title')?.firstChild?.textContent,
     }));
-    await page.goto(`${base}#bookmarks`);
+    await page.goto(`${base}#open-source`);
     await page.waitForSelector('.bm-bar');
     const firstVisit = await intro();
     check(firstVisit.text && firstVisit.toggle === null, 'intro: the full intro on the first visit', JSON.stringify(firstVisit));
@@ -829,11 +889,17 @@ try {
     const top2 = await page.evaluate(() => document.querySelector('.content').getBoundingClientRect().top);
     check(!back.text && back.toggle === 'About Trove' && back.title === 'Design references, sorted clearly', 'intro: one line with About Trove on a later visit', JSON.stringify(back));
     check(top1 - top2 > 60, 'intro: the grid moves up on a later visit', `${top1} → ${top2}`);
-    for (const hash of ['#bookmarks', '#open-source']) {
+    for (const hash of ['#open-source']) {
       await page.goto(`${base}${hash}`);
       await page.waitForSelector('.bm-bar');
       check((await intro()).toggle === 'About Trove', `intro: one line on ${hash} too`);
     }
+    // The Bookmarks home (v2) has no intro: the page types and folders come first.
+    await page.goto(`${base}#bookmarks`);
+    await page.waitForSelector('.bm-bar');
+    check((await page.locator('.intro').count()) === 0, 'intro: none on the Bookmarks home (v2 design)');
+    await page.goto(`${base}#open-source`);
+    await page.waitForSelector('.bm-bar');
     await page.click('.intro__toggle');
     const opened = await intro();
     check(opened.text && opened.toggle === 'Hide' && (await page.getAttribute('.intro__toggle', 'aria-expanded')) === 'true', 'intro: About Trove opens the full intro, with Hide', JSON.stringify(opened));
@@ -850,7 +916,7 @@ try {
     const errors = [];
     bp.on('pageerror', (e) => errors.push(e.message));
     for (let i = 0; i < 2; i += 1) {
-      await bp.goto(`${base}#bookmarks`);
+      await bp.goto(`${base}#components`);
       await bp.waitForSelector('.bm-bar');
     }
     const blockedIntro = await bp.evaluate(() => ({ text: Boolean(document.querySelector('#intro-text')), toggle: Boolean(document.querySelector('.intro__toggle')) }));
@@ -858,13 +924,13 @@ try {
     await blocked.close();
   }
 
-  // The intro (and the footer) start at the grid's left edge on every tab.
+  // The intro (and the footer) start at the grid's left edge on every tab (Bookmarks has no intro).
   for (const [hash, grid] of [['#bookmarks', '.bm-bar'], ['#open-source', '.bm-bar'], ['#components', '.bm-bar']]) {
     const page = await browser.newPage({ viewport: { width: 1920, height: 900 } });
     await page.goto(`${base}${hash}`);
     await page.waitForSelector(grid);
     const r = await page.evaluate((sel) => ({
-      intro: document.querySelector('.intro__title').getBoundingClientRect().left,
+      intro: document.querySelector('.intro__title')?.getBoundingClientRect().left ?? document.querySelector(sel).getBoundingClientRect().left,
       footer: document.querySelector('.footer__meta').getBoundingClientRect().left,
       grid: document.querySelector(sel).getBoundingClientRect().left,
     }), grid);
@@ -887,7 +953,7 @@ try {
       link: document.querySelector('.intro__links .wn-link')?.textContent.trim() || null,
       footLink: document.querySelector('.footer__meta .wn-link')?.textContent.trim() || null,
     }));
-    await page.goto(`${base}#bookmarks`);
+    await page.goto(`${base}#components`);
     await page.waitForSelector('.bm-bar');
     const before = await dots();
     check(before.intro && before.footer && before.link === "What's new" && before.footLink === "What's new", "what's new: links with a blue dot on the intro line and in the footer before a visit", JSON.stringify(before));
@@ -943,7 +1009,7 @@ try {
     check(true, "what's new: an entry's address opens it directly");
 
     // After the visit: no dot, also after a reload.
-    await page.goto(`${base}#bookmarks`);
+    await page.goto(`${base}#components`);
     await page.waitForSelector('.bm-bar');
     const after = await dots();
     check(!after.intro && !after.footer && after.link === "What's new", "what's new: no dot after a visit", JSON.stringify(after));
@@ -959,7 +1025,7 @@ try {
 
     // First visit: a quiet "See what's new" without the dot.
     const fresh = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-    await fresh.goto(`${base}#bookmarks`);
+    await fresh.goto(`${base}#components`);
     await fresh.waitForSelector('.bm-bar');
     const firstLink = await fresh.evaluate(() => ({ text: document.querySelector('.intro__first .wn-link')?.textContent.trim(), dot: Boolean(document.querySelector('.intro .wn-dot')) }));
     check(firstLink.text === "See what's new" && !firstLink.dot, "what's new: the first visit gets a quiet link without the dot", JSON.stringify(firstLink));
@@ -974,7 +1040,7 @@ try {
     const bp = await blocked.newPage();
     const berr = [];
     bp.on('pageerror', (e) => berr.push(e.message));
-    await bp.goto(`${base}#bookmarks`);
+    await bp.goto(`${base}#components`);
     await bp.waitForSelector('.bm-bar');
     const bdot = await bp.evaluate(() => Boolean(document.querySelector('.footer__meta .wn-dot')));
     await bp.goto(`${base}whats-new`);
@@ -1005,7 +1071,7 @@ try {
     await np.goto(`${base}whats-new`);
     await np.waitForSelector('.wn-empty');
     const nothing = await np.evaluate(() => ({ title: document.querySelector('.wn-empty__title')?.textContent, chips: document.querySelectorAll('.wn-chip').length }));
-    await np.goto(`${base}#bookmarks`);
+    await np.goto(`${base}#components`);
     await np.waitForSelector('.bm-bar');
     const noDot = await np.evaluate(() => document.querySelectorAll('.wn-dot').length);
     check(nothing.title === 'Nothing here yet' && nothing.chips === 0 && noDot === 0, "what's new: an empty log says so, with no chips and no dot", JSON.stringify({ nothing, noDot }));
@@ -1017,7 +1083,7 @@ try {
       await pc.addInitScript((list) => { window.__TROVE_UPDATES__ = list; try { localStorage.setItem('trove:intro-seen', '1'); } catch { /* */ } }, updates.filter((u) => u.kind !== 'open-source'));
       const pp = await pc.newPage();
       const wide = [];
-      for (const path of ['whats-new', `whats-new/${updates.find((u) => u.bookmarks?.length > 1).id}`, 'whats-new?kind=open-source', '#bookmarks']) {
+      for (const path of ['whats-new', `whats-new/${updates.find((u) => u.bookmarks?.length > 1).id}`, 'whats-new?kind=open-source', '#components']) {
         await pp.goto(`${base}${path}`);
         await pp.waitForSelector(path.startsWith('#') ? '.bm-bar' : '.wn');
         await pp.waitForTimeout(200);
@@ -1033,6 +1099,238 @@ try {
       check(line.own && line.right, `what's new: the intro links take their own line at ${width}`, JSON.stringify(line));
       await pc.close();
     }
+  }
+
+  // ---- v2 home: the bottom bar, pagination, the Donate and Submit windows ----
+  // The bar is fixed at the bottom with no box behind it, at least 12px from each
+  // side on phones, and every tab can be reached from it at every width.
+  for (const width of [1440, 390, 360]) {
+    const ctx = await browser.newContext({ viewport: { width, height: 800 }, deviceScaleFactor: width < 641 ? 2 : 1 });
+    await ctx.addInitScript(() => { try { localStorage.setItem('trove:intro-seen', '1'); } catch { /* */ } });
+    const page = await ctx.newPage();
+    await page.goto(`${base}#bookmarks`);
+    await page.waitForSelector('.bbar .segment');
+    await page.waitForTimeout(300);
+    const bar = await page.evaluate(() => {
+      const row = document.querySelector('.bbar__row').getBoundingClientRect();
+      const bbar = document.querySelector('.bbar');
+      const kids = [...document.querySelectorAll('.bbar__row > *')].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0);
+      const left = Math.min(...kids.map((r) => r.left));
+      const right = Math.max(...kids.map((r) => r.right));
+      const tabs = [...document.querySelectorAll('.bbar .segment')]
+        .filter((e) => e.getBoundingClientRect().width > 0)
+        .map((e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: (e.textContent || e.getAttribute('aria-label') || '').trim() }; });
+      return {
+        position: getComputedStyle(bbar).position,
+        bg: getComputedStyle(bbar).backgroundColor,
+        bottomGap: innerHeight - row.bottom,
+        left, right: innerWidth - right,
+        tabs,
+        over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      };
+    });
+    check(bar.position === 'fixed' && bar.bottomGap >= 8 && bar.bottomGap <= 32, `bar: fixed at the bottom at ${width}`, JSON.stringify({ p: bar.position, g: bar.bottomGap }));
+    check(bar.bg === 'rgba(0, 0, 0, 0)' || bar.bg === 'transparent', `bar: no box behind it at ${width}`, bar.bg);
+    check(bar.left >= 12 && bar.right >= 12, `bar: at least 12px each side at ${width}`, JSON.stringify({ l: bar.left, r: bar.right }));
+    check(bar.tabs.length >= 4 && bar.tabs.every((t) => t.l >= 0 && t.r <= width), `bar: all four tabs on screen at ${width}`, JSON.stringify(bar.tabs));
+    check(bar.over <= 0, `bar: no sideways scroll at ${width}`, String(bar.over));
+    for (const [name, hash] of [['Components', '#components'], ['Open Source', '#open-source'], ['Bookmarks', '#bookmarks']]) {
+      await page.locator('.bbar .segment').getByText(name, { exact: false }).first().click();
+      await page.waitForTimeout(250);
+      check(page.url().endsWith(hash), `bar: ${name} is reachable at ${width}`, page.url());
+    }
+    await page.click('.bbar__search');
+    await page.waitForTimeout(400);
+    const searching = await page.evaluate(() => !!document.querySelector('[role="dialog"], .search, .search-panel'));
+    check(searching, `bar: the search button opens search at ${width}`);
+    await page.keyboard.press('Escape');
+    await ctx.close();
+  }
+
+  // Pagination: 12 a page, the page in the link, Previous and Next off at the ends,
+  // back to page 1 when the filters change.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await ctx.addInitScript(() => { try { localStorage.setItem('trove:intro-seen', '1'); } catch { /* */ } });
+    const page = await ctx.newPage();
+    await page.goto(`${base}#bookmarks`);
+    await page.waitForSelector('.bm');
+    const first = await page.evaluate(() => ({
+      cards: document.querySelectorAll('.bm-view .bm').length,
+      total: parseInt(document.querySelector('.ptypes .ptab .ptab__count, .ptypes .ptab span:last-child')?.textContent || '0', 10),
+      pager: !!document.querySelector('nav.pager'),
+      prev: document.querySelector('.pager__step')?.disabled,
+      current: document.querySelector('.pager__num[aria-current="page"]')?.textContent,
+      nums: [...document.querySelectorAll('.pager__num, .pager__gap')].map((e) => e.textContent.trim()),
+    }));
+    check(first.cards === 12, 'pager: 12 bookmarks on a page', String(first.cards));
+    check(first.pager && first.prev === true && first.current === '1', 'pager: at the end of the list, on page 1, Previous off', JSON.stringify(first));
+    const last = first.nums.filter((n) => /^\d+$/.test(n)).map(Number).pop();
+    await page.click('.pager__step:last-child');
+    await page.waitForTimeout(250);
+    check(new URL(page.url()).searchParams.get('page') === '2', 'pager: Next goes to ?page=2', page.url());
+    const topNow = await page.evaluate(() => document.querySelector('.bm-view').getBoundingClientRect().top);
+    check(topNow > -200, 'pager: a new page starts at the top of the list', String(topNow));
+    await page.goto(`${base}?page=${last}#bookmarks`);
+    await page.waitForSelector('.pager');
+    const end = await page.evaluate(() => ({
+      cards: document.querySelectorAll('.bm-view .bm').length,
+      next: [...document.querySelectorAll('.pager__step')].pop().disabled,
+      current: document.querySelector('.pager__num[aria-current="page"]')?.textContent,
+      footer: !!document.querySelector('.footer, footer'),
+    }));
+    check(end.next === true && end.current === String(last) && end.cards >= 1 && end.cards <= 12 && end.footer, 'pager: the last page has Next off and the footer below', JSON.stringify(end));
+    await page.goto(`${base}?page=999#bookmarks`);
+    await page.waitForSelector('.pager');
+    const clamp = await page.evaluate(() => document.querySelector('.pager__num[aria-current="page"]')?.textContent);
+    check(clamp === String(last), 'pager: a page past the end shows the last page', clamp);
+    await page.goto(`${base}?page=2#bookmarks`);
+    await page.waitForSelector('.pager');
+    await page.locator('.ptypes .ptab').nth(1).click();
+    await page.waitForTimeout(300);
+    check(!new URL(page.url()).searchParams.get('page'), 'pager: a new filter goes back to page 1', page.url());
+    await ctx.close();
+  }
+
+  // An empty filter: says so and offers all bookmarks.
+  {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.goto(`${base}?type=ecommerce#bookmarks`);
+    await page.waitForSelector('.bm-bar');
+    await page.waitForTimeout(300);
+    const empty = await page.evaluate(() => ({
+      text: document.querySelector('.bm-empty2')?.textContent || '',
+      pager: !!document.querySelector('nav.pager'),
+    }));
+    if (empty.text) {
+      check(/No Ecommerce pages yet/.test(empty.text) && !empty.pager, 'empty: "No Ecommerce pages yet", no pages', JSON.stringify(empty));
+      await page.getByRole('button', { name: 'Show all bookmarks' }).click();
+      await page.waitForSelector('.bm-view .bm');
+      check(!new URL(page.url()).searchParams.get('type'), 'empty: Show all bookmarks clears the filter', page.url());
+    } else {
+      check(true, 'empty: Ecommerce has bookmarks now, skipped');
+    }
+    await page.close();
+  }
+
+  // The Donate window: a centred window on desktop, a sheet on phones; Esc, a click
+  // outside, X and Maybe later each close it; focus stays inside and goes back.
+  for (const width of [1440, 390]) {
+    const ctx = await browser.newContext({ viewport: { width, height: 800 } });
+    await ctx.addInitScript(() => { try { localStorage.setItem('trove:intro-seen', '1'); } catch { /* */ } });
+    const page = await ctx.newPage();
+    await page.goto(`${base}#bookmarks`);
+    await page.waitForSelector('.topbar');
+    const open = async () => {
+      await page.getByRole('button', { name: 'Donate' }).click();
+      await page.waitForSelector('.win[role="dialog"]');
+      await page.waitForTimeout(600);
+    };
+    const isOpen = () => page.evaluate(() => !!document.querySelector('.win[role="dialog"]'));
+    await open();
+    const shape = await page.evaluate(() => {
+      const w = document.querySelector('.win').getBoundingClientRect();
+      const box = document.querySelector('.win-root').getBoundingClientRect();
+      const btn = [...document.querySelectorAll('.win button, .win a')].find((e) => /Buy me a coffee/.test(e.textContent));
+      return {
+        left: w.left - box.left, right: box.right - w.right, bottom: box.bottom - w.bottom, width: w.width,
+        title: document.querySelector('.win h2')?.textContent,
+        modal: document.querySelector('.win').getAttribute('aria-modal'),
+        coffee: btn ? (btn.tagName === 'A' ? 'link' : btn.disabled ? 'disabled' : 'enabled') : 'none',
+      };
+    });
+    check(shape.title === 'Support Trove' && shape.modal === 'true', `donate: opens with its title at ${width}`, JSON.stringify(shape));
+    check(shape.coffee === 'disabled' || shape.coffee === 'link', `donate: Buy me a coffee is off until its link is set at ${width}`, shape.coffee);
+    if (width > 640) check(Math.abs(shape.left - shape.right) <= 2 && Math.round(shape.width) === 400, 'donate: a centred 400px window on desktop', JSON.stringify(shape));
+    else check(Math.abs(shape.bottom) <= 1 && shape.left <= 1 && shape.right <= 1, 'donate: a bottom sheet on phones', JSON.stringify(shape));
+    // Focus stays inside.
+    for (let i = 0; i < 6; i++) await page.keyboard.press('Tab');
+    check(await page.evaluate(() => !!document.activeElement.closest('.win')), `donate: focus stays inside at ${width}`);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(250);
+    const back = await page.evaluate(() => document.activeElement?.textContent?.trim());
+    check(!(await isOpen()) && back === 'Donate', `donate: Esc closes it and focus goes back to Donate at ${width}`, back);
+    await open();
+    await page.mouse.click(5, 5);
+    await page.waitForTimeout(250);
+    check(!(await isOpen()), `donate: a click outside closes it at ${width}`);
+    await open();
+    await page.getByRole('button', { name: 'Close' }).click();
+    await page.waitForTimeout(250);
+    check(!(await isOpen()), `donate: X closes it at ${width}`);
+    await open();
+    await page.getByRole('button', { name: 'Maybe later' }).click();
+    await page.waitForTimeout(250);
+    check(!(await isOpen()), `donate: Maybe later closes it at ${width}`);
+    check(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `donate: no sideways scroll at ${width}`);
+    await ctx.close();
+  }
+
+  // The Submit window: the empty form, a missing name and a wrong link, sending, thanks.
+  for (const width of [1440, 360]) {
+    const ctx = await browser.newContext({ viewport: { width, height: 800 } });
+    await ctx.addInitScript(() => { try { localStorage.setItem('trove:intro-seen', '1'); } catch { /* */ } });
+    const page = await ctx.newPage();
+    let fetched = 0;
+    page.on('request', (r) => { if (['POST', 'PUT'].includes(r.method())) fetched++; });
+    await page.goto(`${base}#bookmarks`);
+    await page.waitForSelector('.topbar');
+    await page.getByRole('button', { name: 'Submit' }).click();
+    await page.waitForSelector('#suggest-name');
+    await page.waitForTimeout(250);
+    check(await page.evaluate(() => document.activeElement?.id === 'suggest-name'), `submit: opens with the name field focused at ${width}`);
+    const send = () => page.locator('.win').getByRole('button', { name: /^Send/ }).click();
+    await send();
+    const blank = await page.evaluate(() => ({
+      text: document.querySelector('.win').textContent,
+      nameBad: document.querySelector('#suggest-name').getAttribute('aria-invalid'),
+      linkBad: document.querySelector('#suggest-link').getAttribute('aria-invalid'),
+    }));
+    check(blank.nameBad === 'true' && blank.linkBad === 'true' && /site’s name/.test(blank.text), `submit: an empty form shows what is missing at ${width}`, JSON.stringify({ n: blank.nameBad, l: blank.linkBad }));
+    await page.fill('#suggest-name', 'Linear');
+    await page.fill('#suggest-link', 'linear.app');
+    await send();
+    const wrong = await page.evaluate(() => ({
+      text: document.querySelector('.win').textContent,
+      nameBad: document.querySelector('#suggest-name').getAttribute('aria-invalid'),
+      linkBad: document.querySelector('#suggest-link').getAttribute('aria-invalid'),
+    }));
+    check(wrong.linkBad === 'true' && wrong.nameBad !== 'true' && wrong.text.includes('Please add a full link, like https://linear.app'), `submit: a wrong link says how to fix it at ${width}`, JSON.stringify({ n: wrong.nameBad, l: wrong.linkBad }));
+    await page.fill('#suggest-link', 'https://linear.app');
+    await page.fill('#suggest-note', 'Nice motion on the home page.');
+    await send();
+    await page.waitForTimeout(100);
+    const sending = await page.evaluate(() => document.querySelector('.win .is-busy')?.textContent?.trim());
+    check(sending === 'Sending…', `submit: shows Sending… at ${width}`, sending);
+    await page.waitForSelector('text=Thanks!', { timeout: 5000 });
+    const thanks = await page.evaluate(() => document.querySelector('.win').textContent);
+    check(/Your suggestion is in/.test(thanks), `submit: thanks once sent at ${width}`);
+    check(fetched === 0, `submit: nothing is sent anywhere yet at ${width}`, String(fetched));
+    check(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `submit: no sideways scroll at ${width}`);
+    await page.locator('.win').getByRole('button', { name: 'Done' }).click();
+    await page.waitForTimeout(250);
+    check(!(await page.evaluate(() => !!document.querySelector('.win'))), `submit: Done closes it at ${width}`);
+    await page.getByRole('button', { name: 'Submit' }).click();
+    await page.waitForSelector('#suggest-name');
+    check((await page.inputValue('#suggest-name')) === '' && (await page.inputValue('#suggest-link')) === '', `submit: opens empty again after thanks at ${width}`);
+    await page.keyboard.press('Escape');
+    await ctx.close();
+  }
+
+  // No sideways scroll at 360 on the home, a filter and the last page.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, deviceScaleFactor: 2 });
+    const page = await ctx.newPage();
+    const wide = [];
+    for (const path of ['#bookmarks', '?type=landing#bookmarks', '?page=999#bookmarks', '?type=ecommerce#bookmarks']) {
+      await page.goto(`${base}${path}`);
+      await page.waitForSelector('.bm-bar');
+      await page.waitForTimeout(250);
+      const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      if (over > 0) wide.push(`${path}: ${over}px`);
+    }
+    check(wide.length === 0, 'v2 home: no sideways scroll at 360', wide.join(', '));
+    await ctx.close();
   }
 } finally {
   await browser.close();

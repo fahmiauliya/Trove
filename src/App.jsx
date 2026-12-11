@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { tabs } from './data/references.js';
-import { flattenItems, hashFor, isTree, parseHash, tagLabel, tagSlug } from './lib/references.js';
-import { EMPTY_FILTER, clearFilterParams, isFiltering, popLast, readFilter, writeFilter } from './lib/bookmarkFilters.js';
+import { flattenItems, folderPath, hashFor, isTree, parseHash, tagLabel, tagSlug } from './lib/references.js';
+import { EMPTY_FILTER, bookmarksUnder, clearFilterParams, isFiltering, popLast, readFilter, typeCounts, writeFilter } from './lib/bookmarkFilters.js';
 import { TagFilterContext } from './components/Card.jsx';
 import { CloseIcon } from './components/Icons.jsx';
 import Header from './components/Header.jsx';
@@ -14,7 +14,10 @@ import { SearchProvider } from './components/Search.jsx';
 import { requestCanvasFocus } from './lib/canvasFocus.js';
 import LogoPreview from './components/LogoPreview.jsx';
 import RandomDialog from './components/RandomDialog.jsx';
-import RequestDialog from './components/RequestDialog.jsx';
+import TopBar, { PageTypeTabs } from './components/TopBar.jsx';
+import BottomBar from './components/BottomBar.jsx';
+import DonateWindow from './components/DonateWindow.jsx';
+import SubmitWindow from './components/SubmitWindow.jsx';
 import OpenSourceView from './components/OpenSourceView.jsx';
 import ComingSoon from './components/ComingSoon.jsx';
 import { NAV_EVENT, bookmarkPath, navigate, parseBookmarkPath, takeGridReturn } from './lib/bookmarkRoute.js';
@@ -55,7 +58,7 @@ export default function App() {
   const updatesRef = useRef(updates);
   updatesRef.current = updates;
   const tabId = route.tabId;
-  const [dialog, setDialog] = useState(null); // null | 'random' | 'request'
+  const [dialog, setDialog] = useState(null); // null | 'random' | 'donate' | 'submit'
   // Tag filter for the current tab, mirrored in the URL as ?tag=slug.
   // (The Bookmarks tab reads ?tag= as one of its own tag filters instead.)
   const [tag, setTagState] = useState(() => (parseHash(window.location.hash).tabId === 'bookmarks' ? null : new URLSearchParams(window.location.search).get('tag') || null));
@@ -123,7 +126,9 @@ export default function App() {
     setTag(null);
     bmFilterRef.current = EMPTY_FILTER;
     setBmFilterState(EMPTY_FILTER);
-    window.history.replaceState(null, '', clearFilterParams(window.location.href));
+    const clean = new URL(clearFilterParams(window.location.href));
+    clean.searchParams.delete('page');
+    window.history.replaceState(null, '', clean);
     const next = hashFor(target);
     if (window.location.hash !== next) {
       window.location.hash = next;
@@ -332,7 +337,7 @@ export default function App() {
     navigate(bookmarkPath(entry.bookmarkId, entry.noteRef));
     window.scrollTo({ top: 0 });
   }, []);
-  const searchActions = useMemo(() => ({ selectTab, goToFolder, focusCanvas, showItem, openNote, openRequest: () => setDialog('request') }), [selectTab, goToFolder, focusCanvas, showItem, openNote]);
+  const searchActions = useMemo(() => ({ selectTab, goToFolder, focusCanvas, showItem, openNote, openRequest: () => setDialog('submit') }), [selectTab, goToFolder, focusCanvas, showItem, openNote]);
 
   // Fade behind the floating pills once the list page has scrolled a little.
   const [scrolled, setScrolled] = useState(false);
@@ -353,6 +358,26 @@ export default function App() {
     document.body.classList.toggle('has-filter', Boolean(tag) && !isCanvas && !locked && !isTree(tab) && tab.id !== 'components' && tab.id !== 'open-source');
     return () => document.body.classList.remove('has-filter');
   }, [tag, isCanvas, locked, tab]);
+
+  // The v2 tab pages: the top bar sits in the page, the tabs float at the bottom.
+  const v2 = !pageId && !updates;
+  useEffect(() => {
+    document.body.classList.toggle('is-v2', v2);
+    return () => document.body.classList.remove('is-v2');
+  }, [v2]);
+
+  // The page types for the Bookmarks top bar: counts in the current folder.
+  const typeScope = useMemo(() => {
+    if (!isTree(tab)) return [];
+    const path = folderPath(tab, route.folderIds);
+    return bookmarksUnder(path.length ? path[path.length - 1] : tab);
+  }, [tab, route.folderIds]);
+  const pickType = useCallback((id) => setBmFilter((f) => {
+    const only = f.types.length === 1 && f.types[0] === id;
+    const order = f.order.filter((x) => !x.startsWith('type:'));
+    return only ? { ...f, types: [], order } : { ...f, types: [id], order: [...order, `type:${id}`] };
+  }), [setBmFilter]);
+  const allTypes = useCallback(() => setBmFilter((f) => ({ ...f, types: [], order: f.order.filter((x) => !x.startsWith('type:')) })), [setBmFilter]);
 
   if (logoPreview) return <LogoPreview />;
 
@@ -383,12 +408,14 @@ export default function App() {
   return (
     <TagFilterContext.Provider value={{ tag, setTag }}>
       <SearchProvider tabId={tab.id} actions={searchActions}>
-      <Header onLogo={goHome} activeTab={tab.id} onSelectTab={selectTab} />
+      {!isCanvas && (
+        <TopBar onLogo={goHome} onDonate={() => setDialog('donate')} onSubmit={() => setDialog('submit')}>
+          {isTree(tab) && <PageTypeTabs filter={bmFilter} counts={typeCounts(typeScope, bmFilter)} onPick={pickType} onAll={allTypes} />}
+        </TopBar>
+      )}
 
-      {!isCanvas && <div className={`scroll-fade${scrolled ? ' is-visible' : ''}`} aria-hidden="true" />}
-
-      <main>
-        {!isCanvas && !locked && <Intro />}
+      <main className={isTree(tab) ? 'main--bookmarks' : undefined}>
+        {!isCanvas && !locked && !isTree(tab) && <Intro />}
 
         <div ref={contentRef} className="content-anchor" />
 
@@ -431,8 +458,11 @@ export default function App() {
 
       {!isCanvas && !locked && <Footer />}
 
+      <BottomBar activeTab={tab.id} onSelectTab={selectTab} />
+
       <RandomDialog open={dialog === 'random'} onClose={closeDialog} />
-      <RequestDialog open={dialog === 'request'} onClose={closeDialog} />
+      <DonateWindow open={dialog === 'donate'} onClose={closeDialog} />
+      <SubmitWindow open={dialog === 'submit'} onClose={closeDialog} />
       </SearchProvider>
     </TagFilterContext.Provider>
   );
