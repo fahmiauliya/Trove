@@ -1302,5 +1302,14 @@
     "name": "premotio",
     "url": "https://premotio.com",
     "added": "2026-12-08"
+  },
+  {
+    "type": "bookmark",
+    "id": "kit-the-platform-for-creators",
+    "name": "Kit: The Platform for Creators",
+    "url": "https://kit.com",
+    "edge": "#dedbe1",
+    "pageType": "landing",
+    "added": "2026-12-15"
   }
 ]
