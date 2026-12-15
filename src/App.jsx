@@ -413,7 +413,7 @@ export default function App() {
         ) : (
           <NotFound onHome={() => selectTab('bookmarks')} />
         )}
-        <Footer />
+        <Footer className={updates && !updates.id ? 'footer--with-sidebar' : ''} />
         <BottomBar activeTab={null} onSelectTab={selectTab} />
         <DonateWindow open={dialog === 'donate'} onClose={closeDialog} />
         <SubmitWindow open={dialog === 'submit'} onClose={closeDialog} />

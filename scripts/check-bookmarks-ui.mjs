@@ -621,13 +621,30 @@ try {
     await ctx.close();
   }
 
-  // Open Source (Figma "Open Source · List"): categories in the sidebar, sections of
-  // simple rows, 4 per row at 1440, each a 52×32 cover, the name and one line.
+  // Open Source (Figma "Open Source · Thumbnails" and "· List"): categories in the
+  // sidebar; Thumbnails first: 4 cards per row at 1440, 281:204 covers, one-line
+  // descriptions; then List: 4 rows across, each a 52×32 cover, the name and one line.
   {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage();
     await page.goto(`${base}#open-source`);
+    await page.waitForSelector('.os-grid .os-card');
+    const t = await page.evaluate(() => {
+      const cards = [...document.querySelectorAll('.os-section')[0].querySelectorAll('.os-card')].map((c) => c.getBoundingClientRect());
+      const pic = document.querySelector('.os-card__pic').getBoundingClientRect();
+      const desc = document.querySelector('.os-card__desc');
+      return {
+        perRow: cards.filter((b) => Math.abs(b.top - cards[0].top) < 1).length,
+        ratio: Math.round((pic.width / pic.height) * 100) / 100,
+        radius: getComputedStyle(document.querySelector('.os-card__pic')).borderRadius,
+        oneLine: getComputedStyle(desc).whiteSpace === 'nowrap',
+        on: document.querySelector('.os-switch__opt[aria-checked="true"]')?.textContent,
+      };
+    });
+    check(t.perRow === 4 && Math.abs(t.ratio - 281 / 204) < 0.02 && t.radius === '16px' && t.oneLine && t.on === 'Thumbnails', 'Open Source: Thumbnails first, 4 across, 281:204 covers with 16px corners, one-line descriptions', JSON.stringify(t));
+    await page.click('.os-switch__opt >> text=List');
     await page.waitForSelector('.os-list .os-row');
+    check((await page.evaluate(() => localStorage.getItem('trove:os-view'))) === 'list', 'Open Source: the view switch is remembered');
     const r = await page.evaluate(() => {
       const rows = [...document.querySelectorAll('.os-section')[0].querySelectorAll('.os-row')].map((c) => c.getBoundingClientRect());
       const pic = document.querySelector('.os-row__pic').getBoundingClientRect();
@@ -651,7 +668,9 @@ try {
     const ctx = await browser.newContext({ viewport: { width, height: 800 }, isMobile: true, hasTouch: true });
     const page = await ctx.newPage();
     await page.goto(`${base}#open-source`);
-    await page.waitForSelector('.os-list');
+    await page.waitForSelector('.os-grid');
+    const cols = await page.evaluate(() => { const c = [...document.querySelectorAll('.os-card')].map((x) => x.getBoundingClientRect()); return c.filter((b) => Math.abs(b.top - c[0].top) < 1).length; });
+    check(cols === 2, `phone: Open Source thumbnails 2 per row at ${width}`, String(cols));
     const r = await page.evaluate(() => ({
       tabs: getComputedStyle(document.querySelector('.side-tabs')).display !== 'none',
       side: getComputedStyle(document.querySelector('.side-list')).display === 'none',
@@ -1029,7 +1048,7 @@ try {
     const list = await page.evaluate(() => ({
       path: location.pathname,
       title: document.querySelector('.wn-head h1')?.textContent,
-      chips: [...document.querySelectorAll('.wn-chip')].map((c) => [c.firstChild.textContent, Number(c.querySelector('.wn-chip__n').textContent), c.getAttribute('aria-pressed')]),
+      chips: [...document.querySelectorAll('.wn-layout .side-list .bm-side__item')].map((c) => [c.querySelector('.bm-side__label').textContent, Number(c.querySelector('.bm-side__count').textContent), c.getAttribute('aria-pressed')]),
       dates: [...document.querySelectorAll('.wn-entry time')].map((t) => t.getAttribute('datetime')),
       titles: [...document.querySelectorAll('.wn-title')].map((t) => t.textContent),
       fresh: document.querySelectorAll('.wn-entry .wn-new').length,
@@ -1040,17 +1059,17 @@ try {
     check(list.path === '/whats-new' && list.title === "What's new" && list.active === 0, "what's new: the page opens at /whats-new, no tab active", JSON.stringify(list).slice(0, 200));
     check(JSON.stringify(list.chips.map((c) => c[0])) === JSON.stringify(['All', 'Bookmarks', 'Components', 'Open Source', 'Site'])
       && list.chips[0][1] === updates.length && list.chips.slice(1).every((c, i) => c[1] === counts[i]) && list.chips[0][2] === 'true',
-      "what's new: chips All, Bookmarks, Components, Open Source, Site with their counts", JSON.stringify(list.chips));
+      "what's new: the sidebar lists All, Bookmarks, Components, Open Source, Site with their counts", JSON.stringify(list.chips));
     check(list.dates.length === updates.length && list.dates.every((d, i) => i === 0 || list.dates[i - 1] >= d), "what's new: every entry, newest first", list.dates.join(','));
     check(list.fresh > 0 && list.fresh < updates.length, "what's new: New on the recent entries only", String(list.fresh));
     const shown = await dots();
     check(!shown.footer, "what's new: the footer dot is gone once the page is open", JSON.stringify(shown));
 
-    await page.click('.wn-chip >> text=Components');
+    await page.click('.wn-layout .side-list .bm-side__item >> text=Components');
     await page.waitForFunction(() => location.search === '?kind=components');
     const comp = await page.evaluate(() => [...document.querySelectorAll('.wn-kind')].map((k) => k.textContent));
     check(comp.length === counts[1] && comp.every((k) => k.startsWith('Components')), "what's new: a chip filters the list and goes into the URL", JSON.stringify(comp));
-    await page.click('.wn-chip >> text=All');
+    await page.click('.wn-layout .side-list .bm-side__item >> text=All');
 
     // One entry on its own page.
     const first = updates.slice().sort((a, b) => (a.date === b.date ? 0 : a.date < b.date ? 1 : -1))[0];
@@ -1073,9 +1092,11 @@ try {
     check((await page.evaluate(() => location.pathname)) === '/whats-new', "what's new: Back returns to the list");
     const listShell = await page.evaluate(() => ({ top: [...document.querySelectorAll('.topbar .v2-btn')].map((b) => b.textContent.trim()), bar: Boolean(document.querySelector('.topbar .segments')), old: Boolean(document.querySelector('.header')), footer: Boolean(document.querySelector('.footer')) }));
     check(listShell.top.join() === 'Back,Donate,Submit' && listShell.bar && !listShell.old && listShell.footer, "what's new: the list in the v2 shell, no old header", JSON.stringify(listShell));
-    await page.click(':is(.topbar__back, .page-back) >> visible=true');
+    // On desktop the list has the sidebar and no Back (Figma); the Bookmarks tab goes home.
+    check((await page.locator('.page-back').count()) === 0, "what's new: no Back on the list on desktop");
+    await page.click('.segment >> text=Bookmarks');
     await page.waitForFunction(() => location.hash === '#bookmarks');
-    check((await page.evaluate(() => location.pathname)) === '/', "what's new: Back on the list goes to the Bookmarks home");
+    check((await page.evaluate(() => location.pathname)) === '/', "what's new: the Bookmarks tab on the list goes to the Bookmarks home");
     // A path with no page: the 404 page in the same shell; Browse Bookmarks goes home.
     await page.goto(`${base}no-such-page`);
     await page.waitForSelector('.soon--missing');
@@ -1136,7 +1157,7 @@ try {
     await sp.waitForSelector('.wn-empty');
     const empty = await sp.evaluate(() => ({
       title: document.querySelector('.wn-empty__title')?.textContent,
-      chip: document.querySelector('.wn-chip[aria-pressed="true"]')?.textContent,
+      chip: document.querySelector('.wn-layout .side-list .bm-side__item[aria-pressed="true"]')?.textContent,
       btn: document.querySelector('.wn-empty__btn')?.textContent,
       entries: document.querySelectorAll('.wn-entry').length,
     }));
@@ -1150,7 +1171,7 @@ try {
     const np = await none.newPage();
     await np.goto(`${base}whats-new`);
     await np.waitForSelector('.wn-empty');
-    const nothing = await np.evaluate(() => ({ title: document.querySelector('.wn-empty__title')?.textContent, chips: document.querySelectorAll('.wn-chip').length }));
+    const nothing = await np.evaluate(() => ({ title: document.querySelector('.wn-empty__title')?.textContent, chips: document.querySelectorAll('.wn-layout .side-list, .wn-layout .side-tabs').length }));
     await np.goto(`${base}#components`);
     await np.waitForSelector('.bm-bar');
     const noDot = await np.evaluate(() => document.querySelectorAll('.wn-dot').length);

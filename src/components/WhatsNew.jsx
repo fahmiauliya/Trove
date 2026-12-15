@@ -1,4 +1,5 @@
 import { BackButton } from './TopBar.jsx';
+import { SideList, SideTabs } from './SideList.jsx';
 import { useEffect } from 'react';
 import { useSearch } from './Search.jsx';
 import { modLabel } from '../lib/platform.js';
@@ -19,8 +20,9 @@ import {
   markSeen,
 } from '../lib/updates.js';
 
-// What's new (Designer's option A, the timeline): /whats-new lists every entry,
-// newest first, with filter chips (All, Bookmarks, Components, Open Source, Site);
+// What's new (Figma "What's new"): /whats-new lists every entry, newest first. The
+// filter (All, Bookmarks, Components, Open Source, Site) is the sidebar on desktop,
+// as on Bookmarks and Open Source, and a row of tabs on phones;
 // /whats-new/<id> is one entry on its own page (Back in the top bar goes to the list),
 // with the next older entry. Entries come from src/data/updates.json (see src/lib/updates.js).
 
@@ -123,28 +125,26 @@ function List({ kind }) {
   const all = entries();
   const shown = kind ? all.filter((e) => e.kind === kind) : all;
   const count = (k) => all.filter((e) => e.kind === k).length;
-  const chips = [[null, 'All', all.length], ...KINDS.map(([k, label]) => [k, label, count(k)])];
   useEffect(() => {
     document.title = "What's new · Trove";
   }, []);
+  const pick = (k) => navigate(listPath(kind === k ? null : k), { replace: true });
+  const all0 = () => navigate(listPath(null), { replace: true });
+  const items = KINDS.map(([k, label]) => ({ id: k, label, n: count(k), on: kind === k }));
   return (
-    <>
+    <div className={all.length > 0 ? 'bm-layout side-layout wn-layout' : 'wn-layout'}>
+      {all.length > 0 && <SideList id="wn-side" title="Show updates for" total={all.length} allOn={!kind} onAll={all0} items={items} onPick={pick} />}
+      <div className="wn-main">
+      {all.length > 0 && <SideTabs label="Show updates for" allOn={!kind} onAll={all0} items={items} onPick={pick} />}
       <header className="wn-head">
-        <h1>What&apos;s new</h1>
-        <p>New bookmarks, components, projects and site changes.</p>
-      </header>
-      {all.length > 0 && (
-        <div className="wn-chips ptypes">
-          <div className="ptypes__track" role="group" aria-label="Show updates for">
-            {chips.map(([k, label, n]) => (
-              <button key={label} type="button" className="ptab wn-chip" aria-pressed={kind === k} onClick={() => navigate(listPath(k), { replace: true })}>
-                {label}
-                <span className="wn-chip__n num">{n}</span>
-              </button>
-            ))}
+        <div className="bm-bar">
+          <h1 className="tab-head__title">What&apos;s new</h1>
+          <div className="bm-tools">
+            <span className="bm-count num tab-head__count">{shown.length} {shown.length === 1 ? 'update' : 'updates'}</span>
           </div>
         </div>
-      )}
+        <p>New bookmarks, components, projects and site changes.</p>
+      </header>
       {all.length === 0 ? (
         <Empty title="Nothing here yet" text="New bookmarks, components and changes will show up here." />
       ) : shown.length === 0 ? (
@@ -183,7 +183,8 @@ function List({ kind }) {
           })}
         </ol>
       )}
-    </>
+      </div>
+    </div>
   );
 }
 
@@ -237,8 +238,8 @@ export default function WhatsNew({ id, kind, back = null }) {
     markSeen();
   }, []);
   return (
-    <main className="wn container--wide">
-      {back && <BackButton back={back} className="page-back" />}
+    <main className={`wn container--wide${id ? '' : ' wn--list'}`}>
+      {back && id && <BackButton back={back} className="page-back" />}
       {id ? <One key={id} id={id} /> : <List kind={kind} />}
     </main>
   );

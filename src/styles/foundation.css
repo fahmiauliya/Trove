@@ -1068,3 +1068,175 @@ body.is-v2 .soon__text,
 .side-layout .bm-count {
   color: var(--faint);
 }
+
+/* ---------- Open Source Thumbnails (Figma "Open Source · Thumbnails") ---------- */
+
+/* The view switch is plain text, like "Most recent": the chosen one is dark. */
+.os-switch {
+  height: auto;
+  gap: 12px;
+  padding: 0;
+  background: none;
+}
+
+.os-switch__opt,
+.os-switch__opt[aria-checked='true'] {
+  height: auto;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  font-size: var(--text-md);
+  line-height: var(--lh);
+  color: var(--faint);
+}
+
+.os-switch__opt[aria-checked='true'],
+.os-switch__opt:hover {
+  color: var(--text);
+}
+
+.side-layout .bm-tools {
+  gap: 16px;
+}
+
+.os-grid {
+  gap: 24px 12px;
+}
+
+.os-card__pic {
+  aspect-ratio: 281 / 204;
+  border-radius: 16px;
+}
+
+.os-card__pic::after {
+  border-radius: 16px;
+}
+
+.os-card__meta {
+  padding: 10px 2px 0;
+}
+
+.os-card__name {
+  color: var(--text);
+}
+
+.os-card__host {
+  font-size: var(--text-md);
+}
+
+.os-card__desc {
+  margin-top: 2px;
+}
+
+@media (max-width: 640px) {
+  .os-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 12px;
+  }
+
+  .os-card__host {
+    display: none;
+  }
+}
+
+/* ---------- What's new (Figma "What's new"): the filter in the sidebar ---------- */
+
+.wn.wn--list {
+  max-width: none;
+  padding-top: 0;
+}
+
+.wn--list .wn-head h1 {
+  font-size: var(--text-md);
+  line-height: var(--lh);
+}
+
+.wn--list .wn-head p {
+  margin-top: 2px;
+  color: var(--muted);
+}
+
+.wn--list .wn-list {
+  margin-top: 32px;
+}
+
+.wn--list .wn-entry {
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 0 40px;
+  padding: 24px 0;
+}
+
+.wn--list .wn-entry:first-child {
+  border-top: 1px solid var(--line);
+}
+
+.wn--list .wn-body {
+  max-width: 560px;
+}
+
+.wn--list .wn-shot,
+.wn--list .wn-bm__pic,
+.wn--list .wn-comp__pic {
+  border-radius: 16px;
+}
+
+@media (max-width: 1023px) {
+  .wn.wn--list {
+    padding-top: 0;
+  }
+
+  .wn--list .wn-head {
+    margin-top: 24px;
+  }
+
+  .wn--list .wn-entry {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 20px 0;
+  }
+
+  .wn--list .wn-when {
+    flex-direction: row;
+    gap: 8px;
+  }
+}
+
+.wn--list .wn-kind,
+.wn--list .wn-title,
+.wn--list .wn-text,
+.wn--list .wn-more {
+  font-size: var(--text-md);
+  line-height: var(--lh);
+}
+
+.wn--list .wn-title {
+  margin-top: 4px;
+}
+
+.wn--list .wn-text {
+  margin-top: 4px;
+  color: var(--muted);
+}
+
+/* ---------- Not found (Figma "Not found (404)"): one tight block ---------- */
+
+body.is-v2 .soon--missing .soon__code,
+body.is-v2 .soon--missing .soon__title,
+body.is-v2 .soon--missing .soon__text {
+  margin: 0;
+  max-width: none;
+  font-size: var(--text-md);
+  line-height: var(--lh);
+}
+
+body.is-v2 .soon--missing .soon__title {
+  margin-top: 4px;
+}
+
+body.is-v2 .soon--missing .soon__text {
+  margin-top: 4px;
+  color: var(--muted);
+}
+
+body.is-v2 .soon--missing .soon__actions {
+  margin-top: 12px;
+}
