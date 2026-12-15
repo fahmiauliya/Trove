@@ -1320,5 +1320,14 @@
     "edge": "#ffffff",
     "pageType": "landing",
     "added": "2026-12-15"
+  },
+  {
+    "type": "bookmark",
+    "id": "found-signal",
+    "name": "Found Signal",
+    "url": "https://foundsignal.id",
+    "edge": "#060508",
+    "pageType": "landing",
+    "added": "2026-12-15"
   }
 ]
