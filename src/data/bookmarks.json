@@ -117,6 +117,15 @@
         "tall": "/previews/linear-app-tall.webp",
         "edge": "#080a0b",
         "added": "2026-12-07"
+      },
+      {
+        "type": "bookmark",
+        "id": "designeer-inspiration-resources-tools-portfolios",
+        "name": "Designeer: Inspiration, resources, tools & portfolios",
+        "url": "https://designeer.xyz",
+        "edge": "#f9f6f2",
+        "pageType": "landing",
+        "added": "2026-12-15"
       }
     ]
   },
@@ -1327,15 +1336,6 @@
     "name": "Found Signal",
     "url": "https://foundsignal.id",
     "edge": "#060508",
-    "pageType": "landing",
-    "added": "2026-12-15"
-  },
-  {
-    "type": "bookmark",
-    "id": "designeer-inspiration-resources-tools-portfolios",
-    "name": "Designeer: Inspiration, resources, tools & portfolios",
-    "url": "https://designeer.xyz",
-    "edge": "#f9f6f2",
     "pageType": "landing",
     "added": "2026-12-15"
   }
