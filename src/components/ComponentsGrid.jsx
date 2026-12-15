@@ -146,7 +146,7 @@ function Tile({ item, style, priority, high, onMenu }) {
           <span className="ftile__chip-text">{who}</span>
         </a>
         <a className="ftile__chip ftile__brand" href={item.url} target="_blank" rel="noopener noreferrer" title={`${item.name} · ${from}`} aria-label={`${item.name} on ${from}`} onClick={open}>
-          {item.logo ? <img className="ftile__logo" src={item.logo} alt="" width={16} height={16} loading="lazy" decoding="async" /> : <SiteIcon name={item.name} domain={from} size={16} />}
+          {item.logo ? <img className="ftile__logo" src={item.logo} alt="" width={22} height={22} loading="lazy" decoding="async" /> : <SiteIcon name={item.name} domain={from} size={22} />}
         </a>
       </div>
     </article>

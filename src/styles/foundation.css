@@ -903,10 +903,22 @@ body.is-v2 .soon__text,
 }
 
 .ftile__brand,
-.ftile__brand:hover {
+.ftile__brand:hover,
+.ftile.is-dark .ftile__brand,
+.ftile.is-dark .ftile__brand:hover {
   justify-content: center;
   width: 22px;
   padding: 0;
+  background: none;
+  box-shadow: none;
+}
+
+/* The logo alone, no pill around it. */
+.ftile__brand .ftile__logo,
+.ftile__brand .site-icon {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
 }
 
 .ftile.is-dark .ftile__chip,
