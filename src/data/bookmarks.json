@@ -1338,5 +1338,14 @@
     "edge": "#060508",
     "pageType": "landing",
     "added": "2026-12-15"
+  },
+  {
+    "type": "bookmark",
+    "id": "open-source",
+    "name": "Open Source",
+    "url": "https://trove-collection.vercel.app",
+    "edge": "#ffffff",
+    "pageType": "landing",
+    "added": "2026-12-15"
   }
 ]
