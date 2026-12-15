@@ -548,10 +548,10 @@ body.is-v2 .soon__text,
   color: var(--muted);
 }
 
-/* Tiles: 4:3 (272 × 204 at 1440), 16px corners. */
+/* Tiles: 281 × 204 at 1440, 12px apart both ways, 16px corners. */
 .bm-view .bm-grid {
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-6) var(--space-5);
+  gap: var(--space-3);
   margin-top: var(--space-5);
 }
 
@@ -566,8 +566,26 @@ body.is-v2 .soon__text,
 }
 
 .bm-view .bm-pic {
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 281 / 204;
   background: var(--surface);
+}
+
+/* Desktop tiles show only the name at rest; the page type and tags come in with the
+   hover, with Visit site and See details (Figma "Bookmark tile" Default / Hover).
+   Touch screens and phones keep them on. */
+@media (hover: hover) and (min-width: 641px) {
+  .bm-view .bm__tags {
+    opacity: 0;
+    transition: opacity var(--dur-exit) var(--ease-in) 100ms;
+  }
+
+  .bm-view .bm:hover .bm__tags,
+  .bm-view .bm:focus-within .bm__tags {
+    opacity: 1;
+    transition-duration: var(--dur-short);
+    transition-timing-function: var(--ease-out);
+    transition-delay: 0ms;
+  }
 }
 
 @media (hover: hover) {
@@ -659,10 +677,11 @@ body.is-v2 .soon__text,
 @media (max-width: 640px) {
   .bm-view .bm-grid {
     grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
   }
 
   .bm-view .bm-pic {
-    aspect-ratio: 328 / 268;
+    aspect-ratio: 358 / 268;
   }
 
   .bm-view .bm-folders {
@@ -720,4 +739,77 @@ body.is-v2 .soon__text,
   background: var(--pill-white);
   box-shadow: var(--fx-raised-pill);
   color: var(--muted);
+}
+
+/* ---------- Per page (Figma "Per page"): in the footer ---------- */
+
+.perpage {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.perpage__label {
+  font-size: var(--text-md);
+  line-height: var(--lh);
+  color: var(--muted);
+}
+
+.perpage__track {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-hover);
+  box-shadow: var(--fx-inset-track);
+}
+
+.perpage__opt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  font: inherit;
+  font-size: var(--text-md);
+  line-height: var(--lh);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.perpage__opt[aria-checked='true'] {
+  background: var(--pill-white);
+  box-shadow: var(--fx-raised-pill);
+  text-shadow: var(--fx-text-lift);
+  cursor: default;
+}
+
+.perpage__opt:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+
+.bm-side__per {
+  margin-top: 2px;
+}
+
+.footer__row {
+  flex-wrap: wrap;
+}
+
+.footer__per {
+  margin-left: auto;
+}
+
+@media (max-width: 640px) {
+  .footer__per {
+    order: 3;
+    flex: 1 0 100%;
+    margin: var(--space-3) 0 0;
+  }
 }

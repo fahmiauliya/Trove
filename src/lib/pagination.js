@@ -44,3 +44,42 @@ export function writePage(href, page) {
 
 // The slice of `items` on `page`.
 export const pageItems = (items, page, per = PER_PAGE) => items.slice((page - 1) * per, page * per);
+
+// How many bookmarks a page shows: 12 (default), 24 or 48, picked in the footer
+// (Figma "Per page"). It lives in the URL as ?per=24 (left out at 12) and is
+// remembered in localStorage, so the next visit keeps it.
+export const PER_PAGE_OPTIONS = [12, 24, 48];
+const PER_KEY = 'trove:per-page';
+export const PER_EVENT = 'trove:per-page';
+
+export const validPer = (n) => (PER_PAGE_OPTIONS.includes(Number(n)) ? Number(n) : null);
+
+export function readPer(search) {
+  const fromUrl = validPer(new URLSearchParams(search).get('per'));
+  if (fromUrl) return fromUrl;
+  try {
+    return validPer(localStorage.getItem(PER_KEY)) || PER_PAGE;
+  } catch {
+    return PER_PAGE;
+  }
+}
+
+export function writePer(href, per) {
+  const url = new URL(href);
+  if (per !== PER_PAGE) url.searchParams.set('per', String(per));
+  else url.searchParams.delete('per');
+  return url.toString().replace(/%2C/g, ',');
+}
+
+// Pick a page size: remember it, put it in the address and tell the list.
+export function setPer(per) {
+  const n = validPer(per) || PER_PAGE;
+  try {
+    localStorage.setItem(PER_KEY, String(n));
+  } catch {
+    /* private mode: the address still carries it */
+  }
+  const next = writePer(window.location.href, n);
+  if (next !== window.location.href) window.history.replaceState(window.history.state, '', next);
+  window.dispatchEvent(new CustomEvent(PER_EVENT, { detail: n }));
+}

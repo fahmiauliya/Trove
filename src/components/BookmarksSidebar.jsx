@@ -2,6 +2,7 @@ import { SHOW_SOCIALS, socials } from '../data/references.js';
 import { PAGE_TYPES } from '../lib/bookmarkFilters.js';
 import { socialIcons } from './Icons.jsx';
 import WhatsNewLink from './WhatsNewLink.jsx';
+import PerPage from './PerPage.jsx';
 
 // The page types the list always offers (the Figma sidebar); others show once they
 // have bookmarks, and a chosen one always shows so it can be turned off. Other is last.
@@ -10,12 +11,12 @@ const CORE_TYPES = new Set(['landing', 'portfolio', 'blog', 'ecommerce', 'about'
 // Desktop Bookmarks (1024px and up, Figma "Sidebar/Page types" + "Footer/Sidebar"):
 // "Page type", All and the types with their counts, one at a time (a click on the
 // chosen one, or All, shows all again); under them the footer. It stays in view while
-// the grid scrolls. Below 1024px the page types sit in the top bar instead.
+// the grid scrolls. The footer holds Per page (12 · 24 · 48), What's new and the social
+// links. Below 1024px the page types sit in the top bar instead.
 export default function BookmarksSidebar({ filter, counts, onPick, onAll }) {
   const types = PAGE_TYPES.filter(([id]) => CORE_TYPES.has(id) || counts?.[id] > 0 || filter.types.includes(id));
   const ordered = [...types.filter(([id]) => id !== 'other'), ...types.filter(([id]) => id === 'other')];
   const total = Object.values(counts || {}).reduce((a, b) => a + b, 0);
-  const year = new Date().getFullYear();
   return (
     <aside className="bm-side" aria-label="Page types">
       <div className="bm-side__inner">
@@ -38,9 +39,8 @@ export default function BookmarksSidebar({ filter, counts, onPick, onAll }) {
           })}
         </div>
         <footer className="bm-side__foot">
+          <PerPage className="bm-side__per" />
           <p className="bm-side__meta">
-            © {year} Trove
-            <span aria-hidden="true">·</span>
             <WhatsNewLink className="bm-side__new" />
           </p>
           {SHOW_SOCIALS && socials.length > 0 && (

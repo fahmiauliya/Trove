@@ -177,18 +177,18 @@ try {
     check(rest === 0 && hov.see === 1 && hov.text === 'See details' && hov.mid && hov.visit === 1 && hov.corner && hov.newTab, 'hover: "See details" in the middle, Visit site (new tab) at the top right', JSON.stringify({ rest, ...hov }));
     await page.mouse.move(5, 5);
 
-    // Cards: every picture is 451:338. One that covers 2/3 of the card's height or
+    // Cards: every picture is 281:204 (the Figma tile). One that covers 2/3 of the card's height or
     // more (at full width, by its natural size) shows the page from its top: full
     // width at its own height (never zoomed), the first at the top, and never a grey
     // gap: below it the frame takes the page's bottom-edge colour. A lone picture
     // that covers less is zoomed by at most 1.5x, centred, the top still at the top.
     await page.evaluate(loadAllPictures);
     const pics = await page.evaluate(readPictures);
-    const off = pics.filter((p) => Math.abs(p.ratio - 451 / 338) > 0.01 || !p.ok);
+    const off = pics.filter((p) => Math.abs(p.ratio - 281 / 204) > 0.01 || !p.ok);
     const gaps = pics.filter((p) => p.gap);
     const kinds = [...new Set(pics.map((p) => p.kind))];
     const zoomed = pics.filter((p) => p.zoom > 1);
-    check(pics.length > 10 && !off.length, `${pics.length} cards are 451:338 and show the page from the top: ${pics.length - zoomed.length} at full width, ${zoomed.length} short ones zoomed ${zoomed.map((p) => `${p.name} ${p.zoom.toFixed(2)}x`).join(', ') || '(none)'} (${kinds.join(', ')})`, JSON.stringify(off.slice(0, 3)));
+    check(pics.length > 10 && !off.length, `${pics.length} cards are 281:204 and show the page from the top: ${pics.length - zoomed.length} at full width, ${zoomed.length} short ones zoomed ${zoomed.map((p) => `${p.name} ${p.zoom.toFixed(2)}x`).join(', ') || '(none)'} (${kinds.join(', ')})`, JSON.stringify(off.slice(0, 3)));
     check(!gaps.length, 'no grey gap under a picture shorter than its card (the page\'s edge colour fills it)', JSON.stringify(gaps.slice(0, 3)));
     const wrongZoom = pics.filter((p) => p.cover !== null && p.cover >= 2 / 3 && p.zoom !== 1);
     check(!wrongZoom.length, 'only a lone picture covering less than 2/3 of its card is zoomed', JSON.stringify(wrongZoom.slice(0, 3)));
@@ -713,6 +713,7 @@ try {
     await page.goto(`${base}#bookmarks`);
     await page.waitForSelector('.bm-folders .bm-ftile');
     await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(300);
     const r = await page.evaluate(() => {
       const tiles = [...document.querySelectorAll('.bm-folders .bm-ftile')].map((t) => t.getBoundingClientRect());
       const row = tiles.filter((t) => Math.abs(t.top - tiles[0].top) < 1);
@@ -1448,6 +1449,33 @@ try {
       if (over > 0) wide.push(`${path}: ${over}px`);
     }
     check(wide.length === 0, 'v2 home: no sideways scroll at 360', wide.join(', '));
+    await ctx.close();
+  }
+  // Per page: 12 by default; picking 24 or 48 in the sidebar shows that many cards,
+  // writes ?per, and is remembered on the next visit; the phone footer has it too.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await ctx.newPage();
+    await page.goto(`${base}#bookmarks`);
+    await page.waitForSelector('.bm-view .bm');
+    const count = () => page.evaluate(() => document.querySelectorAll('.bm-view .bm').length);
+    const first = await count();
+    await page.locator('.bm-side .perpage__opt', { hasText: '24' }).click();
+    await page.waitForTimeout(250);
+    const after = await count();
+    const url = await page.evaluate(() => new URL(location.href).searchParams.get('per'));
+    const checked = await page.locator('.bm-side .perpage__opt[aria-checked="true"]').textContent();
+    await page.goto(`${base}#bookmarks`);
+    await page.waitForSelector('.bm-view .bm');
+    const kept = await count();
+    check(first === 12 && after === 24 && url === '24' && checked.trim() === '24' && kept === 24,
+      'Per page: 12 by default, 24 after picking it, in ?per and kept on the next visit', JSON.stringify({ first, after, url, checked, kept }));
+    const phone = await ctx.newPage();
+    await phone.setViewportSize({ width: 390, height: 844 });
+    await phone.goto(`${base}?per=48#bookmarks`);
+    await phone.waitForSelector('.bm-view .bm');
+    const p = await phone.evaluate(() => ({ cards: document.querySelectorAll('.bm-view .bm').length, footer: !!document.querySelector('.footer .perpage') }));
+    check(p.cards === 48 && p.footer, 'Per page: ?per=48 shows 48 cards and the phone footer has the control', JSON.stringify(p));
     await ctx.close();
   }
 } finally {

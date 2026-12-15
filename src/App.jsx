@@ -141,6 +141,7 @@ export default function App() {
     setBmFilterState(EMPTY_FILTER);
     const clean = new URL(clearFilterParams(window.location.href));
     clean.searchParams.delete('page');
+    clean.searchParams.delete('per');
     window.history.replaceState(null, '', clean);
     const next = hashFor(target);
     if (window.location.hash !== next) {
@@ -490,7 +491,7 @@ export default function App() {
         )}
       </main>
 
-      {!isCanvas && <Footer className={isTree(tab) ? 'footer--with-sidebar' : ''} />}
+      {!isCanvas && <Footer className={isTree(tab) ? 'footer--with-sidebar' : ''} perPage={isTree(tab)} />}
 
       <BottomBar activeTab={tab.id} onSelectTab={selectTab} />
 
