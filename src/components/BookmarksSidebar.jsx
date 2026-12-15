@@ -2,7 +2,6 @@ import { SHOW_SOCIALS, socials } from '../data/references.js';
 import { PAGE_TYPES } from '../lib/bookmarkFilters.js';
 import { socialIcons } from './Icons.jsx';
 import WhatsNewLink from './WhatsNewLink.jsx';
-import PerPage from './PerPage.jsx';
 
 // The page types the list always offers (the Figma sidebar); others show once they
 // have bookmarks, and a chosen one always shows so it can be turned off. Other is last.
@@ -39,7 +38,6 @@ export default function BookmarksSidebar({ filter, counts, onPick, onAll }) {
           })}
         </div>
         <footer className="bm-side__foot">
-          <PerPage className="bm-side__per" />
           <p className="bm-side__meta">
             <WhatsNewLink className="bm-side__new" />
           </p>

@@ -491,7 +491,7 @@ export default function App() {
         )}
       </main>
 
-      {!isCanvas && <Footer className={isTree(tab) ? 'footer--with-sidebar' : ''} perPage={isTree(tab)} />}
+      {!isCanvas && <Footer className={isTree(tab) ? 'footer--with-sidebar' : ''}/>}
 
       <BottomBar activeTab={tab.id} onSelectTab={selectTab} />
 

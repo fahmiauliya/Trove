@@ -1451,8 +1451,8 @@ try {
     check(wide.length === 0, 'v2 home: no sideways scroll at 360', wide.join(', '));
     await ctx.close();
   }
-  // Per page: 12 by default; picking 24 or 48 in the sidebar shows that many cards,
-  // writes ?per, and is remembered on the next visit; the phone footer has it too.
+  // Per page: a dropdown beside the page numbers, 12 by default; picking 24 shows that
+  // many cards, writes ?per, and is remembered on the next visit; phones have it too.
   {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage();
@@ -1460,22 +1460,23 @@ try {
     await page.waitForSelector('.bm-view .bm');
     const count = () => page.evaluate(() => document.querySelectorAll('.bm-view .bm').length);
     const first = await count();
-    await page.locator('.bm-side .perpage__opt', { hasText: '24' }).click();
+    await page.selectOption('.bm-pagerow .perpage__select', '24');
     await page.waitForTimeout(250);
     const after = await count();
     const url = await page.evaluate(() => new URL(location.href).searchParams.get('per'));
-    const checked = await page.locator('.bm-side .perpage__opt[aria-checked="true"]').textContent();
+    const checked = await page.locator('.bm-pagerow .perpage__select').inputValue();
+    const side = await page.locator('.bm-side .perpage').count();
     await page.goto(`${base}#bookmarks`);
     await page.waitForSelector('.bm-view .bm');
     const kept = await count();
-    check(first === 12 && after === 24 && url === '24' && checked.trim() === '24' && kept === 24,
-      'Per page: 12 by default, 24 after picking it, in ?per and kept on the next visit', JSON.stringify({ first, after, url, checked, kept }));
+    check(first === 12 && after === 24 && url === '24' && checked === '24' && kept === 24 && side === 0,
+      'Per page: 12 by default, 24 after picking it, in ?per, kept on the next visit, not in the sidebar', JSON.stringify({ first, after, url, checked, kept, side }));
     const phone = await ctx.newPage();
     await phone.setViewportSize({ width: 390, height: 844 });
     await phone.goto(`${base}?per=48#bookmarks`);
     await phone.waitForSelector('.bm-view .bm');
-    const p = await phone.evaluate(() => ({ cards: document.querySelectorAll('.bm-view .bm').length, footer: !!document.querySelector('.footer .perpage') }));
-    check(p.cards === 48 && p.footer, 'Per page: ?per=48 shows 48 cards and the phone footer has the control', JSON.stringify(p));
+    const p = await phone.evaluate(() => ({ cards: document.querySelectorAll('.bm-view .bm').length, row: !!document.querySelector('.bm-pagerow .perpage') }));
+    check(p.cards === 48 && p.row, 'Per page: ?per=48 shows 48 cards and the control sits by the page numbers on phones', JSON.stringify(p));
     await ctx.close();
   }
 } finally {

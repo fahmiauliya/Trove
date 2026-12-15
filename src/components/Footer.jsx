@@ -1,12 +1,11 @@
 import { SHOW_SOCIALS, socials } from '../data/references.js';
 import { socialIcons } from './Icons.jsx';
 import WhatsNewLink from './WhatsNewLink.jsx';
-import PerPage from './PerPage.jsx';
 
 // The footer (Figma "Footer/Desktop"): a hairline across the grid, "© year Trove ·
 // What's new" on the left and the social links on the right. The social links are
 // hidden until SHOW_SOCIALS is true (src/data/references.js); the row keeps its place.
-export default function Footer({ className = '', perPage = false }) {
+export default function Footer({ className = '' }) {
   const year = new Date().getFullYear();
   return (
     <footer className={`footer container--wide${className ? ` ${className}` : ''}`}>
@@ -17,7 +16,6 @@ export default function Footer({ className = '', perPage = false }) {
             <span className="intro__dot" aria-hidden="true">·</span>
             <WhatsNewLink className="footer__new" />
           </p>
-          {perPage && <PerPage className="footer__per" />}
           {SHOW_SOCIALS && socials.length > 0 && (
             <div className="socials">
               {socials.map((s) => {

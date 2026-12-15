@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { V2ChevronDown } from './V2Icons.jsx';
 import { PER_EVENT, PER_PAGE_OPTIONS, readPer, setPer } from '../lib/pagination.js';
 
 // The page size, shared by the list and the footer control.
@@ -17,22 +18,21 @@ export function usePerPage() {
   return per;
 }
 
-// "Per page" in the footer (Figma "Per page"): 12 · 24 · 48 in a grey track, the
-// chosen one raised. Shown on Bookmarks only, where the list has pages.
+// "Per page" beside the page numbers (Figma "Per page"): plain text with a chevron,
+// like Most recent, that opens the 12 / 24 / 48 choice as a dropdown.
 export default function PerPage({ className = '' }) {
   const per = usePerPage();
   return (
-    <div className={`perpage${className ? ` ${className}` : ''}`}>
-      <span className="perpage__label" id="perpage-label">
-        Per page
-      </span>
-      <div className="perpage__track" role="radiogroup" aria-labelledby="perpage-label">
+    <label className={`perpage${className ? ` ${className}` : ''}`}>
+      <span className="visually-hidden">Bookmarks per page</span>
+      <select className="perpage__select num" value={per} onChange={(e) => setPer(Number(e.target.value))}>
         {PER_PAGE_OPTIONS.map((n) => (
-          <button key={n} type="button" role="radio" aria-checked={per === n} className="perpage__opt num" onClick={() => setPer(n)}>
-            {n}
-          </button>
+          <option key={n} value={n}>
+            {n} per page
+          </option>
         ))}
-      </div>
-    </div>
+      </select>
+      <V2ChevronDown aria-hidden="true" />
+    </label>
   );
 }

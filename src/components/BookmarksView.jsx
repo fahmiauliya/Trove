@@ -1,7 +1,8 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import BookmarkTile, { copyLink, downloadImage } from './BookmarkTile.jsx';
 import Pagination from './Pagination.jsx';
-import { usePerPage } from './PerPage.jsx';
+import PerPage, { usePerPage } from './PerPage.jsx';
+import { PER_PAGE_OPTIONS } from '../lib/pagination.js';
 import { pictureLayouts } from '../lib/bookmarkPicture.js';
 import BottomSheet from './BottomSheet.jsx';
 import { FolderArt } from './FolderCard.jsx';
@@ -21,7 +22,7 @@ import '../styles/bookmarks.css';
 // The page types sit in the top bar (TopBar.jsx, PageTypeTabs). Here: one row with
 // "Folders" (inside a folder, the folder path; with a filter on, the count) on the
 // left and Filters + Most recent on the right; the folder cards; the bookmark cards,
-// 12, 24 or 48 per page (the footer's Per page), 4 per row on desktop, 2 on tablets,
+// 12, 24 or 48 per page (Per page, beside the page numbers), 4 per row on desktop, 2 on tablets,
 // 1 on phones; then the page numbers.
 // Filters opens an inline panel on desktop and tablet and a bottom sheet on phones.
 //
@@ -341,7 +342,13 @@ export default function BookmarksView({ tab, folderIds, filter, setFilter, onOpe
       ) : (
         !folders.length && <p className="content__empty bm-empty-folder">This folder is empty.</p>
       )}
-      <Pagination page={page} total={total} onPage={goPage} />
+      {items.length > PER_PAGE_OPTIONS[0] && (
+        <div className="bm-pagerow">
+          <span className="bm-pagerow__side" aria-hidden="true" />
+          <Pagination page={page} total={total} onPage={goPage} />
+          <PerPage className="bm-pagerow__per" />
+        </div>
+      )}
     </div>
   );
   if (!leaving) frozen.current = results;
