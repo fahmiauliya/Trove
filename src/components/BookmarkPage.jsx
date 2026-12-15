@@ -6,7 +6,7 @@ import { tagSlug } from '../lib/references.js';
 import { backToGrid, bookmarkPath, findBookmark } from '../lib/bookmarkRoute.js';
 import { NOTE_MAX, displayNotes, layoutPins, newNoteId, notesWithPending, rememberPending, roundPct, sendNoteChange, shortDate, todayIso, watchOwner } from '../lib/notes.js';
 import { V2CloseIcon, V2ExternalIcon } from './V2Icons.jsx';
-import TopBar from './TopBar.jsx';
+import TopBar, { BackButton } from './TopBar.jsx';
 import '../styles/bookmark-page.css';
 
 // The bookmark page, v2 (Figma "Bookmark page v2" and "Bookmark page v2 · Phone +
@@ -222,7 +222,7 @@ function usePicture(item) {
 // The box shows the top of the page at 4:5; a taller picture fades out under "See full page".
 const BOX_RATIO = 1.25;
 
-export default function BookmarkPage({ id, onNavigate, onDonate, onSubmit }) {
+export default function BookmarkPage({ id, onNavigate, onSelectTab, onDonate, onSubmit }) {
   const item = useMemo(() => findBookmark(id), [id]);
   const phone = useMedia(phoneMq);
   const pic = usePicture(item);
@@ -487,9 +487,8 @@ export default function BookmarkPage({ id, onNavigate, onDonate, onSubmit }) {
     }
   };
 
-  const top = (
-    <TopBar className="bp-top" back={{ href: '/#bookmarks', className: 'bp-back', onClick: () => backToGrid(item) }} onDonate={onDonate} onSubmit={onSubmit} />
-  );
+  const back = { href: '/#bookmarks', className: 'bp-back', onClick: () => backToGrid(item) };
+  const top = <TopBar className="bp-top" back={back} activeTab="bookmarks" onSelectTab={onSelectTab} onDonate={onDonate} onSubmit={onSubmit} />;
 
   // ---- not in the data (yet) ----
   if (!item) {
@@ -497,6 +496,7 @@ export default function BookmarkPage({ id, onNavigate, onDonate, onSubmit }) {
       <>
         {top}
         <main className="bp-col bp-missing">
+          <BackButton back={back} className="page-back" />
           {isNew ? (
             <div className="bp-missing__box" role="status">
               <b>Adding this bookmark…</b>
@@ -601,6 +601,7 @@ export default function BookmarkPage({ id, onNavigate, onDonate, onSubmit }) {
     <>
       {top}
       <main className={`bp-col${owner ? ' is-owner' : ''}${compose?.mode === 'place' ? ' is-placing' : ''}`}>
+        <BackButton back={back} className="page-back" />
         <div className="bp-intro">
           <div className="bp-title">
             <div className="bp-name">

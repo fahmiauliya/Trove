@@ -8,9 +8,9 @@
 .bp-mcard,
 .bp-full {
   --pin: 28px;
-  --shadow-float: 0 0 0 0.5px rgba(17, 17, 17, 0.08), 0 12px 32px rgba(17, 17, 17, 0.14), 0 2px 6px rgba(17, 17, 17, 0.06);
+  --shadow-float: 0 0 0 0.5px rgba(10, 10, 10, 0.08), 0 12px 32px rgba(10, 10, 10, 0.14), 0 2px 6px rgba(10, 10, 10, 0.06);
   font-size: var(--text-md);
-  line-height: 21px;
+  line-height: 18px;
 }
 
 /* ---- the column: head, note card, picture (800px; the content starts 104px down) ---- */
@@ -40,14 +40,14 @@
   margin: 0;
   font-size: 24px;
   line-height: 32px;
-  font-weight: 500;
+  font-weight: 400;
   color: var(--text);
   overflow-wrap: anywhere;
 }
 .bp-sub {
   margin: 0;
   font-size: var(--text-md);
-  line-height: 21px;
+  line-height: 18px;
   color: var(--muted);
   overflow-wrap: anywhere;
 }
@@ -78,7 +78,7 @@
   background: none;
   font: inherit;
   font-size: var(--text-sm);
-  line-height: 20px;
+  line-height: 18px;
   color: var(--faint);
   cursor: pointer;
 }
@@ -112,7 +112,7 @@
   transition: transform 160ms var(--ease-out);
 }
 .bp-switch[aria-checked='true'] .bp-switch__track {
-  background: linear-gradient(180deg, #2e2e2e 0%, #111111 100%);
+  background: linear-gradient(180deg, #2e2e2e 0%, #0a0a0a 100%);
   box-shadow: var(--v2-raised), inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 .bp-switch[aria-checked='true'] .bp-switch__knob {
@@ -136,7 +136,7 @@
   background: var(--v2-white);
   box-shadow: var(--v2-raised);
   font-size: 12px;
-  line-height: 20px;
+  line-height: 18px;
   color: var(--muted);
   text-shadow: var(--v2-lift);
   text-decoration: none;
@@ -193,7 +193,7 @@
 .bp-note__text {
   margin: 0;
   font-size: var(--text-md);
-  line-height: 21px;
+  line-height: 18px;
   color: var(--text);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -289,8 +289,8 @@
   font-size: var(--text-sm);
 }
 .bp-pic__missing b {
-  font-weight: 500;
-  font-size: 16px;
+  font-weight: 400;
+  font-size: var(--text-md);
   color: var(--text);
 }
 
@@ -309,7 +309,7 @@
   font: 500 12px/1 var(--font);
   display: grid;
   place-items: center;
-  box-shadow: 0 0 0 1px rgba(17, 17, 17, 0.12), 0 4px 12px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 0 0 1px rgba(10, 10, 10, 0.12), 0 4px 12px rgba(0, 0, 0, 0.35);
   transform-origin: 0 100%;
   cursor: pointer;
   transition: transform 150ms ease, background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
@@ -402,7 +402,7 @@
 .bp-card__text {
   margin: 0;
   font-size: var(--text-md);
-  line-height: 21px;
+  line-height: 18px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -602,7 +602,7 @@
   border-radius: 6px;
 }
 .bp-fav__letter {
-  font-weight: 500;
+  font-weight: 400;
   color: var(--text);
 }
 .bp-full__name {
@@ -611,9 +611,9 @@
   min-width: 0;
 }
 .bp-full__name b {
-  font-weight: 500;
+  font-weight: 400;
   font-size: var(--text-md);
-  line-height: 21px;
+  line-height: 18px;
   color: #fff;
   white-space: nowrap;
   overflow: hidden;
@@ -665,9 +665,9 @@
   background: #fff;
   color: var(--text);
   font-size: var(--text-sm);
-  font-weight: 500;
+  font-weight: 400;
   white-space: nowrap;
-  box-shadow: 0 0 0 0.5px rgba(17, 17, 17, 0.1), 0 12px 32px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 0 0 0.5px rgba(10, 10, 10, 0.1), 0 12px 32px rgba(0, 0, 0, 0.25);
   animation: bp-toast 200ms ease both;
 }
 .bp-toast svg {
@@ -712,7 +712,7 @@
 }
 .bp-missing__box b {
   color: var(--text);
-  font-weight: 500;
+  font-weight: 400;
 }
 .bp-missing__box .v2-btn {
   margin-top: 12px;

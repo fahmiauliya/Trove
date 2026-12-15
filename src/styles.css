@@ -1,23 +1,43 @@
 /* ============================================================
-   Trove — design tokens
-   Geist only, 400/500 only. Text 14 / 13 / 12px, nothing larger.
+   Trove — design tokens (Figma "🧩 Design system · Foundation")
+   Geist Regular only. Text/UI 12/18, Text/UI small 10/10, Text/Mono 12/18;
+   page titles 24/32. Grays from the Color collection, roles from Semantic.
    Spacing scale: 4 8 12 16 24 32 48 64 96 (--space-1 … --space-9).
-   Radius: 8 12 16 999.
+   Radius: Radius collection (6 8 12 16 … 9999).
    ============================================================ */
 
 :root {
-  --bg: #ffffff;
-  --text: #111111;
-  --muted: #737373;
-  --faint: #8a8a8a;
-  --surface: #f4f4f4;
-  --surface-hover: #ededed;
-  --line: #ebebeb;
-  --canvas: #f5f5f5;
-  --canvas-dot: #d6d6d6;
-  --canvas-select: #111111; /* selection, handles and hover: the neutral text color */
+  /* Color · gray scale */
+  --gray-00: #ffffff;
+  --gray-25: #fafafa;
+  --gray-50: #f5f5f5;
+  --gray-75: #f0f0f0;
+  --gray-100: #ebebeb;
+  --gray-150: #e0e0e0;
+  --gray-200: #d6d6d6;
+  --gray-400: #a3a3a3;
+  --gray-500: #8f8f8f;
+  --gray-700: #666666;
+  --gray-800: #525252;
+  --gray-975: #0a0a0a;
+
+  /* Semantic */
+  --bg: var(--gray-00);
+  --text: var(--gray-975);
+  --muted: var(--gray-800);
+  --faint: var(--gray-500);
+  --disabled: var(--gray-400);
+  --surface: var(--gray-50);
+  --surface-hover: var(--gray-100);
+  --line: rgba(0, 0, 0, 0.1);
+  --line-strong: rgba(0, 0, 0, 0.2);
+  --accent: #6b9094;
+  --info: #0d76f2;
+  --canvas: var(--gray-50);
+  --canvas-dot: var(--gray-200);
+  --canvas-select: var(--gray-975); /* selection, handles and hover: the neutral text color */
   --canvas-guide: #ff3b30;
-  --dark-hover: #333333;
+  --dark-hover: var(--gray-700);
   --font: 'Geist', 'Geist Fallback', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
   --space-1: 4px;
@@ -30,14 +50,21 @@
   --space-8: 64px;
   --space-9: 96px;
 
+  --radius-xs: 4px;
+  --radius-6: 6px;
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
-  --radius-pill: 999px;
+  --radius-pill: 9999px;
 
-  --text-md: 14px;
-  --text-sm: 13px;
+  /* Text/UI is the one size; Text/UI small for counts. */
+  --text-md: 12px;
+  --text-sm: 12px;
   --text-xs: 12px;
+  --text-2xs: 10px;
+  --lh: 18px;
+  --text-title: 24px;
+  --lh-title: 32px;
 
   --header-h: 36px; /* 32px row + 2px padding; the 0.5px hairline is drawn outside */
   --header-top: 12px;
@@ -86,7 +113,7 @@ body {
   font-family: var(--font);
   font-size: var(--text-md);
   font-weight: 400;
-  line-height: 1.5;
+  line-height: var(--lh);
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
 }
@@ -109,7 +136,7 @@ h1,
 h2,
 h3 {
   font-size: var(--text-md);
-  font-weight: 500;
+  font-weight: 400;
   line-height: 1.5;
 }
 
@@ -210,10 +237,10 @@ body.has-filter {
   backdrop-filter: blur(18px) saturate(1.8);
   box-shadow:
     inset 0 1px 1px rgba(255, 255, 255, 0.85),
-    inset 0 -1px 1px rgba(17, 17, 17, 0.05),
-    0 0 0 0.5px rgba(17, 17, 17, 0.08),
-    0 6px 20px rgba(17, 17, 17, 0.08),
-    0 1px 3px rgba(17, 17, 17, 0.06);
+    inset 0 -1px 1px rgba(10, 10, 10, 0.05),
+    0 0 0 0.5px rgba(10, 10, 10, 0.08),
+    0 6px 20px rgba(10, 10, 10, 0.08),
+    0 1px 3px rgba(10, 10, 10, 0.06);
   color: var(--text);
 }
 
@@ -260,7 +287,7 @@ body.has-filter {
   padding: 0 var(--space-4);
   border-radius: var(--radius-pill);
   font-size: var(--text-sm);
-  font-weight: 500;
+  font-weight: 400;
   white-space: nowrap;
   transition: background-color var(--ease-hover);
 }
@@ -366,7 +393,7 @@ body.has-filter {
   align-items: center;
   justify-content: center;
   font-size: var(--text-md);
-  font-weight: 500;
+  font-weight: 400;
   color: var(--text);
 }
 
@@ -392,7 +419,7 @@ body.has-filter {
 }
 
 .intro__title {
-  font-weight: 500;
+  font-weight: 400;
 }
 
 /* Later visits: one line, "· About Trove" opens the paragraph again. The
@@ -479,7 +506,7 @@ body.has-filter {
   height: 32px;
   border-radius: 1000px;
   background: rgba(255, 255, 255, 0.78);
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 1), inset 0 -1px 1px rgba(17, 17, 17, 0.04), 0 0 0 0.5px rgba(17, 17, 17, 0.06), 0 2px 6px rgba(17, 17, 17, 0.1);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 1), inset 0 -1px 1px rgba(10, 10, 10, 0.04), 0 0 0 0.5px rgba(10, 10, 10, 0.06), 0 2px 6px rgba(10, 10, 10, 0.1);
   transition: transform 200ms ease, width 200ms ease;
 }
 
@@ -494,8 +521,8 @@ body.has-filter {
   padding: 0 14px;
   border-radius: var(--radius-pill);
   font-size: var(--text-sm);
-  font-weight: 500;
-  color: rgba(17, 17, 17, 0.72);
+  font-weight: 400;
+  color: var(--text);
   white-space: nowrap;
   transition: color var(--ease-hover);
 }
@@ -532,7 +559,7 @@ body.has-filter {
 }
 
 .tag-chip__name {
-  font-weight: 500;
+  font-weight: 400;
   color: var(--text);
 }
 
@@ -565,7 +592,7 @@ body.has-filter {
 
 .ref-section__label h2 {
   font-size: var(--text-sm);
-  font-weight: 500;
+  font-weight: 400;
   color: var(--text);
 }
 
@@ -642,7 +669,7 @@ body.has-filter {
 .card:not(.card--static) .card__name {
   display: block;
   height: 21px;
-  line-height: 21px;
+  line-height: 18px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -725,7 +752,7 @@ button.card__tag:focus-visible {
   background: var(--text);
   color: #fff;
   font-size: var(--text-xs);
-  font-weight: 500;
+  font-weight: 400;
 }
 
 /* The screenshot fills the card's inner width at 16:10. */
@@ -789,7 +816,7 @@ button.card__tag:focus-visible {
 
 .card__name {
   font-size: var(--text-sm); /* same 13px as the description */
-  font-weight: 500;
+  font-weight: 400;
   color: var(--text);
   text-decoration: underline;
   text-decoration-thickness: 1px;
@@ -1125,7 +1152,7 @@ a.card__name:focus-visible {
   display: flex;
   justify-content: center;
   padding: var(--space-5) var(--space-4);
-  background: rgba(17, 17, 17, 0.24);
+  background: rgba(10, 10, 10, 0.24);
   animation: fade-in var(--ease-open);
 }
 
@@ -1177,7 +1204,7 @@ a.card__name:focus-visible {
 
 .modal__title {
   font-size: var(--text-md);
-  font-weight: 500;
+  font-weight: 400;
 }
 
 .modal__subtitle {
@@ -1273,7 +1300,7 @@ a.card__name:focus-visible {
   position: fixed;
   inset: 0;
   z-index: 80;
-  background: rgba(17, 17, 17, 0.14);
+  background: rgba(10, 10, 10, 0.14);
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
   opacity: 0;
@@ -1297,7 +1324,7 @@ a.card__name:focus-visible {
   border-radius: var(--radius-lg);
   background: var(--bg);
   color: var(--text);
-  box-shadow: 0 0 0 0.5px rgba(17, 17, 17, 0.08), var(--shadow-dialog);
+  box-shadow: 0 0 0 0.5px rgba(10, 10, 10, 0.08), var(--shadow-dialog);
   opacity: 0;
   transform: translate(-50%, -6px) scale(0.99);
   transition: opacity 140ms ease, transform 140ms ease;
@@ -1343,7 +1370,7 @@ a.card__name:focus-visible {
   padding: 0;
   background: transparent;
   font: inherit;
-  font-size: 16px;
+  font-size: var(--text-md);
   color: var(--text);
 }
 
@@ -1386,7 +1413,7 @@ a.card__name:focus-visible {
   border: 1px solid var(--line);
   border-radius: 6px;
   background: var(--bg);
-  box-shadow: 0 1px 0 rgba(17, 17, 17, 0.04);
+  box-shadow: 0 1px 0 rgba(10, 10, 10, 0.04);
   font: inherit;
   font-size: 11px;
   line-height: 1;
@@ -1455,7 +1482,7 @@ a.card__name:focus-visible {
   overflow: hidden;
   border-radius: 5px;
   background: var(--surface);
-  box-shadow: inset 0 0 0 0.5px rgba(17, 17, 17, 0.1);
+  box-shadow: inset 0 0 0 0.5px rgba(10, 10, 10, 0.1);
 }
 
 .srow__thumb img,
@@ -1472,7 +1499,7 @@ a.card__name:focus-visible {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  box-shadow: inset 0 0 0 0.5px rgba(17, 17, 17, 0.1);
+  box-shadow: inset 0 0 0 0.5px rgba(10, 10, 10, 0.1);
   pointer-events: none;
 }
 
@@ -1510,7 +1537,7 @@ a.card__name:focus-visible {
   max-width: 60%;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 15px;
+  font-size: var(--text-md);
   color: var(--text);
 }
 
@@ -1576,7 +1603,7 @@ a.card__name:focus-visible {
 
 .sgo__name {
   font-size: var(--text-md);
-  font-weight: 500;
+  font-weight: 400;
 }
 
 .sgo__detail {
@@ -1809,7 +1836,7 @@ a.card__name:focus-visible {
   flex: 1;
   border-radius: var(--radius-pill);
   font-size: var(--text-sm);
-  font-weight: 500;
+  font-weight: 400;
   color: var(--muted);
   transition: background-color var(--ease-hover), color var(--ease-hover), box-shadow var(--ease-hover);
 }
@@ -1923,7 +1950,7 @@ a.card__name:focus-visible {
 
 .field label {
   font-size: var(--text-sm);
-  font-weight: 500;
+  font-weight: 400;
   color: #555;
 }
 
@@ -2088,7 +2115,7 @@ body.is-canvas {
   display: inline-flex;
   align-items: center;
   border: 1px solid rgba(0, 0, 0, 0.08);
-  font-weight: 500;
+  font-weight: 400;
   white-space: nowrap;
   overflow: hidden;
 }
@@ -2100,7 +2127,7 @@ body.is-canvas {
   min-width: 0;
   max-width: 100%;
   font-size: inherit;
-  font-weight: 500;
+  font-weight: 400;
   line-height: inherit;
   color: inherit;
   text-align: left;
@@ -2223,12 +2250,12 @@ body.is-canvas {
 
 @media (hover: hover) {
   .citem--section:hover > .section__svg .section__outline {
-    stroke: rgba(17, 17, 17, 0.3);
+    stroke: rgba(10, 10, 10, 0.3);
   }
 }
 
 .citem--section.has-child-selected > .section__svg .section__outline {
-  stroke: rgba(17, 17, 17, 0.3);
+  stroke: rgba(10, 10, 10, 0.3);
 }
 
 .citem--section.is-selected > .section__svg .section__outline {
@@ -2257,7 +2284,7 @@ body.is-canvas {
   justify-content: center;
   padding: 0 20px;
   box-sizing: border-box;
-  font-weight: 500;
+  font-weight: 400;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -2366,7 +2393,7 @@ body.is-canvas {
   padding: 0 var(--space-2);
   border-radius: var(--radius-pill);
   font-size: var(--text-xs);
-  font-weight: 500;
+  font-weight: 400;
   color: var(--muted);
   transition: background-color var(--ease-hover), color var(--ease-hover);
 }
@@ -2409,7 +2436,7 @@ body.is-canvas {
   border-bottom: 1px solid rgba(0, 0, 0, 0.15);
   background: transparent;
   font-family: var(--font);
-  font-weight: 500;
+  font-weight: 400;
   line-height: 1.3;
   color: inherit;
   text-align: center;
@@ -2493,7 +2520,7 @@ body.is-canvas {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(17, 17, 17, 0.03);
+  background: rgba(10, 10, 10, 0.03);
   box-shadow: inset 0 0 0 2px transparent;
   outline: 2px dashed var(--canvas-select);
   outline-offset: -8px;
@@ -2508,7 +2535,7 @@ body.is-canvas {
   padding: 0 var(--space-4);
   border-radius: var(--radius-pill);
   font-size: var(--text-sm);
-  font-weight: 500;
+  font-weight: 400;
   color: var(--text);
 }
 
@@ -2566,7 +2593,7 @@ body.is-canvas {
 .box-select {
   position: absolute;
   border: 1px solid var(--canvas-select);
-  background: rgba(17, 17, 17, 0.05);
+  background: rgba(10, 10, 10, 0.05);
 }
 
 /* Selection outline: 4px outside the item, 1.5px stroke, corners = item radius + 4. */
@@ -2686,7 +2713,7 @@ body.is-canvas {
   border-radius: var(--radius-pill);
   color: var(--text);
   font-size: var(--text-sm);
-  font-weight: 500;
+  font-weight: 400;
   white-space: nowrap;
   transition: background-color var(--ease-hover), color var(--ease-hover);
 }
@@ -2791,7 +2818,7 @@ body.is-canvas {
   padding: 0 var(--space-1);
   border-radius: 6px;
   font-size: var(--text-xs);
-  font-weight: 500;
+  font-weight: 400;
   color: var(--text);
   white-space: nowrap;
 }
@@ -3036,7 +3063,7 @@ body.is-canvas {
   z-index: 70;
   display: flex;
   align-items: flex-end;
-  background: rgba(17, 17, 17, 0.24);
+  background: rgba(10, 10, 10, 0.24);
   animation: fade-in var(--ease-open);
 }
 
@@ -3071,7 +3098,7 @@ body.is-canvas {
 
 .sheet__title {
   font-size: var(--text-md);
-  font-weight: 500;
+  font-weight: 400;
 }
 
 .sheet__list {
@@ -3496,7 +3523,7 @@ body.is-canvas {
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06);
   color: var(--text);
   font-size: var(--text-sm);
-  font-weight: 500;
+  font-weight: 400;
   line-height: 1;
   text-decoration: none;
   white-space: nowrap;
@@ -3539,7 +3566,7 @@ body.is-canvas {
   display: inline-grid;
   place-items: center;
   font-size: 11px;
-  font-weight: 500;
+  font-weight: 400;
   color: var(--muted);
 }
 
@@ -3600,7 +3627,7 @@ body.is-canvas {
   background: none;
   font: inherit;
   font-size: var(--text-sm);
-  font-weight: 500;
+  font-weight: 400;
   color: var(--muted);
   white-space: nowrap;
   cursor: pointer;
@@ -3641,7 +3668,7 @@ body.is-canvas {
 .os-section__head h3 {
   margin: 0;
   font-size: var(--text-md);
-  font-weight: 500;
+  font-weight: 400;
 }
 
 .os-section__count {
@@ -3725,7 +3752,7 @@ body.is-canvas {
 
 .os-card__name {
   min-width: 0;
-  font-weight: 500;
+  font-weight: 400;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3834,7 +3861,7 @@ body.is-canvas {
 
 .os-row__name {
   display: block;
-  font-weight: 500;
+  font-weight: 400;
 }
 
 .os-row__desc {
@@ -4030,8 +4057,8 @@ body.is-canvas {
 
 .soon__title {
   margin: 0;
-  font-size: 16px;
-  font-weight: 500;
+  font-size: var(--text-md);
+  font-weight: 400;
 }
 
 .soon__text {
@@ -4056,11 +4083,11 @@ body.is-canvas {
    Only opacity, transform and colours animate.
    ===================================================================== */
 :root {
-  --bm-label: #666666; /* tile type, folder counts, empty text: 4.9:1 or more on the grey tile */
+  --bm-label: var(--muted); /* tile type, folder counts, empty text: 4.9:1 or more on the grey tile */
   --bm-chip-line: #e3e3e3;
   --bm-sep: #c8c8c8;
   --bm-glass-hover: rgba(255, 255, 255, 0.82);
-  --bm-scrim: rgba(17, 17, 17, 0.24);
+  --bm-scrim: rgba(10, 10, 10, 0.24);
   --dur-micro: 120ms;
   --dur-short: 220ms;
   --dur-long: 420ms;
@@ -4072,7 +4099,7 @@ body.is-canvas {
   --shadow-shot: 0 3px 13px rgba(0, 0, 0, 0.08);
   --shadow-shot-sm: 0 2px 8px rgba(0, 0, 0, 0.07);
   --shadow-shot-hover: 0 8px 24px rgba(0, 0, 0, 0.12);
-  --shadow-pop: 0 24px 64px rgba(0, 0, 0, 0.16), 0 0 0 0.5px rgba(17, 17, 17, 0.08);
+  --shadow-pop: 0 24px 64px rgba(0, 0, 0, 0.16), 0 0 0 0.5px rgba(10, 10, 10, 0.08);
   --safe-b: env(safe-area-inset-bottom, 0px);
 }
 
@@ -4404,7 +4431,7 @@ body.is-canvas {
   padding: var(--space-4) var(--space-5);
   border-radius: var(--radius-md);
   background: var(--bg);
-  box-shadow: 0 0 0 1px var(--line), 0 8px 24px rgba(17, 17, 17, 0.06);
+  box-shadow: 0 0 0 1px var(--line), 0 8px 24px rgba(10, 10, 10, 0.06);
   transform-origin: top center;
   animation: bm-pop-in var(--dur-short) var(--ease-out) both;
 }
@@ -4559,7 +4586,7 @@ body.is-canvas {
 }
 
 .bm-ftile__art .folder__back {
-  filter: drop-shadow(0 2px 3px rgba(17, 17, 17, 0.12));
+  filter: drop-shadow(0 2px 3px rgba(10, 10, 10, 0.12));
 }
 
 .bm-ftile__text {
@@ -4570,7 +4597,7 @@ body.is-canvas {
 
 .bm-ftile__name {
   font-size: var(--text-sm);
-  font-weight: 500;
+  font-weight: 400;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -4656,11 +4683,11 @@ body.is-canvas {
 }
 
 .bm-pic::before {
-  box-shadow: inset 0 0 0 1px rgba(17, 17, 17, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(10, 10, 10, 0.08);
 }
 
 .bm-pic::after {
-  background: linear-gradient(to bottom, rgba(17, 17, 17, 0.16), rgba(17, 17, 17, 0) 40%);
+  background: linear-gradient(to bottom, rgba(10, 10, 10, 0.16), rgba(10, 10, 10, 0) 40%);
   opacity: 0;
   transition: opacity var(--dur-exit) var(--ease-in);
 }
@@ -4733,7 +4760,7 @@ body.is-canvas {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 16px;
-  font-weight: 500;
+  font-weight: 400;
   color: var(--text);
 }
 
@@ -4760,7 +4787,7 @@ body.is-canvas {
 
 .bm__name {
   font-size: 16px;
-  font-weight: 500;
+  font-weight: 400;
   line-height: 24px;
   color: var(--text);
   white-space: nowrap;
@@ -4788,7 +4815,7 @@ body.is-canvas {
 
 /* Keyboard focus: a 3px ring at 50% ink with a 2px white gap, at once. */
 .bm:has(.bm__name:focus-visible) .bm__top {
-  box-shadow: 0 0 0 2px var(--bg), 0 0 0 5px rgba(17, 17, 17, 0.5);
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 5px rgba(10, 10, 10, 0.5);
 }
 
 .bm__meta {
@@ -4796,7 +4823,7 @@ body.is-canvas {
   gap: var(--space-2);
   min-width: 0;
   font-size: var(--text-md);
-  line-height: 21px;
+  line-height: 18px;
   color: var(--bm-label);
   white-space: nowrap;
 }
@@ -4878,7 +4905,7 @@ body.is-canvas {
   background: none;
   font: inherit;
   font-size: var(--text-sm);
-  font-weight: 500;
+  font-weight: 400;
   color: var(--text);
   white-space: nowrap;
   cursor: pointer;
@@ -5045,7 +5072,7 @@ body.is-canvas {
 .bm-empty h2 {
   margin: 0;
   font-size: var(--text-md);
-  font-weight: 500;
+  font-weight: 400;
   text-wrap: balance;
 }
 
@@ -5084,7 +5111,7 @@ body.is-canvas {
   border-radius: var(--radius-pill);
   font: inherit;
   font-size: var(--text-sm);
-  font-weight: 500;
+  font-weight: 400;
   white-space: nowrap;
   cursor: pointer;
   transition: background-color var(--dur-micro) var(--ease-out);
@@ -5190,7 +5217,7 @@ body.is-canvas {
 .bsheet__head h2 {
   margin: 0;
   font-size: var(--text-md);
-  font-weight: 500;
+  font-weight: 400;
 }
 
 .bsheet__close {
@@ -5285,7 +5312,7 @@ body.is-canvas {
 }
 
 .bm-sheet-site strong {
-  font-weight: 500;
+  font-weight: 400;
   overflow-wrap: anywhere;
 }
 
@@ -5599,8 +5626,8 @@ body.is-canvas {
 }
 .wn-head h1 {
   font-size: var(--text-md);
-  font-weight: 500;
-  line-height: 21px;
+  font-weight: 400;
+  line-height: 18px;
 }
 .wn-head p {
   margin-top: 6px;
@@ -5674,7 +5701,7 @@ body.is-canvas {
   gap: 4px;
   font-size: var(--text-sm);
   color: var(--muted);
-  line-height: 20px;
+  line-height: 18px;
 }
 .wn-new {
   display: inline-flex;
@@ -5682,7 +5709,7 @@ body.is-canvas {
   gap: 6px;
   color: #1a73e8;
   font-size: var(--text-xs);
-  font-weight: 500;
+  font-weight: 400;
 }
 .wn-new::before {
   content: '';
@@ -5694,12 +5721,12 @@ body.is-canvas {
 .wn-kind {
   font-size: var(--text-xs);
   color: var(--muted);
-  line-height: 20px;
+  line-height: 18px;
 }
 .wn-title {
   margin-top: 4px;
-  font-size: 16px;
-  font-weight: 500;
+  font-size: var(--text-md);
+  font-weight: 400;
   line-height: 24px;
 }
 .wn-title a:hover {
@@ -5807,7 +5834,7 @@ body.is-canvas {
   font-size: var(--text-sm);
   color: var(--text);
   text-decoration: underline;
-  text-decoration-color: rgba(17, 17, 17, 0.3);
+  text-decoration-color: rgba(10, 10, 10, 0.3);
   text-underline-offset: 4px;
   text-decoration-thickness: 1px;
 }
@@ -5824,7 +5851,7 @@ body.is-canvas {
   text-align: center;
 }
 .wn-empty__title {
-  font-weight: 500;
+  font-weight: 400;
 }
 .wn-empty__text {
   margin-top: 6px;
@@ -5867,13 +5894,13 @@ body.is-canvas {
 .wn-one__title {
   margin-top: 8px;
   font-size: 20px;
-  font-weight: 500;
+  font-weight: 400;
   line-height: 28px;
 }
 .wn-one__text {
   margin-top: 10px;
   max-width: 600px;
-  font-size: 16px;
+  font-size: var(--text-md);
   line-height: 26px;
   color: #4d4d4d;
 }

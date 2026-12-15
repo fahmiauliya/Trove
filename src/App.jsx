@@ -14,6 +14,7 @@ import { requestCanvasFocus } from './lib/canvasFocus.js';
 import LogoPreview from './components/LogoPreview.jsx';
 import RandomDialog from './components/RandomDialog.jsx';
 import TopBar, { PageTypeTabs } from './components/TopBar.jsx';
+import BookmarksSidebar from './components/BookmarksSidebar.jsx';
 import BottomBar from './components/BottomBar.jsx';
 import DonateWindow from './components/DonateWindow.jsx';
 import SubmitWindow from './components/SubmitWindow.jsx';
@@ -140,6 +141,7 @@ export default function App() {
     setBmFilterState(EMPTY_FILTER);
     const clean = new URL(clearFilterParams(window.location.href));
     clean.searchParams.delete('page');
+    clean.searchParams.delete('per');
     window.history.replaceState(null, '', clean);
     const next = hashFor(target);
     if (window.location.hash !== next) {
@@ -403,15 +405,15 @@ export default function App() {
     };
     return (
       <SearchProvider tabId="bookmarks" actions={searchActions}>
-        <TopBar back={updates?.id ? toList : toHome} onDonate={() => setDialog('donate')} onSubmit={() => setDialog('submit')} />
+        <TopBar back={updates?.id ? toList : toHome} activeTab={null} onSelectTab={selectTab} onDonate={() => setDialog('donate')} onSubmit={() => setDialog('submit')} />
         {updates ? (
           <Suspense fallback={null}>
-            <WhatsNew id={updates.id} kind={updates.kind} />
+            <WhatsNew id={updates.id} kind={updates.kind} back={updates.id ? toList : toHome} />
           </Suspense>
         ) : (
           <NotFound onHome={() => selectTab('bookmarks')} />
         )}
-        <Footer />
+        <Footer className={updates && !updates.id ? 'footer--with-sidebar' : ''} />
         <BottomBar activeTab={null} onSelectTab={selectTab} />
         <DonateWindow open={dialog === 'donate'} onClose={closeDialog} />
         <SubmitWindow open={dialog === 'submit'} onClose={closeDialog} />
@@ -425,7 +427,7 @@ export default function App() {
     return (
       <SearchProvider tabId="bookmarks" actions={searchActions}>
         <Suspense fallback={null}>
-          <BookmarkPage key={pageId} id={pageId} onNavigate={(url) => navigate(url)} onDonate={() => setDialog('donate')} onSubmit={() => setDialog('submit')} />
+          <BookmarkPage key={pageId} id={pageId} onNavigate={(url) => navigate(url)} onSelectTab={selectTab} onDonate={() => setDialog('donate')} onSubmit={() => setDialog('submit')} />
           <Footer />
         </Suspense>
         <BottomBar activeTab="bookmarks" onSelectTab={selectTab} />
@@ -439,7 +441,7 @@ export default function App() {
     <TagFilterContext.Provider value={{ tag, setTag }}>
       <SearchProvider tabId={tab.id} actions={searchActions}>
       {!isCanvas && (
-        <TopBar onLogo={goHome} onDonate={() => setDialog('donate')} onSubmit={() => setDialog('submit')}>
+        <TopBar onLogo={goHome} activeTab={tab.id} onSelectTab={selectTab} onDonate={() => setDialog('donate')} onSubmit={() => setDialog('submit')}>
           {isTree(tab) && <PageTypeTabs filter={bmFilter} counts={typeCounts(typeScope, bmFilter)} onPick={pickType} onAll={allTypes} />}
         </TopBar>
       )}
@@ -469,7 +471,10 @@ export default function App() {
         ) : (
           <div className="content container--wide">
             {isTree(tab) ? (
-              <BookmarksView tab={tab} folderIds={route.folderIds} filter={bmFilter} setFilter={setBmFilter} onOpenFolder={openFolder} onReveal={revealItem} />
+              <div className="bm-layout">
+                <BookmarksSidebar filter={bmFilter} counts={typeCounts(typeScope, bmFilter)} onPick={pickType} onAll={allTypes} />
+                <BookmarksView tab={tab} folderIds={route.folderIds} filter={bmFilter} setFilter={setBmFilter} onOpenFolder={openFolder} onReveal={revealItem} />
+              </div>
             ) : tab.id === 'components' ? (
               <ComponentsGrid items={(tab.sections || []).flatMap((section) => itemsBySection.get(section.id) || [])} />
             ) : tab.id === 'open-source' ? (
@@ -486,7 +491,7 @@ export default function App() {
         )}
       </main>
 
-      {!isCanvas && <Footer />}
+      {!isCanvas && <Footer className={!locked && (isTree(tab) || tab.id === 'components' || tab.id === 'open-source') ? 'footer--with-sidebar' : ''} />}
 
       <BottomBar activeTab={tab.id} onSelectTab={selectTab} />
 

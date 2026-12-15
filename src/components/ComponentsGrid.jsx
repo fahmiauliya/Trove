@@ -1,9 +1,8 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { TagFilterContext } from './Card.jsx';
 import PreviewImage from './PreviewImage.jsx';
-import ContextMenu from './canvas/ContextMenu.jsx';
+import { SideList, SideTabs } from './SideList.jsx';
 import SiteIcon from './SiteIcon.jsx';
-import { ChevronDownIcon, CloseIcon } from './Icons.jsx';
 import { SortMenu } from './BookmarkFilters.jsx';
 import { getDomain, isNew, tagSlug } from '../lib/references.js';
 import { addRecent } from '../lib/search.js';
@@ -11,19 +10,20 @@ import { useNearView } from '../lib/nearView.js';
 import { fetchHigh, phoneSrc } from '../lib/phoneImage.js';
 import { linkEntries, useCardMenu, useLongPress } from './CardMenu.jsx';
 
-// The Components tab: a header row like Bookmarks (title, count, Most recent),
-// a row of tag pills (All, the 10 most used, the rest under "More") and a
-// masonry of tiles. Each tile is one component from the library, captured on
+// The Components tab (Figma "Components"): on desktop the tags in the sidebar
+// (All and every tag with its count), on phones as a row of tabs; a header row
+// like Bookmarks (title, count, Most recent) and a masonry of tiles, 4 columns
+// 12px apart on desktop. Each tile is one component from the library, captured on
 // its own background (a short looping video, or a still), filling the tile edge
 // to edge. A tile keeps its media's proportions, except very wide media
 // (wider than WIDE), which sits in a fixed 5:4 tile on the media's colour, so the
-// two chips along the bottom (who made it on the left; the library's logo and
-// the component's name on the right) land on that colour, never on the
+// two chips along the bottom (who made it on the left; the library's logo on
+// the right) land on that colour, never on the
 // component. Tiles are placed here, each into the shortest column, from the
 // media sizes in the data file, so nothing moves while media loads. Several
 // tags can be selected at once (a tile shows only when it has all of them);
 // the filter is kept as comma-separated slugs in the shared tag state and the URL.
-const GAP = 16;
+const GAP = 12;
 const WIDE = 1.45; // media wider than this (w / h) gets the fixed 5:4 tile
 const WIDE_TILE = 4 / 5; // tile height / width for wide media
 // A tile takes its media's background; below this luminance it is a dark
@@ -39,7 +39,7 @@ export const tileHeight = (media, colW) => {
   const ratio = media ? media.w / media.h : 1.6;
   return Math.round(ratio > WIDE ? colW * WIDE_TILE : colW / ratio);
 };
-const columnsFor = (w) => (w >= 1200 ? 4 : w >= 860 ? 3 : w >= 560 ? 2 : 1);
+const columnsFor = (w) => (w >= 1000 ? 4 : w >= 700 ? 3 : w >= 480 ? 2 : 1);
 const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // The video plays while at least a quarter of it is on screen and the tab is
@@ -145,9 +145,8 @@ function Tile({ item, style, priority, high, onMenu }) {
           )}
           <span className="ftile__chip-text">{who}</span>
         </a>
-        <a className="ftile__chip ftile__brand" href={item.url} target="_blank" rel="noopener noreferrer" title={`${item.name} · ${from}`} onClick={open}>
-          {item.logo ? <img className="ftile__logo" src={item.logo} alt="" width={20} height={20} loading="lazy" decoding="async" /> : <SiteIcon name={item.name} domain={from} size={20} />}
-          <span className="ftile__chip-text">{item.name}</span>
+        <a className="ftile__chip ftile__brand" href={item.url} target="_blank" rel="noopener noreferrer" title={`${item.name} · ${from}`} aria-label={`${item.name} on ${from}`} onClick={open}>
+          {item.logo ? <img className="ftile__logo" src={item.logo} alt="" width={22} height={22} loading="lazy" decoding="async" /> : <SiteIcon name={item.name} domain={from} size={22} />}
         </a>
       </div>
     </article>
@@ -222,9 +221,7 @@ export function placeTiles(items, width) {
 
 export default function ComponentsGrid({ items }) {
   const { tag, setTag } = useContext(TagFilterContext);
-  const [more, setMore] = useState(null);
   const [sort, setSort] = useState('recent');
-  const moreBtn = useRef(null);
   const ref = useRef(null);
   const [width, setWidth] = useState(0);
   const { openMenu, element: menuEl } = useCardMenu();
@@ -234,11 +231,8 @@ export default function ComponentsGrid({ items }) {
     for (const it of items) for (const t of it.tags || []) { const slug = tagSlug(t); if (!map.has(slug)) map.set(slug, { slug, label: t, n: 0 }); map.get(slug).n += 1; }
     return [...map.values()].sort((a, b) => b.n - a.n || a.label.localeCompare(b.label));
   }, [items]);
-  const top = tags.slice(0, 10);
-  const rest = tags.slice(10);
   const selected = useMemo(() => (tag ? tag.split(',').filter(Boolean) : []), [tag]);
   const isOn = (slug) => selected.includes(slug);
-  const activeInRest = rest.filter((t) => isOn(t.slug));
   const shown = useMemo(() => {
     const list = !selected.length ? items : items.filter((it) => {
       const slugs = (it.tags || []).map(tagSlug);
@@ -250,10 +244,7 @@ export default function ComponentsGrid({ items }) {
     const next = isOn(slug) ? selected.filter((s) => s !== slug) : [...selected, slug];
     setTag(next.length ? next.join(',') : null);
   };
-  const clearRest = () => {
-    const next = selected.filter((s) => !rest.some((t) => t.slug === s));
-    setTag(next.length ? next.join(',') : null);
-  };
+  const choices = tags.map((t) => ({ id: t.slug, label: t.label, n: t.n, on: isOn(t.slug) }));
 
   // Container width, debounced 100ms on resize.
   useLayoutEffect(() => {
@@ -277,36 +268,16 @@ export default function ComponentsGrid({ items }) {
   const countText = selected.length ? `${shown.length} of ${total} components` : `${total} components`;
 
   return (
+    <div className="bm-layout side-layout">
+      <SideList id="cp-side" title="Tags" total={total} allOn={!selected.length} onAll={() => setTag(null)} items={choices} onPick={pick} />
     <div className="components">
+      <SideTabs label="Filter by tag" allOn={!selected.length} onAll={() => setTag(null)} items={choices} onPick={pick} />
       <div className="bm-bar">
         <h2 className="tab-head__title">Components</h2>
         <div className="bm-tools">
           <span className="bm-count num tab-head__count" aria-live="polite">{countText}</span>
           <SortMenu sort={sort} onSort={setSort} />
         </div>
-      </div>
-      <div className="tab-pills-row">
-      <div className="bm-pills tab-pills" role="group" aria-label="Filter by tag">
-        <button type="button" className="bm-pill" aria-pressed={!selected.length} onClick={() => setTag(null)}>
-          All
-        </button>
-        {top.map((t) => {
-          const active = isOn(t.slug);
-          return (
-            <button key={t.slug} type="button" className="bm-pill" aria-pressed={active} onClick={() => pick(t.slug)}>
-              {t.label}
-              {active && <CloseIcon width={12} height={12} />}
-            </button>
-          );
-        })}
-        {rest.length > 0 && (
-          <button ref={moreBtn} type="button" className="bm-pill" aria-pressed={activeInRest.length > 0} aria-haspopup="menu" aria-expanded={Boolean(more)} onClick={() => { const r = moreBtn.current.getBoundingClientRect(); setMore({ x: r.left, y: r.bottom + 4 }); }}>
-            {activeInRest.length ? activeInRest.map((t) => t.label).join(', ') : 'More'}
-            {activeInRest.length ? <CloseIcon width={12} height={12} onClick={(e) => { e.stopPropagation(); clearRest(); }} /> : <ChevronDownIcon width={12} height={12} />}
-          </button>
-        )}
-      </div>
-        {more && <ContextMenu x={more.x} y={more.y} label="More tags" onClose={() => setMore(null)} entries={rest.map((t) => ({ label: t.label, trailing: t.n, selected: isOn(t.slug), onSelect: () => pick(t.slug) }))} />}
       </div>
 
       <div className="fgrid" ref={ref} style={{ height: layout.height }}>
@@ -316,6 +287,7 @@ export default function ComponentsGrid({ items }) {
       </div>
       {width > 0 && shown.length === 0 && <p className="content__empty">{selected.length > 1 ? 'No components with all of these tags.' : 'No components with this tag.'}</p>}
       {menuEl}
+    </div>
     </div>
   );
 }

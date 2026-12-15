@@ -1,5 +1,5 @@
 import { V2SearchIcon } from './V2Icons.jsx';
-import { modLabel } from '../lib/platform.js';
+import { modLabel, useDesktop } from '../lib/platform.js';
 import { SearchPanel, useSearch } from './Search.jsx';
 import Tabs from './Tabs.jsx';
 
@@ -11,8 +11,11 @@ export default function BottomBar({ activeTab, onSelectTab }) {
   const search = useSearch();
   const mounted = search ? search.phase !== 'closed' : false;
   const shortcut = modLabel('K');
+  // On desktop the tabs and search live in the top bar; only the search window stays here.
+  const desktop = useDesktop();
   return (
     <>
+      {!desktop && (
       <div className="bbar">
         <div className="bbar__row">
           <span className="bbar__spacer" aria-hidden="true" />
@@ -22,6 +25,7 @@ export default function BottomBar({ activeTab, onSelectTab }) {
           </button>
         </div>
       </div>
+      )}
       {mounted && <SearchPanel />}
     </>
   );

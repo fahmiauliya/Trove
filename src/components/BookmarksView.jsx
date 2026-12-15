@@ -1,6 +1,8 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import BookmarkTile, { copyLink, downloadImage } from './BookmarkTile.jsx';
 import Pagination from './Pagination.jsx';
+import PerPage, { usePerPage } from './PerPage.jsx';
+import { PER_PAGE_OPTIONS } from '../lib/pagination.js';
 import { pictureLayouts } from '../lib/bookmarkPicture.js';
 import BottomSheet from './BottomSheet.jsx';
 import { FolderArt } from './FolderCard.jsx';
@@ -20,7 +22,8 @@ import '../styles/bookmarks.css';
 // The page types sit in the top bar (TopBar.jsx, PageTypeTabs). Here: one row with
 // "Folders" (inside a folder, the folder path; with a filter on, the count) on the
 // left and Filters + Most recent on the right; the folder cards; the bookmark cards,
-// 12 per page, 3 per row on desktop, 2 on tablets, 1 on phones; then the page numbers.
+// 12, 24 or 48 per page (Per page, beside the page numbers), 4 per row on desktop, 2 on tablets,
+// 1 on phones; then the page numbers.
 // Filters opens an inline panel on desktop and tablet and a bottom sheet on phones.
 //
 // Without filters the current folder shows its subfolders, then its own bookmarks.
@@ -185,12 +188,13 @@ export default function BookmarksView({ tab, folderIds, filter, setFilter, onOpe
   const folderList = useMemo(() => allFolders(tab), [tab]);
   const n = activeCount(filter);
 
-  // Page numbers: 12 per page, the page in the URL. Another filter, sort or folder
+  // Page numbers: 12, 24 or 48 per page (?per=), the page in the URL. Another filter, sort or folder
   // goes back to page 1.
-  const total = pageCount(items.length);
+  const per = usePerPage();
+  const total = pageCount(items.length, per);
   const [pageWanted, setPageWanted] = useState(() => readPage(window.location.search));
   const page = clampPage(pageWanted, total);
-  const filterKey = JSON.stringify([folderIds, filter.types, filter.tags, filter.sort]);
+  const filterKey = JSON.stringify([folderIds, filter.types, filter.tags, filter.sort, per]);
   const lastFilterKey = useRef(filterKey);
   useEffect(() => {
     if (lastFilterKey.current === filterKey) return;
@@ -201,7 +205,7 @@ export default function BookmarksView({ tab, folderIds, filter, setFilter, onOpe
     const next = writePage(window.location.href, page);
     if (next !== window.location.href) window.history.replaceState(window.history.state, '', next);
   }, [page, filterKey]);
-  const shown = pageItems(items, page);
+  const shown = pageItems(items, page, per);
   const goPage = useCallback((p) => {
     setPageWanted(p);
     const top = topRef.current?.getBoundingClientRect().top;
@@ -229,7 +233,7 @@ export default function BookmarksView({ tab, folderIds, filter, setFilter, onOpe
     return () => mq.removeEventListener('change', on);
   }, []);
 
-  const viewKey = JSON.stringify([folderIds, filter.types, filter.tags, filter.sort, page]);
+  const viewKey = JSON.stringify([folderIds, filter.types, filter.tags, filter.sort, page, per]);
   const folderKey = folderIds.join('/');
 
   const on = useMemo(
@@ -338,7 +342,13 @@ export default function BookmarksView({ tab, folderIds, filter, setFilter, onOpe
       ) : (
         !folders.length && <p className="content__empty bm-empty-folder">This folder is empty.</p>
       )}
-      <Pagination page={page} total={total} onPage={goPage} />
+      {items.length > PER_PAGE_OPTIONS[0] && (
+        <div className="bm-pagerow">
+          <span className="bm-pagerow__side" aria-hidden="true" />
+          <Pagination page={page} total={total} onPage={goPage} />
+          <PerPage className="bm-pagerow__per" />
+        </div>
+      )}
     </div>
   );
   if (!leaving) frozen.current = results;

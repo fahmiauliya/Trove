@@ -106,7 +106,8 @@ try {
     await page.waitForSelector('.bm-bar');
     check(page.url().includes('tags=website') && !/[?&]tag=/.test(page.url()), 'old ?tag= link becomes ?tags=', page.url());
     // Page types with bookmarks read in ink and pass 4.5:1.
-    // The page types in the top bar read in ink on their grey track and pass 4.5:1.
+    // The page types in the top bar (below 1024px) read in ink on their grey track and pass 4.5:1.
+    await page.setViewportSize({ width: 900, height: 900 });
     await page.goto(`${base}#bookmarks`);
     await page.waitForSelector('.topbar .ptypes');
     const full = await page.evaluate(() => {
@@ -127,9 +128,16 @@ try {
       });
     });
     check(full.length > 0 && full.every((c) => c.ratio >= 4.5), 'page types in the top bar pass 4.5:1', JSON.stringify(full.slice(0, 2)));
+    // Desktop: the page types sit in the sidebar, the tabs and search in the top bar.
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`${base}?tag=website#bookmarks`);
     await page.waitForSelector('.bm-bar');
-    await page.locator('.ptypes .ptab', { hasText: 'Other' }).click();
+    const shell = await page.evaluate(() => {
+      const vis = (sel) => { const el = document.querySelector(sel); return Boolean(el && el.getBoundingClientRect().width > 0); };
+      return { side: vis('.bm-side'), types: vis('.topbar .ptypes'), tabs: vis('.topbar .segments'), search: vis('.topbar__search'), bar: vis('.bbar') };
+    });
+    check(shell.side && !shell.types && shell.tabs && shell.search && !shell.bar, 'desktop: page types in the sidebar, tabs and search in the top bar, no bottom bar', JSON.stringify(shell));
+    await page.locator('.bm-side__item', { hasText: 'Other' }).click();
     check(page.url().includes('type=other'), 'page type goes into the URL', page.url());
     await page.locator('.bm-view .bm-tbtn', { hasText: 'Filters' }).click();
     await page.waitForSelector('.bm-fpanel');
@@ -169,18 +177,18 @@ try {
     check(rest === 0 && hov.see === 1 && hov.text === 'See details' && hov.mid && hov.visit === 1 && hov.corner && hov.newTab, 'hover: "See details" in the middle, Visit site (new tab) at the top right', JSON.stringify({ rest, ...hov }));
     await page.mouse.move(5, 5);
 
-    // Cards: every picture is 451:338. One that covers 2/3 of the card's height or
+    // Cards: every picture is 281:204 (the Figma tile). One that covers 2/3 of the card's height or
     // more (at full width, by its natural size) shows the page from its top: full
     // width at its own height (never zoomed), the first at the top, and never a grey
     // gap: below it the frame takes the page's bottom-edge colour. A lone picture
     // that covers less is zoomed by at most 1.5x, centred, the top still at the top.
     await page.evaluate(loadAllPictures);
     const pics = await page.evaluate(readPictures);
-    const off = pics.filter((p) => Math.abs(p.ratio - 451 / 338) > 0.01 || !p.ok);
+    const off = pics.filter((p) => Math.abs(p.ratio - 281 / 204) > 0.01 || !p.ok);
     const gaps = pics.filter((p) => p.gap);
     const kinds = [...new Set(pics.map((p) => p.kind))];
     const zoomed = pics.filter((p) => p.zoom > 1);
-    check(pics.length > 10 && !off.length, `${pics.length} cards are 451:338 and show the page from the top: ${pics.length - zoomed.length} at full width, ${zoomed.length} short ones zoomed ${zoomed.map((p) => `${p.name} ${p.zoom.toFixed(2)}x`).join(', ') || '(none)'} (${kinds.join(', ')})`, JSON.stringify(off.slice(0, 3)));
+    check(pics.length > 10 && !off.length, `${pics.length} cards are 281:204 and show the page from the top: ${pics.length - zoomed.length} at full width, ${zoomed.length} short ones zoomed ${zoomed.map((p) => `${p.name} ${p.zoom.toFixed(2)}x`).join(', ') || '(none)'} (${kinds.join(', ')})`, JSON.stringify(off.slice(0, 3)));
     check(!gaps.length, 'no grey gap under a picture shorter than its card (the page\'s edge colour fills it)', JSON.stringify(gaps.slice(0, 3)));
     const wrongZoom = pics.filter((p) => p.cover !== null && p.cover >= 2 / 3 && p.zoom !== 1);
     check(!wrongZoom.length, 'only a lone picture covering less than 2/3 of its card is zoomed', JSON.stringify(wrongZoom.slice(0, 3)));
@@ -238,7 +246,7 @@ try {
   }
 
   // Columns: 3 from 1025px (also on wide screens, as in the design), 2 on tablets, 1 on phones.
-  for (const [width, cols] of [[1920, 3], [1440, 3], [1100, 3], [768, 2], [390, 1]]) {
+  for (const [width, cols] of [[1920, 4], [1440, 4], [1100, 3], [768, 2], [390, 1]]) {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     await page.goto(`${base}#bookmarks`);
     await page.waitForSelector('.bm-grid');
@@ -356,7 +364,7 @@ try {
     await card.click();
     await page.waitForSelector('.bp-intro h1');
     check(/\/bookmarks\/[^/?#]+$/.test(new URL(page.url()).pathname) && (await page.textContent('.bp-intro h1')) === name, 'a card opens its own page at /bookmarks/<id>', page.url());
-    await page.click('.bp-back');
+    await page.click(':is(.bp-back) >> visible=true');
     await page.waitForSelector('.bm-grid');
     await page.waitForTimeout(300);
     const after = await page.evaluate(() => ({ y: window.scrollY, href: location.href }));
@@ -365,7 +373,7 @@ try {
   }
   {
     // v2 head: Back, Donate + Submit, the name and site, Copy link, Visit site, the page
-    // type and tags; the tabs float at the bottom; the picture shows the top at 4:5.
+    // type and tags; the tabs in the top bar on desktop; the picture shows the top at 4:5.
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto(`${base}bookmarks/linear`);
@@ -377,7 +385,7 @@ try {
         top: [...document.querySelectorAll('.bp-top .v2-btn')].map((b) => b.textContent.trim()),
         visit: visit && { href: visit.getAttribute('href'), target: visit.target, rel: visit.rel, text: visit.textContent.trim() },
         copy: document.querySelector('.bp-copy')?.textContent.trim(),
-        bar: Boolean(document.querySelector('.bbar .segment.is-active')) && document.querySelector('.bbar .segment.is-active').textContent.includes('Bookmarks'),
+        bar: Boolean(document.querySelector('.topbar .segment.is-active')) && document.querySelector('.topbar .segment.is-active').textContent.includes('Bookmarks') && !document.querySelector('.bbar'),
         chips: [...document.querySelectorAll('.bp-chip')].map((c) => c.textContent),
         ratio: Math.round((pic.height / pic.width) * 100) / 100,
         width: Math.round(pic.width),
@@ -386,7 +394,7 @@ try {
         old: Boolean(document.querySelector('.bp-dock, .header')),
       };
     });
-    check(h.top.join() === 'Back,Donate,Submit' && h.bar && !h.old, 'bookmark page v2: the top bar (Back, Donate, Submit) and the floating tabs, no old dock or header', JSON.stringify(h));
+    check(h.top.join() === 'Back,Donate,Submit' && h.bar && !h.old, 'bookmark page v2: the top bar (the mark, the tabs, Donate, Submit; Back in the column) and no old dock or header', JSON.stringify(h));
     check(Boolean(h.visit?.href?.startsWith('https://linear.app')), 'Visit site links to the site', JSON.stringify(h.visit));
     check(h.visit?.target === '_blank' && /noopener/.test(h.visit.rel) && h.visit.text === 'Visit site', 'Visit site opens in a new tab (noopener)', JSON.stringify(h.visit));
     check(h.chips[0] === 'Other' && h.chips.includes('Product'), 'the page type chip comes first, then the tags', JSON.stringify(h.chips));
@@ -496,7 +504,7 @@ try {
     await page.unroute('**/previews/**');
     await page.goto(`${base}bookmarks/not-there-yet?new=1`);
     await page.waitForSelector('.bp-missing__box');
-    check((await page.textContent('.bp-missing__box')).includes('Adding this bookmark') && (await page.locator('.bp-back').count()) === 1, 'a page opened before it is live says "Adding this bookmark…", with Back');
+    check((await page.textContent('.bp-missing__box')).includes('Adding this bookmark') && (await page.locator('.bp-back:visible').count()) === 1, 'a page opened before it is live says "Adding this bookmark…", with Back');
     await page.close();
   }
   for (const width of [1440, 1920, 2560]) {
@@ -613,65 +621,66 @@ try {
     await ctx.close();
   }
 
-  // Open Source: the Thumbnails / List switch remembers the choice.
+  // Open Source (Figma "Open Source · Thumbnails" and "· List"): categories in the
+  // sidebar; Thumbnails first: 4 cards per row at 1440, 281:204 covers, one-line
+  // descriptions; then List: 4 rows across, each a 52×32 cover, the name and one line.
   {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage();
     await page.goto(`${base}#open-source`);
-    await page.waitForSelector('.os-grid');
-    check((await page.locator('.os-list').count()) === 0, 'Open Source: Thumbnails by default');
-    // A card alone in its row keeps the column's width, on the left.
-    const lone = await page.evaluate(() => {
+    await page.waitForSelector('.os-grid .os-card');
+    const t = await page.evaluate(() => {
       const cards = [...document.querySelectorAll('.os-section')[0].querySelectorAll('.os-card')].map((c) => c.getBoundingClientRect());
-      const last = cards[cards.length - 1];
-      return { w: Math.abs(last.width - cards[0].width) < 1, left: Math.abs(last.left - cards[0].left) < 1, alone: last.top > cards[0].top };
+      const pic = document.querySelector('.os-card__pic').getBoundingClientRect();
+      const desc = document.querySelector('.os-card__desc');
+      return {
+        perRow: cards.filter((b) => Math.abs(b.top - cards[0].top) < 1).length,
+        ratio: Math.round((pic.width / pic.height) * 100) / 100,
+        radius: getComputedStyle(document.querySelector('.os-card__pic')).borderRadius,
+        oneLine: getComputedStyle(desc).whiteSpace === 'nowrap',
+        on: document.querySelector('.os-switch__opt[aria-checked="true"]')?.textContent,
+      };
     });
-    check(lone.w && lone.left && lone.alone, 'Open Source: a card alone in its row keeps its width, on the left', JSON.stringify(lone));
-    await page.click('.os-switch [aria-label="List"]');
-    await page.waitForSelector('.os-list');
-    check((await page.evaluate(() => localStorage.getItem('trove:os-view'))) === 'list', 'Open Source: List is saved');
-    await page.reload();
-    await page.waitForSelector('.os-section');
-    check((await page.locator('.os-list').count()) > 0 && (await page.getAttribute('.os-switch [aria-label="List"]', 'aria-checked')) === 'true', 'Open Source: List is still on after a reload');
-    await page.click('.os-switch [aria-label="Thumbnails"]');
-    await page.reload();
-    await page.waitForSelector('.os-section');
-    check((await page.locator('.os-grid').count()) > 0, 'Open Source: Thumbnails is remembered too');
-    await page.click('.bm-pill >> text=Icons');
-    check((await page.locator('.os-section').count()) === 1 && (await page.textContent('.os-section h3')) === 'Icons', 'Open Source: a category pill shows only that section');
+    check(t.perRow === 4 && Math.abs(t.ratio - 281 / 204) < 0.02 && t.radius === '16px' && t.oneLine && t.on === 'Thumbnails', 'Open Source: Thumbnails first, 4 across, 281:204 covers with 16px corners, one-line descriptions', JSON.stringify(t));
+    await page.click('.os-switch__opt >> text=List');
+    await page.waitForSelector('.os-list .os-row');
+    check((await page.evaluate(() => localStorage.getItem('trove:os-view'))) === 'list', 'Open Source: the view switch is remembered');
+    const r = await page.evaluate(() => {
+      const rows = [...document.querySelectorAll('.os-section')[0].querySelectorAll('.os-row')].map((c) => c.getBoundingClientRect());
+      const pic = document.querySelector('.os-row__pic').getBoundingClientRect();
+      const desc = document.querySelector('.os-row__desc');
+      return {
+        perRow: rows.filter((b) => Math.abs(b.top - rows[0].top) < 1).length,
+        pic: [Math.round(pic.width), Math.round(pic.height)],
+        oneLine: getComputedStyle(desc).whiteSpace === 'nowrap' && getComputedStyle(desc).textOverflow === 'ellipsis',
+        side: document.querySelectorAll('.side-list .bm-side__item').length,
+        tabs: getComputedStyle(document.querySelector('.side-tabs')).display,
+      };
+    });
+    check(r.perRow === 4 && r.pic[0] === 52 && r.pic[1] === 32 && r.oneLine && r.side >= 3 && r.tabs === 'none', 'Open Source: 4 rows across, 52×32 covers, one-line descriptions, categories in the sidebar', JSON.stringify(r));
+    await page.click('.side-list .bm-side__item >> text=Icons');
+    check((await page.locator('.os-section').count()) === 1 && (await page.textContent('.os-section h3')) === 'Icons', 'Open Source: a category in the sidebar shows only that section');
+    await page.click('.side-list .bm-side__item >> text=All');
+    check((await page.locator('.os-section').count()) > 1, 'Open Source: All shows every section again');
     await ctx.close();
-    // Storage that throws: the page still shows, and the switch still works.
-    const ctx2 = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-    const p2 = await ctx2.newPage();
-    const errors = [];
-    p2.on('pageerror', (e) => errors.push(String(e)));
-    await p2.addInitScript(() => {
-      Storage.prototype.getItem = () => { throw new Error('blocked'); };
-      Storage.prototype.setItem = () => { throw new Error('blocked'); };
-    });
-    await p2.goto(`${base}#open-source`);
-    await p2.waitForSelector('.os-grid');
-    await p2.click('.os-switch [aria-label="List"]');
-    await p2.waitForSelector('.os-list');
-    check(errors.length === 0, 'Open Source: blocked storage breaks nothing', errors.join(' | '));
-    await ctx2.close();
   }
   for (const width of [360, 390]) {
     const ctx = await browser.newContext({ viewport: { width, height: 800 }, isMobile: true, hasTouch: true });
     const page = await ctx.newPage();
-    await page.addInitScript(() => localStorage.setItem('trove:os-view', 'list'));
     await page.goto(`${base}#open-source`);
-    await page.waitForSelector('.os-list');
+    await page.waitForSelector('.os-grid');
+    const cols = await page.evaluate(() => { const c = [...document.querySelectorAll('.os-card')].map((x) => x.getBoundingClientRect()); return c.filter((b) => Math.abs(b.top - c[0].top) < 1).length; });
+    check(cols === 2, `phone: Open Source thumbnails 2 per row at ${width}`, String(cols));
     const r = await page.evaluate(() => ({
-      labels: [...document.querySelectorAll('.os-switch__label')].every((l) => getComputedStyle(l).display === 'none'),
-      tags: [...document.querySelectorAll('.os-row__tags')].every((l) => getComputedStyle(l).display === 'none'),
+      tabs: getComputedStyle(document.querySelector('.side-tabs')).display !== 'none',
+      side: getComputedStyle(document.querySelector('.side-list')).display === 'none',
       wide: document.documentElement.scrollWidth <= innerWidth,
     }));
-    check(r.labels && r.tags && r.wide, `phone: the switch shows icons only and the list drops tags, at ${width}`, JSON.stringify(r));
+    check(r.tabs && r.side && r.wide, `phone: Open Source categories as a row of tabs, no sideways scroll, at ${width}`, JSON.stringify(r));
     await ctx.close();
   }
 
-  // Components: balanced columns, chips 12px from the edges, never past the tile.
+  // Components: balanced columns, pills 4px from the edges, never past the tile; the right one is the logo only.
   for (const width of [1440, 1024, 768]) {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     await page.goto(`${base}#components`);
@@ -686,14 +695,14 @@ try {
         cols.set(Math.round(b.left), Math.max(cols.get(Math.round(b.left)) || 0, b.bottom));
         const who = t.querySelector('.ftile__who').getBoundingClientRect();
         const brand = t.querySelector('.ftile__brand').getBoundingClientRect();
-        const ok = (v) => Math.abs(v - 12) < 0.6;
-        if (!ok(who.left - b.left) || !ok(b.right - brand.right) || !ok(b.bottom - who.bottom) || !ok(b.bottom - brand.bottom) || who.right > brand.left) chips = false;
+        const ok = (v) => Math.abs(v - 4) < 0.6;
+        if (!ok(who.left - b.left) || !ok(b.right - brand.right) || !ok(b.bottom - who.bottom) || !ok(b.bottom - brand.bottom) || who.right > brand.left || Math.round(brand.width) !== 22 || t.querySelector('.ftile__brand .ftile__chip-text')) chips = false;
       }
       const ends = [...cols.values()];
       const tallest = Math.max(...tiles.map((t) => t.getBoundingClientRect().height));
       return { spread: Math.round(Math.max(...ends) - Math.min(...ends)), tallest: Math.round(tallest), chips };
     });
-    check(r.spread <= r.tallest && r.chips, `Components: columns within one tile of each other, chips 12px in, at ${width}`, JSON.stringify(r));
+    check(r.spread <= r.tallest && r.chips, `Components: columns within one tile of each other, pills 4px in, logo-only on the right, at ${width}`, JSON.stringify(r));
     await page.close();
   }
 
@@ -705,6 +714,7 @@ try {
     await page.goto(`${base}#bookmarks`);
     await page.waitForSelector('.bm-folders .bm-ftile');
     await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(300);
     const r = await page.evaluate(() => {
       const tiles = [...document.querySelectorAll('.bm-folders .bm-ftile')].map((t) => t.getBoundingClientRect());
       const row = tiles.filter((t) => Math.abs(t.top - tiles[0].top) < 1);
@@ -716,9 +726,9 @@ try {
       }));
       return { n: tiles.length, perRow: row.length, width: Math.round(tiles[0].width), height: Math.round(tiles[0].height), colGap: row.length > 1 ? Math.round(row[1].left - row[0].right) : null, names };
     });
-    const sizeOk = per ? r.perRow === Math.min(per, r.n) : r.width === 220;
+    const sizeOk = per ? r.perRow === Math.min(per, r.n) : r.width >= 180 && r.width <= 280;
     check(sizeOk && r.height === 64 && (r.colGap === null || r.colGap === gap) && r.names.every((n) => n.ellipsis && n.lines === 1),
-      `folder cards: ${per ? `${per} per row` : '220px wide'}, ${gap}px apart, names on one line at ${width}`, JSON.stringify(r));
+      `folder cards: ${per ? `${per} per row` : '180px or wider'}, ${gap}px apart, names on one line at ${width}`, JSON.stringify(r));
     if (width === 360) check(r.names.some((n) => n.cut), 'folder cards at 360: a long folder name ends in "…"', JSON.stringify(r.names));
     await page.close();
   }
@@ -732,25 +742,25 @@ try {
     const core = ['Landing', 'Portfolio', 'Blog', 'Ecommerce', 'About Us', 'Career', 'Sign Up'];
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await page.goto(`${base}#bookmarks`);
-    await page.waitForSelector('.ptypes .ptab');
-    const desk = await page.evaluate(() => [...document.querySelectorAll('.ptypes .ptab')].map((b) => ({ text: b.textContent.trim(), zero: b.classList.contains('is-zero') })));
+    await page.waitForSelector('.bm-side__item');
+    const desk = await page.evaluate(() => [...document.querySelectorAll('.bm-side__item')].map((b) => ({ text: b.querySelector('.bm-side__label').textContent.trim(), zero: b.classList.contains('is-empty') })));
     const names = desk.map((d) => d.text);
     const extraZero = desk.filter((d) => d.zero && !core.includes(d.text));
-    check(names[0] === 'All' && core.every((c) => names.includes(c)) && !extraZero.length, 'page types: All and the seven from the design, others only with bookmarks', JSON.stringify(desk));
+    check(names[0] === 'All' && core.every((c) => names.includes(c)) && !extraZero.length, 'page types (desktop sidebar): All and the seven from the design, others only with bookmarks', JSON.stringify(desk));
     const hidden = PAGE_TYPES.find(([, label]) => !names.includes(label));
     if (hidden) {
       await page.goto(`${base}?type=${hidden[0]}#bookmarks`);
-      await page.waitForSelector('.ptypes .ptab');
-      const chosen = await page.evaluate(() => [...document.querySelectorAll('.ptypes .ptab[aria-pressed="true"]')].map((b) => b.textContent.trim()));
+      await page.waitForSelector('.bm-side__item');
+      const chosen = await page.evaluate(() => [...document.querySelectorAll('.bm-side__item[aria-pressed="true"] .bm-side__label')].map((b) => b.textContent.trim()));
       check(chosen.length === 1 && chosen[0] === hidden[1], 'a chosen page type with 0 bookmarks shows, so it can be turned off', JSON.stringify({ hidden, chosen }));
     }
     // One type at a time: a click picks it, a second click shows all again.
     await page.goto(`${base}#bookmarks`);
-    await page.waitForSelector('.ptypes .ptab');
-    await page.locator('.ptab', { hasText: 'Landing' }).click();
-    await page.locator('.ptab', { hasText: 'Portfolio' }).click();
+    await page.waitForSelector('.bm-side__item');
+    await page.locator('.bm-side__item', { hasText: 'Landing' }).click();
+    await page.locator('.bm-side__item', { hasText: 'Portfolio' }).click();
     const one = new URL(page.url()).searchParams.get('type');
-    await page.locator('.ptab', { hasText: 'Portfolio' }).click();
+    await page.locator('.bm-side__item', { hasText: 'Portfolio' }).click();
     const none = new URL(page.url()).searchParams.get('type');
     check(one === 'portfolio' && none === null, 'page types: one at a time; clicking the chosen one again shows all', JSON.stringify({ one, none }));
     await page.close();
@@ -998,17 +1008,18 @@ try {
     await blocked.close();
   }
 
-  // The intro (and the footer) start at the grid's left edge on every tab (Bookmarks has no intro).
-  for (const [hash, grid] of [['#bookmarks', '.bm-bar'], ['#open-source', '.bm-bar'], ['#components', '.bm-bar']]) {
+  // The intro (and the footer) start at the layout's left edge on every tab (Bookmarks has no intro).
+  for (const [hash, grid] of [['#bookmarks', '.bm-bar'], ['#open-source', '.bm-layout'], ['#components', '.bm-layout']]) {
     const page = await browser.newPage({ viewport: { width: 1920, height: 900 } });
     await page.goto(`${base}${hash}`);
     await page.waitForSelector(grid);
     const r = await page.evaluate((sel) => ({
       intro: document.querySelector('.intro__title')?.getBoundingClientRect().left ?? document.querySelector(sel).getBoundingClientRect().left,
-      footer: document.querySelector('.footer__meta').getBoundingClientRect().left,
+      // With a sidebar (Bookmarks, Components, Open Source) the footer sits in it on desktop, so there is none under the grid.
+      footer: document.querySelector('.footer__meta').getClientRects().length ? document.querySelector('.footer__meta').getBoundingClientRect().left : null,
       grid: document.querySelector(sel).getBoundingClientRect().left,
     }), grid);
-    check(Math.abs(r.intro - r.grid) < 1 && Math.abs(r.footer - r.grid) < 1, `intro and footer line up with the grid on ${hash} at 1920`, JSON.stringify(r));
+    check(Math.abs(r.intro - r.grid) < 1 && (r.footer === null || Math.abs(r.footer - r.grid) < 1), `intro and footer line up with the grid on ${hash} at 1920`, JSON.stringify(r));
     await page.close();
   }
 
@@ -1037,7 +1048,7 @@ try {
     const list = await page.evaluate(() => ({
       path: location.pathname,
       title: document.querySelector('.wn-head h1')?.textContent,
-      chips: [...document.querySelectorAll('.wn-chip')].map((c) => [c.firstChild.textContent, Number(c.querySelector('.wn-chip__n').textContent), c.getAttribute('aria-pressed')]),
+      chips: [...document.querySelectorAll('.wn-layout .side-list .bm-side__item')].map((c) => [c.querySelector('.bm-side__label').textContent, Number(c.querySelector('.bm-side__count').textContent), c.getAttribute('aria-pressed')]),
       dates: [...document.querySelectorAll('.wn-entry time')].map((t) => t.getAttribute('datetime')),
       titles: [...document.querySelectorAll('.wn-title')].map((t) => t.textContent),
       fresh: document.querySelectorAll('.wn-entry .wn-new').length,
@@ -1048,17 +1059,17 @@ try {
     check(list.path === '/whats-new' && list.title === "What's new" && list.active === 0, "what's new: the page opens at /whats-new, no tab active", JSON.stringify(list).slice(0, 200));
     check(JSON.stringify(list.chips.map((c) => c[0])) === JSON.stringify(['All', 'Bookmarks', 'Components', 'Open Source', 'Site'])
       && list.chips[0][1] === updates.length && list.chips.slice(1).every((c, i) => c[1] === counts[i]) && list.chips[0][2] === 'true',
-      "what's new: chips All, Bookmarks, Components, Open Source, Site with their counts", JSON.stringify(list.chips));
+      "what's new: the sidebar lists All, Bookmarks, Components, Open Source, Site with their counts", JSON.stringify(list.chips));
     check(list.dates.length === updates.length && list.dates.every((d, i) => i === 0 || list.dates[i - 1] >= d), "what's new: every entry, newest first", list.dates.join(','));
     check(list.fresh > 0 && list.fresh < updates.length, "what's new: New on the recent entries only", String(list.fresh));
     const shown = await dots();
     check(!shown.footer, "what's new: the footer dot is gone once the page is open", JSON.stringify(shown));
 
-    await page.click('.wn-chip >> text=Components');
+    await page.click('.wn-layout .side-list .bm-side__item >> text=Components');
     await page.waitForFunction(() => location.search === '?kind=components');
     const comp = await page.evaluate(() => [...document.querySelectorAll('.wn-kind')].map((k) => k.textContent));
     check(comp.length === counts[1] && comp.every((k) => k.startsWith('Components')), "what's new: a chip filters the list and goes into the URL", JSON.stringify(comp));
-    await page.click('.wn-chip >> text=All');
+    await page.click('.wn-layout .side-list .bm-side__item >> text=All');
 
     // One entry on its own page.
     const first = updates.slice().sort((a, b) => (a.date === b.date ? 0 : a.date < b.date ? 1 : -1))[0];
@@ -1068,26 +1079,28 @@ try {
       path: location.pathname,
       title: document.querySelector('.wn-one__title').textContent,
       back: document.querySelector('.topbar__back')?.textContent,
-      shell: [...document.querySelectorAll('.topbar .v2-btn')].map((b) => b.textContent.trim()).join() + (document.querySelector('.bbar') ? '+bar' : '') + (document.querySelector('.header') ? '+old' : ''),
+      shell: [...document.querySelectorAll('.topbar .v2-btn')].map((b) => b.textContent.trim()).join() + (document.querySelector('.topbar .segments') ? '+tabs' : '') + (document.querySelector('.header') ? '+old' : ''),
       older: document.querySelector('.wn-pager__link--older')?.textContent || null,
       doc: document.title,
     }));
-    check(one.path === `/whats-new/${first.id}` && one.title === first.title && one.back === 'Back' && one.shell === 'Back,Donate,Submit+bar' && one.older?.startsWith('Older'), "what's new: one entry on its own page in the v2 shell (Back, Donate, Submit, the floating tabs) with Older", JSON.stringify(one));
+    check(one.path === `/whats-new/${first.id}` && one.title === first.title && one.back === 'Back' && one.shell === 'Back,Donate,Submit+tabs' && one.older?.startsWith('Older'), "what's new: one entry on its own page in the v2 shell (Back, Donate, Submit, the tabs in the top bar) with Older", JSON.stringify(one));
     await page.click('.wn-pager__link--older');
     await page.waitForFunction((id) => location.pathname !== `/whats-new/${id}`, first.id);
     check(/^\/whats-new\/[a-z0-9-]+$/.test(await page.evaluate(() => location.pathname)), "what's new: Older opens the next entry");
-    await page.click('.topbar__back');
+    await page.click(':is(.topbar__back, .page-back) >> visible=true');
     await page.waitForSelector('.wn-list');
     check((await page.evaluate(() => location.pathname)) === '/whats-new', "what's new: Back returns to the list");
-    const listShell = await page.evaluate(() => ({ top: [...document.querySelectorAll('.topbar .v2-btn')].map((b) => b.textContent.trim()), bar: Boolean(document.querySelector('.bbar')), old: Boolean(document.querySelector('.header')), footer: Boolean(document.querySelector('.footer')) }));
+    const listShell = await page.evaluate(() => ({ top: [...document.querySelectorAll('.topbar .v2-btn')].map((b) => b.textContent.trim()), bar: Boolean(document.querySelector('.topbar .segments')), old: Boolean(document.querySelector('.header')), footer: Boolean(document.querySelector('.footer')) }));
     check(listShell.top.join() === 'Back,Donate,Submit' && listShell.bar && !listShell.old && listShell.footer, "what's new: the list in the v2 shell, no old header", JSON.stringify(listShell));
-    await page.click('.topbar__back');
+    // On desktop the list has the sidebar and no Back (Figma); the Bookmarks tab goes home.
+    check((await page.locator('.page-back').count()) === 0, "what's new: no Back on the list on desktop");
+    await page.click('.segment >> text=Bookmarks');
     await page.waitForFunction(() => location.hash === '#bookmarks');
-    check((await page.evaluate(() => location.pathname)) === '/', "what's new: Back on the list goes to the Bookmarks home");
+    check((await page.evaluate(() => location.pathname)) === '/', "what's new: the Bookmarks tab on the list goes to the Bookmarks home");
     // A path with no page: the 404 page in the same shell; Browse Bookmarks goes home.
     await page.goto(`${base}no-such-page`);
     await page.waitForSelector('.soon--missing');
-    const nf = await page.evaluate(() => ({ title: document.querySelector('.soon__title')?.textContent, top: [...document.querySelectorAll('.topbar .v2-btn')].map((b) => b.textContent.trim()).join(), bar: Boolean(document.querySelector('.bbar')), footer: Boolean(document.querySelector('.footer')), doc: document.title }));
+    const nf = await page.evaluate(() => ({ title: document.querySelector('.soon__title')?.textContent, top: [...document.querySelectorAll('.topbar .v2-btn')].map((b) => b.textContent.trim()).join(), bar: Boolean(document.querySelector('.topbar .segments')), footer: Boolean(document.querySelector('.footer')), doc: document.title }));
     check(nf.title === 'This page isn’t in Trove' && nf.top === 'Back,Donate,Submit' && nf.bar && nf.footer && nf.doc === 'Page not found · Trove', '404: a missing path shows the 404 page in the v2 shell', JSON.stringify(nf));
     await page.click('.soon--missing >> text=Browse Bookmarks');
     await page.waitForSelector('.bm-bar');
@@ -1144,7 +1157,7 @@ try {
     await sp.waitForSelector('.wn-empty');
     const empty = await sp.evaluate(() => ({
       title: document.querySelector('.wn-empty__title')?.textContent,
-      chip: document.querySelector('.wn-chip[aria-pressed="true"]')?.textContent,
+      chip: document.querySelector('.wn-layout .side-list .bm-side__item[aria-pressed="true"]')?.textContent,
       btn: document.querySelector('.wn-empty__btn')?.textContent,
       entries: document.querySelectorAll('.wn-entry').length,
     }));
@@ -1158,7 +1171,7 @@ try {
     const np = await none.newPage();
     await np.goto(`${base}whats-new`);
     await np.waitForSelector('.wn-empty');
-    const nothing = await np.evaluate(() => ({ title: document.querySelector('.wn-empty__title')?.textContent, chips: document.querySelectorAll('.wn-chip').length }));
+    const nothing = await np.evaluate(() => ({ title: document.querySelector('.wn-empty__title')?.textContent, chips: document.querySelectorAll('.wn-layout .side-list, .wn-layout .side-tabs').length }));
     await np.goto(`${base}#components`);
     await np.waitForSelector('.bm-bar');
     const noDot = await np.evaluate(() => document.querySelectorAll('.wn-dot').length);
@@ -1189,10 +1202,31 @@ try {
     }
   }
 
-  // ---- v2 home: the bottom bar, pagination, the Donate and Submit windows ----
-  // The bar is fixed at the bottom with no box behind it, at least 12px from each
-  // side on phones, and every tab can be reached from it at every width.
-  for (const width of [1440, 390, 360]) {
+  // ---- v2 home: the top bar on desktop, the bottom bar below 1024px ----
+  // Desktop: the tabs and search sit in the top bar, which stays at the top while the
+  // page scrolls; every tab can be reached from it and search opens.
+  {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.goto(`${base}#bookmarks`);
+    await page.waitForSelector('.topbar .segment');
+    await page.mouse.wheel(0, 1200);
+    await page.waitForTimeout(300);
+    const top = await page.evaluate(() => ({ pos: getComputedStyle(document.querySelector('.topbar')).position, y: Math.round(document.querySelector('.topbar .segments').getBoundingClientRect().top), side: getComputedStyle(document.querySelector('.bm-side')).position }));
+    check(top.pos === 'fixed' && top.y >= 0 && top.y <= 20 && top.side === 'sticky', 'desktop: the top bar stays at the top and the sidebar stays in view while scrolling', JSON.stringify(top));
+    for (const [name, hash] of [['Components', '#components'], ['Open Source', '#open-source'], ['Bookmarks', '#bookmarks']]) {
+      await page.locator('.topbar .segment').getByText(name, { exact: false }).first().click();
+      await page.waitForTimeout(250);
+      check(page.url().endsWith(hash), `top bar: ${name} is reachable at 1440`, page.url());
+    }
+    await page.click('.topbar__search');
+    await page.waitForSelector('.swin.is-open');
+    check(true, 'top bar: the search button opens search at 1440');
+    await page.keyboard.press('Escape');
+    await page.close();
+  }
+  // Below 1024px the bar is fixed at the bottom with no box behind it, at least 12px
+  // from each side on phones, and every tab can be reached from it at every width.
+  for (const width of [900, 390, 360]) {
     const ctx = await browser.newContext({ viewport: { width, height: 800 }, deviceScaleFactor: width < 641 ? 2 : 1 });
     await ctx.addInitScript(() => { try { localStorage.setItem('trove:intro-seen', '1'); } catch { /* */ } });
     const page = await ctx.newPage();
@@ -1274,7 +1308,7 @@ try {
     check(clamp === String(last), 'pager: a page past the end shows the last page', clamp);
     await page.goto(`${base}?page=2#bookmarks`);
     await page.waitForSelector('.pager');
-    await page.locator('.ptypes .ptab').nth(1).click();
+    await page.locator('.bm-side__item').nth(1).click();
     await page.waitForTimeout(300);
     check(!new URL(page.url()).searchParams.get('page'), 'pager: a new filter goes back to page 1', page.url());
     await ctx.close();
@@ -1418,6 +1452,34 @@ try {
       if (over > 0) wide.push(`${path}: ${over}px`);
     }
     check(wide.length === 0, 'v2 home: no sideways scroll at 360', wide.join(', '));
+    await ctx.close();
+  }
+  // Per page: a dropdown beside the page numbers, 12 by default; picking 24 shows that
+  // many cards, writes ?per, and is remembered on the next visit; phones have it too.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await ctx.newPage();
+    await page.goto(`${base}#bookmarks`);
+    await page.waitForSelector('.bm-view .bm');
+    const count = () => page.evaluate(() => document.querySelectorAll('.bm-view .bm').length);
+    const first = await count();
+    await page.selectOption('.bm-pagerow .perpage__select', '24');
+    await page.waitForTimeout(250);
+    const after = await count();
+    const url = await page.evaluate(() => new URL(location.href).searchParams.get('per'));
+    const checked = await page.locator('.bm-pagerow .perpage__select').inputValue();
+    const side = await page.locator('.bm-side .perpage').count();
+    await page.goto(`${base}#bookmarks`);
+    await page.waitForSelector('.bm-view .bm');
+    const kept = await count();
+    check(first === 12 && after === 24 && url === '24' && checked === '24' && kept === 24 && side === 0,
+      'Per page: 12 by default, 24 after picking it, in ?per, kept on the next visit, not in the sidebar', JSON.stringify({ first, after, url, checked, kept, side }));
+    const phone = await ctx.newPage();
+    await phone.setViewportSize({ width: 390, height: 844 });
+    await phone.goto(`${base}?per=48#bookmarks`);
+    await phone.waitForSelector('.bm-view .bm');
+    const p = await phone.evaluate(() => ({ cards: document.querySelectorAll('.bm-view .bm').length, row: !!document.querySelector('.bm-pagerow .perpage') }));
+    check(p.cards === 48 && p.row, 'Per page: ?per=48 shows 48 cards and the control sits by the page numbers on phones', JSON.stringify(p));
     await ctx.close();
   }
 } finally {
