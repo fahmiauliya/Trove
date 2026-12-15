@@ -169,6 +169,12 @@ body.is-v2 .soon__text,
   display: none;
 }
 
+/* The tabs always fit in the desktop top bar, so the track doesn't scroll and
+   doesn't clip: the raised tab's shadow shows in full. */
+.topbar .segments__track {
+  overflow: visible;
+}
+
 .topbar .segments__thumb {
   top: calc(50% - 14px);
   height: 28px;
