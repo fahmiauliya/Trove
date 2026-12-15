@@ -491,7 +491,7 @@ export default function App() {
         )}
       </main>
 
-      {!isCanvas && <Footer className={isTree(tab) ? 'footer--with-sidebar' : ''}/>}
+      {!isCanvas && <Footer className={!locked && (isTree(tab) || tab.id === 'components' || tab.id === 'open-source') ? 'footer--with-sidebar' : ''} />}
 
       <BottomBar activeTab={tab.id} onSelectTab={selectTab} />
 

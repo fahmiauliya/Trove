@@ -479,8 +479,11 @@ body.is-v2 .soon__text,
 
 /* Filters and Most recent: plain text with an icon, no button (Figma Screen · Top). */
 .bm-view .bm-tbtn,
+.components .bm-tbtn,
 .bm-view .bm-tbtn:hover,
-.bm-view .bm-tbtn[aria-expanded='true'] {
+.components .bm-tbtn:hover,
+.bm-view .bm-tbtn[aria-expanded='true'],
+.components .bm-tbtn[aria-expanded='true'] {
   height: 28px;
   background: none;
   box-shadow: none;
@@ -488,18 +491,22 @@ body.is-v2 .soon__text,
   line-height: var(--lh);
 }
 
-.bm-view .bm-tools {
+.bm-view .bm-tools,
+.components .bm-tools {
   gap: 40px;
 }
 
-.bm-view .bm-tbtn {
+.bm-view .bm-tbtn,
+.components .bm-tbtn {
   padding: 0;
   gap: var(--space-2);
   color: var(--text);
 }
 
 .bm-view .bm-tbtn:hover,
-.bm-view .bm-tbtn[aria-expanded='true'] {
+.components .bm-tbtn:hover,
+.bm-view .bm-tbtn[aria-expanded='true'],
+.components .bm-tbtn[aria-expanded='true'] {
   background: none;
   color: var(--muted);
 }
@@ -829,4 +836,223 @@ body.is-v2 .soon__text,
     grid-column: 1;
     justify-self: center;
   }
+}
+
+/* ---------- Components and Open Source: sidebar layout (Figma) ---------- */
+
+/* The tags / categories: the sidebar on desktop, a row of tabs below 1024px. */
+.side-tabs {
+  margin: 0 calc(-1 * var(--gutter)) var(--space-4);
+  padding: 0 var(--gutter);
+}
+
+@media (min-width: 1024px) {
+  .side-tabs {
+    display: none;
+  }
+}
+
+/* Components tiles (Figma "Component card"): 16px corners, the two pills 4px
+   from the edges like the Bookmark name pill. Light pills on light media, dark
+   pills (the Primary button look) on dark media; the right pill is the logo only. */
+.ftile {
+  border-radius: var(--radius-16, 16px);
+}
+
+.ftile__foot {
+  right: 4px;
+  bottom: 4px;
+  left: 4px;
+  gap: 4px;
+}
+
+.ftile__chip,
+.ftile__chip:hover {
+  gap: 5px;
+  max-width: calc(100% - 30px);
+  height: 22px;
+  padding: 0 8px 0 3px;
+  background: var(--pill-white);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: var(--fx-raised-pill);
+  color: var(--text);
+  font-size: var(--text-md);
+  line-height: var(--lh);
+  text-shadow: var(--fx-text-lift);
+}
+
+.ftile__chip:hover {
+  background: #fff;
+}
+
+.ftile__avatar,
+.ftile__logo,
+.ftile__chip .site-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.ftile__logo,
+.ftile__chip .site-icon {
+  border-radius: 50%;
+}
+
+.ftile__initial {
+  font-size: var(--text-2xs);
+}
+
+.ftile__brand,
+.ftile__brand:hover {
+  justify-content: center;
+  width: 22px;
+  padding: 0;
+}
+
+.ftile.is-dark .ftile__chip,
+.ftile.is-dark .ftile__chip:hover,
+.ftile.is-dark .ftile__new {
+  background: linear-gradient(180deg, #2e2e2e 0%, #0a0a0a 100%);
+  box-shadow: var(--fx-raised-dark);
+  color: #fff;
+  text-shadow: none;
+}
+
+.ftile.is-dark .ftile__chip:hover {
+  background: linear-gradient(180deg, #3a3a3a 0%, #141414 100%);
+}
+
+/* Open Source (Figma "Open Source · List"): sections of simple rows, 4 per row on
+   desktop: a 52×32 cover, the name and one line of description. */
+.os-section,
+.os-section + .os-section {
+  margin-top: 32px;
+}
+
+.os-section__head {
+  justify-content: flex-start;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+  padding-left: 10px;
+}
+
+.os-section__head h3 {
+  color: var(--muted);
+}
+
+.os-section__count {
+  font-size: var(--text-md);
+}
+
+.os-list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px 12px;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+}
+
+.os-row,
+.os-row:first-child {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 10px;
+  border: 0;
+  border-radius: var(--radius-6, 6px);
+}
+
+.os-row:hover {
+  background: var(--surface);
+}
+
+.os-row__pic {
+  flex: none;
+  width: 52px;
+  height: 32px;
+  border-radius: 4px;
+}
+
+.os-row__pic::after {
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1);
+}
+
+.os-row__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.os-row__name,
+.os-row__desc {
+  display: block;
+  overflow: hidden;
+  font-size: var(--text-md);
+  line-height: var(--lh);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.os-row__name {
+  color: var(--text);
+}
+
+.os-row__desc {
+  margin-top: 0;
+  color: var(--muted);
+}
+
+.os-row__go,
+.os-row:hover .os-row__go,
+.os-row:focus-visible .os-row__go {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 20px;
+  height: 20px;
+  background: none;
+  color: var(--faint);
+  opacity: 0;
+}
+
+.os-row:hover .os-row__go,
+.os-row:focus-visible .os-row__go {
+  opacity: 1;
+}
+
+@media (min-width: 641px) and (max-width: 1023px) {
+  .os-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .os-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .os-row,
+  .os-row:first-child {
+    padding: 10px 0;
+  }
+
+  .os-row__pic {
+    width: 52px;
+    height: 32px;
+  }
+
+  .os-section__head {
+    padding-left: 0;
+  }
+}
+
+/* The page's name over the list is a quiet label, like "Folders" on Bookmarks. */
+.side-layout .tab-head__title {
+  color: var(--muted);
+}
+
+.side-layout .bm-count {
+  color: var(--faint);
 }

@@ -621,65 +621,47 @@ try {
     await ctx.close();
   }
 
-  // Open Source: the Thumbnails / List switch remembers the choice.
+  // Open Source (Figma "Open Source · List"): categories in the sidebar, sections of
+  // simple rows, 4 per row at 1440, each a 52×32 cover, the name and one line.
   {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage();
     await page.goto(`${base}#open-source`);
-    await page.waitForSelector('.os-grid');
-    check((await page.locator('.os-list').count()) === 0, 'Open Source: Thumbnails by default');
-    // A card alone in its row keeps the column's width, on the left.
-    const lone = await page.evaluate(() => {
-      const cards = [...document.querySelectorAll('.os-section')[0].querySelectorAll('.os-card')].map((c) => c.getBoundingClientRect());
-      const last = cards[cards.length - 1];
-      return { w: Math.abs(last.width - cards[0].width) < 1, left: Math.abs(last.left - cards[0].left) < 1, alone: last.top > cards[0].top };
+    await page.waitForSelector('.os-list .os-row');
+    const r = await page.evaluate(() => {
+      const rows = [...document.querySelectorAll('.os-section')[0].querySelectorAll('.os-row')].map((c) => c.getBoundingClientRect());
+      const pic = document.querySelector('.os-row__pic').getBoundingClientRect();
+      const desc = document.querySelector('.os-row__desc');
+      return {
+        perRow: rows.filter((b) => Math.abs(b.top - rows[0].top) < 1).length,
+        pic: [Math.round(pic.width), Math.round(pic.height)],
+        oneLine: getComputedStyle(desc).whiteSpace === 'nowrap' && getComputedStyle(desc).textOverflow === 'ellipsis',
+        side: document.querySelectorAll('.side-list .bm-side__item').length,
+        tabs: getComputedStyle(document.querySelector('.side-tabs')).display,
+      };
     });
-    check(lone.w && lone.left && lone.alone, 'Open Source: a card alone in its row keeps its width, on the left', JSON.stringify(lone));
-    await page.click('.os-switch [aria-label="List"]');
-    await page.waitForSelector('.os-list');
-    check((await page.evaluate(() => localStorage.getItem('trove:os-view'))) === 'list', 'Open Source: List is saved');
-    await page.reload();
-    await page.waitForSelector('.os-section');
-    check((await page.locator('.os-list').count()) > 0 && (await page.getAttribute('.os-switch [aria-label="List"]', 'aria-checked')) === 'true', 'Open Source: List is still on after a reload');
-    await page.click('.os-switch [aria-label="Thumbnails"]');
-    await page.reload();
-    await page.waitForSelector('.os-section');
-    check((await page.locator('.os-grid').count()) > 0, 'Open Source: Thumbnails is remembered too');
-    await page.click('.bm-pill >> text=Icons');
-    check((await page.locator('.os-section').count()) === 1 && (await page.textContent('.os-section h3')) === 'Icons', 'Open Source: a category pill shows only that section');
+    check(r.perRow === 4 && r.pic[0] === 52 && r.pic[1] === 32 && r.oneLine && r.side >= 3 && r.tabs === 'none', 'Open Source: 4 rows across, 52×32 covers, one-line descriptions, categories in the sidebar', JSON.stringify(r));
+    await page.click('.side-list .bm-side__item >> text=Icons');
+    check((await page.locator('.os-section').count()) === 1 && (await page.textContent('.os-section h3')) === 'Icons', 'Open Source: a category in the sidebar shows only that section');
+    await page.click('.side-list .bm-side__item >> text=All');
+    check((await page.locator('.os-section').count()) > 1, 'Open Source: All shows every section again');
     await ctx.close();
-    // Storage that throws: the page still shows, and the switch still works.
-    const ctx2 = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-    const p2 = await ctx2.newPage();
-    const errors = [];
-    p2.on('pageerror', (e) => errors.push(String(e)));
-    await p2.addInitScript(() => {
-      Storage.prototype.getItem = () => { throw new Error('blocked'); };
-      Storage.prototype.setItem = () => { throw new Error('blocked'); };
-    });
-    await p2.goto(`${base}#open-source`);
-    await p2.waitForSelector('.os-grid');
-    await p2.click('.os-switch [aria-label="List"]');
-    await p2.waitForSelector('.os-list');
-    check(errors.length === 0, 'Open Source: blocked storage breaks nothing', errors.join(' | '));
-    await ctx2.close();
   }
   for (const width of [360, 390]) {
     const ctx = await browser.newContext({ viewport: { width, height: 800 }, isMobile: true, hasTouch: true });
     const page = await ctx.newPage();
-    await page.addInitScript(() => localStorage.setItem('trove:os-view', 'list'));
     await page.goto(`${base}#open-source`);
     await page.waitForSelector('.os-list');
     const r = await page.evaluate(() => ({
-      labels: [...document.querySelectorAll('.os-switch__label')].every((l) => getComputedStyle(l).display === 'none'),
-      tags: [...document.querySelectorAll('.os-row__tags')].every((l) => getComputedStyle(l).display === 'none'),
+      tabs: getComputedStyle(document.querySelector('.side-tabs')).display !== 'none',
+      side: getComputedStyle(document.querySelector('.side-list')).display === 'none',
       wide: document.documentElement.scrollWidth <= innerWidth,
     }));
-    check(r.labels && r.tags && r.wide, `phone: the switch shows icons only and the list drops tags, at ${width}`, JSON.stringify(r));
+    check(r.tabs && r.side && r.wide, `phone: Open Source categories as a row of tabs, no sideways scroll, at ${width}`, JSON.stringify(r));
     await ctx.close();
   }
 
-  // Components: balanced columns, chips 12px from the edges, never past the tile.
+  // Components: balanced columns, pills 4px from the edges, never past the tile; the right one is the logo only.
   for (const width of [1440, 1024, 768]) {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     await page.goto(`${base}#components`);
@@ -694,14 +676,14 @@ try {
         cols.set(Math.round(b.left), Math.max(cols.get(Math.round(b.left)) || 0, b.bottom));
         const who = t.querySelector('.ftile__who').getBoundingClientRect();
         const brand = t.querySelector('.ftile__brand').getBoundingClientRect();
-        const ok = (v) => Math.abs(v - 12) < 0.6;
-        if (!ok(who.left - b.left) || !ok(b.right - brand.right) || !ok(b.bottom - who.bottom) || !ok(b.bottom - brand.bottom) || who.right > brand.left) chips = false;
+        const ok = (v) => Math.abs(v - 4) < 0.6;
+        if (!ok(who.left - b.left) || !ok(b.right - brand.right) || !ok(b.bottom - who.bottom) || !ok(b.bottom - brand.bottom) || who.right > brand.left || Math.round(brand.width) !== 22 || t.querySelector('.ftile__brand .ftile__chip-text')) chips = false;
       }
       const ends = [...cols.values()];
       const tallest = Math.max(...tiles.map((t) => t.getBoundingClientRect().height));
       return { spread: Math.round(Math.max(...ends) - Math.min(...ends)), tallest: Math.round(tallest), chips };
     });
-    check(r.spread <= r.tallest && r.chips, `Components: columns within one tile of each other, chips 12px in, at ${width}`, JSON.stringify(r));
+    check(r.spread <= r.tallest && r.chips, `Components: columns within one tile of each other, pills 4px in, logo-only on the right, at ${width}`, JSON.stringify(r));
     await page.close();
   }
 
@@ -1007,18 +989,18 @@ try {
     await blocked.close();
   }
 
-  // The intro (and the footer) start at the grid's left edge on every tab (Bookmarks has no intro).
-  for (const [hash, grid] of [['#bookmarks', '.bm-bar'], ['#open-source', '.bm-bar'], ['#components', '.bm-bar']]) {
+  // The intro (and the footer) start at the layout's left edge on every tab (Bookmarks has no intro).
+  for (const [hash, grid] of [['#bookmarks', '.bm-bar'], ['#open-source', '.bm-layout'], ['#components', '.bm-layout']]) {
     const page = await browser.newPage({ viewport: { width: 1920, height: 900 } });
     await page.goto(`${base}${hash}`);
     await page.waitForSelector(grid);
     const r = await page.evaluate((sel) => ({
       intro: document.querySelector('.intro__title')?.getBoundingClientRect().left ?? document.querySelector(sel).getBoundingClientRect().left,
-      // On Bookmarks the footer sits in the sidebar (desktop), so there is none under the grid.
+      // With a sidebar (Bookmarks, Components, Open Source) the footer sits in it on desktop, so there is none under the grid.
       footer: document.querySelector('.footer__meta').getClientRects().length ? document.querySelector('.footer__meta').getBoundingClientRect().left : null,
       grid: document.querySelector(sel).getBoundingClientRect().left,
     }), grid);
-    check(Math.abs(r.intro - r.grid) < 1 && (r.footer === null ? hash === '#bookmarks' : Math.abs(r.footer - r.grid) < 1), `intro and footer line up with the grid on ${hash} at 1920`, JSON.stringify(r));
+    check(Math.abs(r.intro - r.grid) < 1 && (r.footer === null || Math.abs(r.footer - r.grid) < 1), `intro and footer line up with the grid on ${hash} at 1920`, JSON.stringify(r));
     await page.close();
   }
 
