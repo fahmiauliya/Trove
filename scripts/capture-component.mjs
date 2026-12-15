@@ -2,7 +2,7 @@
 // video (or a still) of the element on the page's own background, inside a
 // stage of a fixed ratio. Writes public/components/<slug>.mp4 (H.264, no
 // audio) plus <slug>.webp (the first frame, used as the poster) and prints the
-// `media` line to paste into src/data/references.js.
+// `media` line to paste into the item in src/data/components.json.
 //
 //   npm run component -- --url https://orbkit.zzzzshawn.cloud --selector canvas --out orbkit
 //

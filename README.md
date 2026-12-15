@@ -15,7 +15,7 @@ Open http://localhost:5194/. To make a production build: `npm run build` (output
 
 ## Add or change content
 
-Everything lives in `src/data/references.js`, except the Bookmarks tree, which lives in `src/data/bookmarks.json` (same shape, in JSON, so the bookmark extension can commit to it). The comment at the top of `references.js` shows the shape.
+Everything lives in `src/data/references.js`, except the Bookmarks tree (`src/data/bookmarks.json`), the Components sections (`src/data/components.json`) and the Open Source sections (`src/data/open-source.json`). Those three are JSON in the same shape, so the bookmark extension and the Trove Mac app can commit to them. The comment at the top of `references.js` shows the shape.
 
 - **Add a picture to the Visuals board:** drop a WebP (up to 1200px wide) in `public/visuals/` and list it in the section's `images` with a stable `id`, its `w`/`h` and an `alt` line.
 - **Add a reference** (Components, Open Source, Visuals): find the tab and section, then add a line like
@@ -50,7 +50,7 @@ A timeline of what changed, newest first, with chips for All, Bookmarks, Compone
 ```
 
 - `kind`: `bookmarks`, `components`, `open-source` or `site`. `date`: the day it went live on `main`.
-- Pictures, one of: `bookmarks` (bookmark ids from `bookmarks.json`; their names and pictures come from the data), `components` (component names as in `references.js`), or `pictures: [{ "src": "/whats-new/x.webp", "w": 960, "h": 600, "alt": "…" }]` for screenshots. Screenshots of Trove are 960 × 600 WebP at quality 70 in `public/whats-new/`; `node scripts/whats-new-shots.mjs` retakes them (add a new one to its list). Phones get a 720px copy, like the other pictures.
+- Pictures, one of: `bookmarks` (bookmark ids from `bookmarks.json`; their names and pictures come from the data), `components` (component names as in `components.json`), or `pictures: [{ "src": "/whats-new/x.webp", "w": 960, "h": 600, "alt": "…" }]` for screenshots. Screenshots of Trove are 960 × 600 WebP at quality 70 in `public/whats-new/`; `node scripts/whats-new-shots.mjs` retakes them (add a new one to its list). Phones get a 720px copy, like the other pictures.
 - `link` (optional): `to` is a tab hash (`#components`, `#open-source`, …), or `"action": "search"` to open search.
 - `npm test` checks every entry: unique id, real date and kind, and that its bookmarks, components and pictures exist.
 
@@ -234,8 +234,10 @@ trove/
   src/
     App.jsx                 state, hash routing, keyboard shortcuts
     styles.css              all styles (colors, type sizes and spacing scale at the top)
-    data/references.js      all content except the Bookmarks tree
-    data/bookmarks.json     the Bookmarks tree (written by the extension)
+    data/references.js      tabs and Visuals; imports the JSON below
+    data/bookmarks.json     Bookmarks tree (written by the extension and the Mac app)
+    data/components.json    Components sections
+    data/open-source.json   Open Source sections
     lib/references.js       helpers (slug, search, random, counts)
     lib/platform.js         ⌘ vs Ctrl labels
     lib/nearView.js         loads a picture when its card comes near the screen
