@@ -1338,14 +1338,5 @@
     "edge": "#060508",
     "pageType": "landing",
     "added": "2026-12-15"
-  },
-  {
-    "type": "bookmark",
-    "id": "bookmarks",
-    "name": "Bookmarks",
-    "url": "https://trove-collection.vercel.app",
-    "edge": "#ffffff",
-    "pageType": "landing",
-    "added": "2026-12-15"
   }
 ]
