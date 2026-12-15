@@ -1311,5 +1311,14 @@
     "edge": "#dedbe1",
     "pageType": "landing",
     "added": "2026-12-15"
+  },
+  {
+    "type": "bookmark",
+    "id": "google-translate",
+    "name": "Google Translate",
+    "url": "https://translate.google.com/?sl=en&tl=id&text=Product+Designer+%2F+Engineer&op=translate",
+    "edge": "#ffffff",
+    "pageType": "landing",
+    "added": "2026-12-15"
   }
 ]
