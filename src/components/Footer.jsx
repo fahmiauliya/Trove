@@ -5,10 +5,10 @@ import WhatsNewLink from './WhatsNewLink.jsx';
 // The footer (Figma "Footer/Desktop"): a hairline across the grid, "© year Trove ·
 // What's new" on the left and the social links on the right. The social links are
 // hidden until SHOW_SOCIALS is true (src/data/references.js); the row keeps its place.
-export default function Footer() {
+export default function Footer({ className = '' }) {
   const year = new Date().getFullYear();
   return (
-    <footer className="footer container--wide">
+    <footer className={`footer container--wide${className ? ` ${className}` : ''}`}>
       <div className="footer__inner">
         <div className="footer__row">
           <p className="footer__meta">

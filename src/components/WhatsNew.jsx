@@ -1,3 +1,4 @@
+import { BackButton } from './TopBar.jsx';
 import { useEffect } from 'react';
 import { useSearch } from './Search.jsx';
 import { modLabel } from '../lib/platform.js';
@@ -230,10 +231,15 @@ function One({ id }) {
   );
 }
 
-export default function WhatsNew({ id, kind }) {
+export default function WhatsNew({ id, kind, back = null }) {
   // Opening the page (the list or one entry) clears the dot on the What's new links.
   useEffect(() => {
     markSeen();
   }, []);
-  return <main className="wn container--wide">{id ? <One key={id} id={id} /> : <List kind={kind} />}</main>;
+  return (
+    <main className="wn container--wide">
+      {back && <BackButton back={back} className="page-back" />}
+      {id ? <One key={id} id={id} /> : <List kind={kind} />}
+    </main>
+  );
 }

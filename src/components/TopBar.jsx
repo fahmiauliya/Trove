@@ -1,48 +1,73 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import TroveOrb from './TroveOrb.jsx';
-import { V2ChevronLeft } from './V2Icons.jsx';
+import { V2ChevronLeft, V2SearchIcon } from './V2Icons.jsx';
+import Tabs from './Tabs.jsx';
+import { useSearch } from './Search.jsx';
+import { modLabel, useDesktop } from '../lib/platform.js';
 import { PAGE_TYPES } from '../lib/bookmarkFilters.js';
 
-// The top row of the v2 tab pages (Figma "Nav/Desktop categories"): the Trove mark on
-// the left, the page types in the middle (Bookmarks only) and Donate + Submit on the
-// right. It sits in the page and scrolls away; the tabs live in the bottom bar.
-// On phones the page types drop to their own row under it, scrolling sideways.
-// Pages under a tab (a bookmark, What's new, a missing page) pass `back` instead:
-// { href, onClick, label } shows a Back button (Figma "Bookmark page v2" header) in
-// place of the mark. A plain click runs onClick; cmd/ctrl-click opens href as usual.
-export default function TopBar({ onLogo, onDonate, onSubmit, back = null, className = '', children = null }) {
-  const [hover, setHover] = useState(false);
+// The top row of every page (Figma "Nav/Desktop top bar"): the Trove mark on the
+// left, the main tabs and search in the middle, Donate + Submit on the right. On
+// desktop (1024px and up) it stays at the top while the page scrolls and the tabs
+// live here; below that the tabs float at the bottom (BottomBar) and the middle shows
+// `children` instead (the page types on Bookmarks), which on phones drop to their own
+// row under it.
+// Pages under a tab (a bookmark, What's new, a missing page) pass `back`:
+// { href, onClick, label }. Below 1024px it shows a Back button in place of the mark;
+// on desktop the mark stays and the page shows its own Back (BackButton) at the top of
+// its column. A plain click runs onClick; cmd/ctrl-click opens href as usual.
+export function BackButton({ back, className = '' }) {
   return (
-    <div className={`topbar container--v2${children ? ' has-center' : ''}${className ? ` ${className}` : ''}`}>
+    <a
+      className={`v2-btn v2-btn--glass${className ? ` ${className}` : ''}${back.className ? ` ${back.className}` : ''}`}
+      href={back.href}
+      onClick={(e) => {
+        if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !back.onClick) return;
+        e.preventDefault();
+        back.onClick(e);
+      }}
+    >
+      <V2ChevronLeft />
+      {back.label || 'Back'}
+    </a>
+  );
+}
+
+export default function TopBar({ onLogo, onDonate, onSubmit, activeTab = null, onSelectTab, back = null, className = '', children = null }) {
+  const [hover, setHover] = useState(false);
+  const search = useSearch();
+  const shortcut = modLabel('K');
+  const desktop = useDesktop();
+  return (
+    <div className={`topbar container--v2${children ? ' has-center' : ''}${back ? ' has-back' : ''}${className ? ` ${className}` : ''}`}>
       <div className="topbar__left">
-        {back ? (
-          <a
-            className={`v2-btn v2-btn--glass topbar__back${back.className ? ` ${back.className}` : ''}`}
-            href={back.href}
-            onClick={(e) => {
-              if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !back.onClick) return;
-              e.preventDefault();
-              back.onClick(e);
-            }}
-          >
-            <V2ChevronLeft />
-            {back.label || 'Back'}
-          </a>
-        ) : (
+        {back && <BackButton back={back} className="topbar__back" />}
         <button
           type="button"
           className="v2-iconbtn topbar__logo"
-          onClick={onLogo}
+          onClick={onLogo || (() => onSelectTab?.('bookmarks'))}
           onPointerEnter={() => setHover(true)}
           onPointerLeave={() => setHover(false)}
           aria-label="Trove, go to the first tab"
           title="Trove"
         >
-          <TroveOrb size={20} state={hover ? 'hover' : 'idle'} tone="dark" />
+          <TroveOrb size={18} state={hover ? 'hover' : 'idle'} tone="dark" />
         </button>
+      </div>
+      {(children || (onSelectTab && desktop)) && (
+      <div className="topbar__center">
+        {children && <div className="topbar__types">{children}</div>}
+        {onSelectTab && desktop && (
+          <div className="topbar__nav">
+            <span className="topbar__spacer" aria-hidden="true" />
+            <Tabs activeTab={activeTab} onSelectTab={onSelectTab} />
+            <button type="button" className="v2-iconbtn topbar__search" onClick={search?.openSearch} aria-label={`Search (${shortcut})`} title={`Search  ${shortcut}`}>
+              <V2SearchIcon />
+            </button>
+          </div>
         )}
       </div>
-      {children && <div className="topbar__center">{children}</div>}
+      )}
       <div className="topbar__right">
         <button type="button" className="v2-btn v2-btn--glass" onClick={onDonate} aria-haspopup="dialog">
           Donate

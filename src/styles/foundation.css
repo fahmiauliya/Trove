@@ -1,0 +1,723 @@
+/* ============================================================
+   Trove · Figma foundation pass (December 2026).
+   Follows the Trove Figma file: "🧩 Design system · Foundation" (Text/UI 12/18,
+   grays, radius) and "🚧 Ongoing · Bookmarks" (Nav/Desktop top bar, Sidebar/Page
+   types + Footer/Sidebar, 4 columns of 4:3 tiles, the bookmark page).
+   Loaded after v2.css, so equal selectors here win.
+   ============================================================ */
+
+:root {
+  /* Figma "Special/*" effects. */
+  --fx-raised-pill: 0 1px 2px -1px rgba(0, 0, 0, 0.15), 0 0.5px 1px 0.5px rgba(0, 0, 0, 0.1), 0 0 1px rgba(0, 0, 0, 0.25);
+  --fx-raised-glass: inset 0 1px 1px rgba(255, 255, 255, 0.85), inset 0 -1px 1px rgba(17, 17, 17, 0.05), 0 0 0 0.5px rgba(17, 17, 17, 0.08), 0 1px 3px rgba(17, 17, 17, 0.06);
+  --fx-raised-dark: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 2px -1px rgba(0, 0, 0, 0.15), 0 1px 1px rgba(0, 0, 0, 0.1);
+  --fx-inset-track: inset 0 1px 2px rgba(17, 17, 17, 0.07), inset 0 0 0.5px 0.5px rgba(17, 17, 17, 0.04);
+  --fx-text-lift: 0 1px 2px rgba(17, 17, 17, 0.18);
+  --pill-white: linear-gradient(180deg, #ffffff 0%, #f3f3f3 100%);
+  --v2-raised: var(--fx-raised-pill);
+  --v2-glass-shadow: var(--fx-raised-glass);
+  --v2-track: var(--fx-inset-track);
+  --v2-white: var(--pill-white);
+  --v2-error: #e51d31;
+  --side-w: 200px;
+}
+
+/* ---------- Text: Text/UI everywhere, titles 24/32, all Regular ---------- */
+
+h1,
+h2,
+h3 {
+  font-weight: 400;
+  line-height: var(--lh);
+}
+
+.bp-name h1,
+.wn-head h1,
+.wn-one__title {
+  font-size: var(--text-title);
+  font-weight: 400;
+  line-height: var(--lh-title);
+}
+
+.wn-head p,
+body.is-v2 .soon__title,
+body.is-v2 .soon__text,
+.win__title,
+.win__text,
+.bm-empty2 h2,
+.bm-empty2 p {
+  font-size: var(--text-md);
+  line-height: var(--lh);
+}
+
+.win__title,
+.bm-empty2 h2 {
+  color: var(--text);
+}
+
+.win__text,
+.bm-empty2 p {
+  color: var(--muted);
+}
+
+@media (max-width: 640px) {
+  .wn-head h1,
+  .wn-one__title {
+    font-size: 20px;
+    line-height: 28px;
+  }
+
+  /* 16px inputs keep phones from zooming in. */
+  .sq__input,
+  .win-field input,
+  .win-field textarea {
+    font-size: 16px;
+  }
+}
+
+/* ---------- Buttons (Figma "Button" Size=32: 28px tall, 12px sides) ---------- */
+
+.v2-btn {
+  height: 28px;
+  padding: 0 var(--space-3);
+  font-size: var(--text-md);
+  line-height: var(--lh);
+}
+
+.v2-btn--dark {
+  background: linear-gradient(180deg, #2e2e2e 0%, #0a0a0a 100%);
+  box-shadow: var(--fx-raised-dark);
+}
+
+.v2-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.v2-btn--glass {
+  box-shadow: var(--fx-raised-pill);
+}
+
+/* ---------- Top bar (Figma "Nav/Desktop top bar") ---------- */
+
+.topbar {
+  min-height: 44px;
+}
+
+.topbar__left {
+  gap: var(--space-2);
+}
+
+.topbar__logo {
+  width: 28px;
+  height: 28px;
+}
+
+.topbar__types {
+  display: flex;
+  flex: 1 1 auto;
+  justify-content: center;
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 640px) {
+  .topbar__types {
+    justify-content: flex-start;
+  }
+}
+
+.topbar__spacer {
+  flex: none;
+  width: 36px;
+}
+
+.topbar__nav {
+  display: none;
+  align-items: center;
+  gap: 10px;
+}
+
+.topbar__search {
+  width: 36px;
+  height: 36px;
+}
+
+.topbar__search svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* The page's own Back at the top of its column: desktop only. */
+.page-back {
+  display: none;
+  align-self: flex-start;
+}
+
+/* Tabs in a grey track (desktop) with the active one raised: 32px track, 28px tabs. */
+.topbar .segments {
+  height: 32px;
+  padding: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-hover);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: var(--fx-inset-track);
+}
+
+.topbar .segments::after {
+  display: none;
+}
+
+.topbar .segments__thumb {
+  top: calc(50% - 14px);
+  height: 28px;
+  background: var(--pill-white);
+  box-shadow: var(--fx-raised-pill);
+}
+
+.topbar .segment {
+  height: 28px;
+  padding: 0 14px;
+  font-size: var(--text-md);
+  line-height: var(--lh);
+  color: var(--text);
+}
+
+.topbar .segment.is-active {
+  text-shadow: var(--fx-text-lift);
+}
+
+.topbar .segment__count {
+  font-size: var(--text-2xs);
+  line-height: 10px;
+  opacity: 0.5;
+  color: var(--text);
+}
+
+.topbar .segment.is-locked {
+  gap: 5px;
+  color: var(--faint);
+}
+
+/* The bottom bar on tablets: the same grey track. Phones keep the glass one. */
+@media (min-width: 641px) {
+  .bbar .segments.glass {
+    height: 32px;
+    padding: 2px;
+    border-radius: var(--radius-pill);
+    background: var(--surface-hover);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: var(--fx-inset-track);
+  }
+
+  .bbar .segments__thumb {
+    top: calc(50% - 14px);
+    height: 28px;
+    background: var(--pill-white);
+    box-shadow: var(--fx-raised-pill);
+  }
+
+  .bbar .segment {
+    height: 28px;
+    padding: 0 14px;
+    font-size: var(--text-md);
+    line-height: var(--lh);
+    color: var(--text);
+  }
+
+  .bbar .segment.is-active {
+    text-shadow: var(--fx-text-lift);
+  }
+
+  .bbar .segment__count {
+    font-size: var(--text-2xs);
+    line-height: 10px;
+    opacity: 0.5;
+    color: var(--text);
+  }
+
+  .bbar .segment.is-locked {
+    gap: 5px;
+    color: var(--faint);
+  }
+}
+
+/* The page types track (tablets and phones). */
+.ptab {
+  font-size: var(--text-md);
+  line-height: var(--lh);
+}
+
+.ptab[aria-pressed='true'] {
+  background: var(--pill-white);
+  box-shadow: var(--fx-raised-pill);
+  text-shadow: var(--fx-text-lift);
+}
+
+
+/* ---------- Desktop shell: 1024px and up ---------- */
+
+@media (min-width: 1024px) {
+  /* The top bar stays at the top; only its buttons take the pointer. */
+  body.is-v2 {
+    padding-top: 104px;
+  }
+
+  body.is-v2 main,
+  body.is-v2 main.main--bookmarks {
+    margin-top: 0;
+  }
+
+  body.is-v2.is-canvas {
+    padding-top: 0;
+  }
+
+  .topbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 45;
+    grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
+    gap: var(--space-4);
+    min-height: 0;
+    padding-top: 12px;
+    pointer-events: none;
+  }
+
+  .topbar > * {
+    pointer-events: auto;
+  }
+
+  .topbar__left,
+  .topbar__right {
+    height: 36px;
+  }
+
+  .topbar__types {
+    display: none;
+  }
+
+  .topbar__nav {
+    display: flex;
+  }
+
+  .topbar__back {
+    display: none;
+  }
+
+  .page-back {
+    display: inline-flex;
+  }
+
+  /* The tabs live in the top bar; the bottom bar keeps only the search window. */
+  .bbar {
+    display: none;
+  }
+
+  /* Bookmarks: the page types and the footer in a 200px column on the left, the
+     grid in the rest (1160px at 1440). */
+  .bm-layout {
+    display: grid;
+    grid-template-columns: var(--side-w) minmax(0, 1fr);
+    gap: 40px;
+    align-items: start;
+  }
+
+  .bm-side {
+    position: sticky;
+    top: 104px;
+    max-height: calc(100vh - 104px);
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+
+  /* The footer sits in the sidebar instead. */
+  .footer.footer--with-sidebar {
+    display: none;
+  }
+
+  body.is-v2 main.main--bookmarks {
+    padding-bottom: 96px;
+  }
+}
+
+@media (max-width: 1023px) {
+  .bm-side {
+    display: none;
+  }
+
+  /* Back in the top bar in place of the mark. */
+  .topbar.has-back .topbar__logo {
+    display: none;
+  }
+}
+
+/* ---------- Sidebar (Figma "Sidebar/Page types" + "Footer/Sidebar") ---------- */
+
+.bm-side__inner {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: var(--space-4);
+}
+
+.bm-side__title {
+  padding: 7px 0 8px 10px;
+  font-size: var(--text-md);
+  line-height: var(--lh);
+  color: var(--muted);
+}
+
+.bm-side__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.bm-side__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  height: 32px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: var(--radius-6);
+  background: none;
+  font: inherit;
+  font-size: var(--text-md);
+  line-height: var(--lh);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease-out);
+}
+
+.bm-side__item:hover {
+  background: var(--surface);
+}
+
+.bm-side__item[aria-pressed='true'] {
+  background: var(--surface);
+}
+
+.bm-side__item:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+
+.bm-side__count {
+  color: var(--muted);
+}
+
+.bm-side__item.is-empty,
+.bm-side__item.is-empty .bm-side__count {
+  color: var(--faint);
+}
+
+.bm-side__foot {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 24px 10px 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.bm-side__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-md);
+  line-height: var(--lh);
+  color: var(--muted);
+}
+
+.bm-side__new {
+  color: var(--muted);
+}
+
+.bm-side__new:hover {
+  color: var(--text);
+}
+
+.bm-side__socials {
+  display: flex;
+  margin-left: -10px;
+}
+
+.bm-side__social {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: var(--muted);
+  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+}
+
+.bm-side__social:hover {
+  background: var(--surface);
+  color: var(--text);
+}
+
+/* ---------- Bookmarks list ---------- */
+
+.bm-label-row,
+.bm-view .bm-crumbs__part,
+.bm-count {
+  font-size: var(--text-md);
+  line-height: var(--lh);
+  color: var(--muted);
+}
+
+/* Filters and Most recent: ghost buttons, 28px. */
+.bm-view .bm-tbtn,
+.bm-view .bm-tbtn:hover,
+.bm-view .bm-tbtn[aria-expanded='true'] {
+  height: 28px;
+  background: none;
+  box-shadow: none;
+  font-size: var(--text-md);
+  line-height: var(--lh);
+}
+
+.bm-view .bm-tbtn:hover,
+.bm-view .bm-tbtn[aria-expanded='true'] {
+  background: var(--surface);
+}
+
+.bm-view .bm-tbtn svg {
+  color: var(--muted);
+}
+
+/* Folder cards (Figma "Folder card", Raised): 180 × 64, 6px corners. */
+.bm-view .bm-folders {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin-top: var(--space-3);
+}
+
+.bm-view .bm-folders > * {
+  flex: 0 0 auto;
+  min-width: 180px;
+  max-width: 280px;
+}
+
+.bm-view .bm-ftile {
+  height: 64px;
+  padding: 0 var(--space-4) 0 var(--space-3);
+  gap: var(--space-3);
+  border-radius: var(--radius-6);
+  background: var(--pill-white);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15), 0 1px 1px rgba(0, 0, 0, 0.1);
+}
+
+.bm-view .bm-ftile:hover {
+  background: var(--pill-white);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15), 0 2px 6px rgba(0, 0, 0, 0.12);
+}
+
+.bm-view .bm-ftile__art {
+  width: 48px;
+  height: 38px;
+}
+
+.bm-view .bm-ftile__name,
+.bm-view .bm-ftile__count {
+  display: block;
+  font-size: var(--text-md);
+  line-height: var(--lh);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bm-view .bm-ftile__name {
+  line-height: 20px;
+}
+
+.bm-view .bm-ftile__count {
+  color: var(--muted);
+}
+
+/* Tiles: 4:3 (272 × 204 at 1440), 16px corners. */
+.bm-view .bm-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-6) var(--space-5);
+  margin-top: var(--space-5);
+}
+
+.bm-view .bm,
+.bm-view .bm-pic {
+  border-radius: var(--radius-lg);
+}
+
+.bm-view .bm {
+  background: var(--surface);
+  box-shadow: var(--fx-raised-pill);
+}
+
+.bm-view .bm-pic {
+  aspect-ratio: 4 / 3;
+  background: var(--surface);
+}
+
+@media (hover: hover) {
+  .bm-view .bm:hover {
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15), 0 0 2px rgba(0, 0, 0, 0.2);
+  }
+}
+
+/* Name (Figma "Pill" Size=28): 22px, 8px sides; tags (Size=24): 24px. */
+.bm-view .bm__name {
+  font-size: var(--text-md);
+}
+
+.bm__name-text {
+  height: 22px;
+  padding: 0 var(--space-2);
+  font-size: var(--text-md);
+  line-height: 22px;
+  background: #f3f3f3;
+  box-shadow: var(--fx-raised-pill);
+  text-shadow: var(--fx-text-lift);
+}
+
+.bm-tag {
+  height: 24px;
+  min-width: 0;
+  padding: 0 var(--space-2);
+  font-size: var(--text-md);
+  line-height: 24px;
+  background: var(--pill-white);
+  box-shadow: var(--fx-raised-pill);
+  color: var(--muted);
+}
+
+.bm__visit {
+  width: 24px;
+  height: 24px;
+  background: var(--pill-white);
+  box-shadow: var(--fx-raised-pill);
+}
+
+.bm__visit svg {
+  width: 12px;
+  height: 12px;
+}
+
+.bm__see {
+  font-size: var(--text-md);
+  line-height: var(--lh);
+}
+
+/* Page numbers (Figma "Pagination"). */
+.pager__num,
+.pager__gap {
+  font-size: var(--text-md);
+  line-height: var(--lh);
+  color: var(--text);
+}
+
+.pager__num[aria-current='page'] {
+  background: var(--pill-white);
+  box-shadow: var(--fx-raised-pill);
+}
+
+.pager__step {
+  width: 32px;
+  height: 24px;
+  border-radius: var(--radius-pill);
+}
+
+.bm-empty2 {
+  background: var(--surface);
+}
+
+/* Narrower desktops: 3 tiles a row in the column beside the sidebar. */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .bm-view .bm-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Tablets: 2 a row, page types in the top bar. */
+@media (min-width: 641px) and (max-width: 1023px) {
+  .bm-view .bm-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .bm-view .bm-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bm-view .bm-pic {
+    aspect-ratio: 328 / 268;
+  }
+
+  .bm-view .bm-folders {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+
+  .bm-view .bm-folders > * {
+    min-width: 0;
+    max-width: none;
+  }
+
+  .bm-view .bm-ftile {
+    padding: 0 var(--space-3);
+  }
+}
+
+/* ---------- Footer (Figma "Footer/Desktop") ---------- */
+
+.footer__meta {
+  font-size: var(--text-md);
+  line-height: var(--lh);
+  color: var(--muted);
+}
+
+.footer__inner {
+  border-color: var(--line);
+}
+
+/* ---------- Bookmark page (Figma "Bookmark page v2") ---------- */
+
+.bp-sub,
+.bp-switch,
+.bp-chip {
+  font-size: var(--text-md);
+  line-height: var(--lh);
+}
+
+.bp-sub {
+  color: var(--muted);
+}
+
+.bp-switch {
+  color: var(--faint);
+}
+
+.bp-switch[aria-checked='true'] {
+  color: var(--text);
+}
+
+.bp-chip {
+  height: 24px;
+  padding: 0 var(--space-2);
+  background: var(--pill-white);
+  box-shadow: var(--fx-raised-pill);
+  color: var(--muted);
+}
