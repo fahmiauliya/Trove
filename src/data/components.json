@@ -253,6 +253,22 @@
           "bg": "#111111",
           "anchor": "top"
         }
+      },
+      {
+        "name": "(7) shaahid di X: \"A voice interface that actually feels alive\" / X",
+        "url": "https://x.com/shaah1d/status/2124483932624457902",
+        "description": "",
+        "tags": [
+          "Card"
+        ],
+        "added": "2026-12-15",
+        "media": {
+          "video": "/components/7-shaahid-di-x-a-voice-interface-that-actually-feels-alive-x.mp4",
+          "poster": "/components/7-shaahid-di-x-a-voice-interface-that-actually-feels-alive-x.webp",
+          "w": 800,
+          "h": 506,
+          "bg": "#000000"
+        }
       }
     ]
   }
