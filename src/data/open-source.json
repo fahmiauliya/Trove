@@ -58,6 +58,17 @@
           "GitHub"
         ],
         "image": "/open-source/vaul.webp"
+      },
+      {
+        "name": "hex",
+        "url": "https://github.com/anomalyco/hex",
+        "description": "Local voice dictation for mac, windows and linux",
+        "tags": [
+          "Rust",
+          "GitHub"
+        ],
+        "image": "/open-source/github-com-anomalyco-hex.webp",
+        "added": "2026-12-15"
       }
     ]
   },
