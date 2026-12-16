@@ -1347,5 +1347,14 @@
     "edge": "#ffffff",
     "pageType": "landing",
     "added": "2026-12-15"
+  },
+  {
+    "type": "bookmark",
+    "id": "fahmi-auliya",
+    "name": "Fahmi Auliya",
+    "url": "http://localhost:5202",
+    "edge": "#eae9e7",
+    "pageType": "landing",
+    "added": "2026-12-16"
   }
 ]
