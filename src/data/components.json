@@ -269,6 +269,22 @@
           "h": 506,
           "bg": "#000000"
         }
+      },
+      {
+        "name": "Fahmi Auliya",
+        "url": "https://fahmiauliya.com",
+        "description": "",
+        "tags": [
+          "Button"
+        ],
+        "added": "2026-12-16",
+        "media": {
+          "video": "/components/fahmi-auliya.mp4",
+          "poster": "/components/fahmi-auliya.webp",
+          "w": 800,
+          "h": 540,
+          "bg": "#ebeae8"
+        }
       }
     ]
   }
