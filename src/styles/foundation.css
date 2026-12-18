@@ -299,6 +299,34 @@ body.is-v2 .soon__text,
     pointer-events: auto;
   }
 
+  /* Progressive blur behind the fixed top bar: content scrolling under it blurs
+     more toward the top and fades into the page, instead of showing through. */
+  .topbar::before,
+  .topbar::after {
+    content: '';
+    position: absolute;
+    inset: 0 0 -28px 0;
+    z-index: -1;
+    pointer-events: none;
+  }
+
+  .topbar::before {
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 45%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 45%, transparent 100%);
+  }
+
+  .topbar::after {
+    background: linear-gradient(to bottom, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.7) 45%, rgba(255, 255, 255, 0) 100%);
+  }
+
+  /* The board keeps its floating top bar clear. */
+  body.is-canvas .topbar::before,
+  body.is-canvas .topbar::after {
+    content: none;
+  }
+
   .topbar__left,
   .topbar__right {
     height: 36px;
