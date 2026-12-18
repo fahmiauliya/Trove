@@ -367,6 +367,14 @@ export default function App() {
     return () => document.body.classList.remove('has-filter');
   }, [tag, isCanvas, locked, tab]);
 
+  // Bookmarks, Components and Open Source sit on a #f9f9f9 page with white raised
+  // cards and rows (Figma, 18 Dec); Visuals keeps its own board.
+  useEffect(() => {
+    const grey = !isCanvas && ['bookmarks', 'components', 'open-source'].includes(tab.id);
+    document.body.classList.toggle('is-grey', grey);
+    return () => document.body.classList.remove('is-grey');
+  }, [isCanvas, tab]);
+
   // Every page is a v2 page: the top bar sits in the page, the tabs float at the bottom.
   useEffect(() => {
     document.body.classList.add('is-v2');

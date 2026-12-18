@@ -8,6 +8,8 @@
 
 :root {
   /* Figma "Special/*" effects. */
+  /* Figma Special/Raised Dark: cards, tiles and the chosen sidebar row (no 1px ring). */
+  --fx-raised-card: 0 1px 2px -1px rgba(0, 0, 0, 0.15), 0 0.5px 1px 0.5px rgba(0, 0, 0, 0.1);
   --fx-raised-pill: 0 1px 2px -1px rgba(0, 0, 0, 0.15), 0 0.5px 1px 0.5px rgba(0, 0, 0, 0.1), 0 0 1px rgba(0, 0, 0, 0.25);
   --fx-raised-glass: inset 0 1px 1px rgba(255, 255, 255, 0.85), inset 0 -1px 1px rgba(17, 17, 17, 0.05), 0 0 0 0.5px rgba(17, 17, 17, 0.08), 0 1px 3px rgba(17, 17, 17, 0.06);
   --fx-raised-dark: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 2px -1px rgba(0, 0, 0, 0.15), 0 1px 1px rgba(0, 0, 0, 0.1);
@@ -408,7 +410,8 @@ body.is-v2 .soon__text,
 }
 
 .bm-side__item[aria-pressed='true'] {
-  background: var(--surface);
+  background: #fff;
+  box-shadow: var(--fx-raised-card);
 }
 
 .bm-side__item:focus-visible {
@@ -586,7 +589,7 @@ body.is-v2 .soon__text,
 
 .bm-view .bm {
   background: var(--surface);
-  box-shadow: var(--fx-raised-pill);
+  box-shadow: var(--fx-raised-card);
 }
 
 .bm-view .bm-pic {
@@ -943,8 +946,8 @@ body.is-v2 .soon__text,
 /* Open Source (Figma "Open Source — Desktop 1440" / "— Phone 390"): a #f9f9f9 page
    with sections of white raised cards (Figma "Open source item", Layout=Card),
    2 per row on desktop and 1 on phones. Headings sit 12px in, over the card text. */
-body.is-os,
-body.is-os .app {
+body.is-grey,
+body.is-grey .app {
   background: #f9f9f9;
 }
 
@@ -987,7 +990,7 @@ body.is-os .app {
   padding: 10px 12px;
   border-radius: 8px;
   background: #fff;
-  box-shadow: 0 1px 2px -1px rgba(0, 0, 0, 0.15), 0 0.5px 1px 0.5px rgba(0, 0, 0, 0.1);
+  box-shadow: var(--fx-raised-card);
   color: var(--text);
   text-decoration: none;
   transition: box-shadow var(--dur-micro, 120ms) var(--ease-out, ease);
@@ -1113,15 +1116,9 @@ body.is-os .app {
   }
 }
 
-/* The page row lines up with the card text, and the chosen category is a white
-   raised row on the grey page (Figma "Open Source — Desktop 1440"). */
+/* The page row lines up with the card text (Figma "Open Source — Desktop 1440"). */
 .open-source .bm-bar {
   padding-left: 12px;
-}
-
-body.is-os .bm-side__item[aria-pressed='true'] {
-  background: #fff;
-  box-shadow: 0 1px 2px -1px rgba(0, 0, 0, 0.15), 0 0.5px 1px 0.5px rgba(0, 0, 0, 0.1);
 }
 
 @media (max-width: 1023px) {

@@ -651,9 +651,18 @@ try {
     check((await page.locator('.os-section').count()) === 1 && (await page.textContent('.os-section h3')) === 'Icons', 'Open Source: a category in the sidebar shows only that section');
     await page.click('.side-list .bm-side__item >> text=All');
     check((await page.locator('.os-section').count()) > 1, 'Open Source: All shows every section again');
+    const bgOf = () => page.evaluate(() => ({ body: getComputedStyle(document.body).backgroundColor, row: getComputedStyle(document.querySelector('.bm-side__item[aria-pressed="true"]') || document.body).boxShadow }));
     await page.click('.segment >> text=Components');
     await page.waitForSelector('.fgrid');
-    check((await page.evaluate(() => getComputedStyle(document.body).backgroundColor)) !== 'rgb(249, 249, 249)', 'Open Source: the grey page stays on Open Source only');
+    const comp = await bgOf();
+    await page.click('.segment >> text=Bookmarks');
+    await page.waitForSelector('.bm-view .bm');
+    const bm = await bgOf();
+    const tile = await page.evaluate(() => getComputedStyle(document.querySelector('.bm-view .bm')).boxShadow);
+    check([comp, bm].every((x) => x.body === 'rgb(249, 249, 249)' && x.row !== 'none') && tile !== 'none', 'Bookmarks and Components: the same #f9f9f9 page, the chosen sidebar row raised white, raised tiles', JSON.stringify({ comp, bm, tile }));
+    await page.click('.segment >> text=Visuals');
+    await page.waitForTimeout(300);
+    check((await page.evaluate(() => getComputedStyle(document.body).backgroundColor)) !== 'rgb(249, 249, 249)', 'Visuals keeps its own board colour, not the grey page');
     await ctx.close();
   }
   for (const width of [360, 390]) {

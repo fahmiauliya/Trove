@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { SideList, SideMenu } from './SideList.jsx';
 import { ArrowUpRightIcon } from './Icons.jsx';
 import { githubRepo } from '../lib/references.js';
@@ -44,12 +44,6 @@ export default function OpenSourceView({ tab, itemsBySection }) {
   const shown = only === 'all' ? sections : sections.filter((s) => s.section.id === only);
   const choices = sections.map(({ section, items }) => ({ id: section.id, label: section.title, n: items.length, on: only === section.id }));
   const pick = (id) => setOnly(only === id ? 'all' : id);
-
-  // The page itself is #f9f9f9 here, so the white cards stand out.
-  useEffect(() => {
-    document.body.classList.add('is-os');
-    return () => document.body.classList.remove('is-os');
-  }, []);
 
   return (
     <div className="bm-layout side-layout">
