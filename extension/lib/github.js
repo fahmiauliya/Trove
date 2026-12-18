@@ -161,6 +161,44 @@ export function createClient({ token, repo = 'fahmiauliya/Trove', branch = 'main
       }
     },
 
+    // A text file at a commit, or null when it isn't there.
+    async readText(commitSha, path) {
+      const b64 = await this.readBase64(commitSha, path);
+      return b64 === null ? null : fromBase64(b64);
+    },
+
+    // Any set of file changes as ONE commit (Visuals pictures). prepare(head) reads what it
+    // needs at head.commitSha and returns { files, message, ...anything }, where each file is
+    // { path, text } or { path, base64 } or { path, remove: true }. If the branch moved in
+    // between, it runs again on the new head. Returns prepare's result plus commitSha.
+    async commitFiles(prepare) {
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        const current = await head();
+        const p = await prepare(current);
+        const tree = await Promise.all(
+          p.files.map(async (f) => {
+            if (f.remove) return { path: f.path, mode: '100644', type: 'blob', sha: null };
+            const blob = await call('POST', '/git/blobs', f.text !== undefined ? { content: f.text, encoding: 'utf-8' } : { content: f.base64, encoding: 'base64' }, f.path);
+            return { path: f.path, mode: '100644', type: 'blob', sha: blob.sha };
+          }),
+        );
+        const made = await call('POST', '/git/trees', { base_tree: current.treeSha, tree }, 'the commit tree');
+        const commit = await call(
+          'POST',
+          '/git/commits',
+          { message: p.message, tree: made.sha, parents: [current.commitSha], author: { ...COMMIT_IDENTITY }, committer: { ...COMMIT_IDENTITY } },
+          'the commit',
+        );
+        try {
+          await call('PATCH', updateRefPath, { sha: commit.sha, force: false }, 'ref');
+          return { ...p, commitSha: commit.sha };
+        } catch (err) {
+          if (err.kind !== 'conflict') throw err;
+        }
+      }
+      throw new GitHubError('The branch kept moving while saving. Try again.', 409, 'conflict');
+    },
+
     // plan(tree) returns { entry, folderPath, json, previewPath, tallPath? } (it throws on a duplicate).
     // webp is the preview's bytes, or null to keep the image as it is. `tall` (Bookmarks v2) is the
     // tall picture's bytes, written to plan's tallPath. One commit carries every file; if the

@@ -3,6 +3,22 @@
  "snapGrid": true,
  "items": [
   {
+   "id": "section:inbox",
+   "type": "section",
+   "title": "Inbox",
+   "color": "paper",
+   "tabSide": "left",
+   "fontSize": 16,
+   "cols": 4,
+   "collapsed": false,
+   "x": 2552,
+   "y": 720,
+   "w": 1256,
+   "h": 200,
+   "z": 58,
+   "locked": false
+  },
+  {
    "id": "section:classic",
    "type": "section",
    "title": "Classic",

@@ -34,10 +34,12 @@ export function fakeGitHub({ branch = 'bookmark-test', status = {}, moveOnce = f
   commits.set(c0, { tree: t0, parents: [], message: 'init' });
   refs.set(branch, c0);
 
-  const fileAt = (commitSha, path) => {
+  const fileAt = (ref, path) => {
+    const commitSha = refs.get(ref) || ref;
     let t = trees.get(commits.get(commitSha).tree);
     while (t) {
-      if (t.entries[path]) return t.entries[path];
+      // sha null: the file was deleted in that tree.
+      if (path in t.entries) return t.entries[path];
       t = trees.get(t.base);
     }
     return null;

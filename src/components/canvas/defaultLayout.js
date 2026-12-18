@@ -18,7 +18,7 @@ const GAP = 24; // between cards
 const LABEL_GAP = 16; // label -> cards
 const GROUP_GAP = 80;
 // Default sec colours per section, tabs alternating left / right.
-const SECTION_COLORS = { classic: 'lilac', 'clean-clear': 'paper', 'tech-data': 'ink', 'image-style': 'stone' };
+const SECTION_COLORS = { inbox: 'paper', classic: 'lilac', 'clean-clear': 'paper', 'tech-data': 'ink', 'image-style': 'stone' };
 
 export function linkId(url) {
   return `link:${getSlug(url)}`;
@@ -51,7 +51,7 @@ export const pictureId = (id) => `picture:${id}`;
 const isPicture = (it) => it.type === 'image' && String(it.id).startsWith('picture:');
 function pictureItem(img, section, z) {
   const ratio = img.w && img.h ? img.w / img.h : 1.6;
-  return { id: pictureId(img.id), type: 'image', src: img.src, alt: img.alt || '', url: img.url, ratio, x: 0, y: 0, w: IMAGE_W, h: imageHeight({ ratio }, IMAGE_W), z, locked: false, sectionId: section.id };
+  return { id: pictureId(img.id), type: 'image', src: img.src, alt: img.alt || '', url: img.url, ...(img.tags?.length ? { tags: img.tags } : {}), ratio, x: 0, y: 0, w: IMAGE_W, h: imageHeight({ ratio }, IMAGE_W), z, locked: false, sectionId: section.id };
 }
 
 export const sectionItemId = (sectionId) => `section:${sectionId}`;
@@ -202,7 +202,7 @@ export function mergeWithData(saved, tab) {
     if (isPicture(it)) {
       const { img, section } = dataPictures.get(it.id);
       const ratio = img.w && img.h ? img.w / img.h : it.ratio;
-      return { ...it, src: img.src, alt: img.alt || '', url: img.url, ratio, h: it.parentId ? imageHeight({ ratio }, IMAGE_W) : it.h, sectionId: section.id };
+      return { ...it, src: img.src, alt: img.alt || '', url: img.url, tags: img.tags?.length ? img.tags : undefined, ratio, h: it.parentId ? imageHeight({ ratio }, IMAGE_W) : it.h, sectionId: section.id };
     }
     if (it.type !== 'link') return it;
     const { item, section } = dataLinks.get(it.url);

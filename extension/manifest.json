@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Save to Trove",
-  "version": "0.3.0",
-  "description": "Save the current site to Trove's Bookmarks tab: link, title, screenshot, folder and tags, committed to the Trove repo on GitHub.",
+  "version": "0.4.0",
+  "description": "Save the current site to Trove's Bookmarks tab, and any big image on the web to Trove's Visuals board (hover it and press the Trove button). Everything is committed to the Trove repo on GitHub.",
   "action": {
     "default_title": "Save to Trove",
     "default_popup": "popup.html",
@@ -33,19 +33,45 @@
         "trove-page.js"
       ],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "exclude_matches": [
+        "https://trove-collection.vercel.app/*"
+      ],
+      "js": [
+        "visuals-hover.js"
+      ],
+      "run_at": "document_idle"
     }
   ],
   "permissions": [
     "activeTab",
+    "contextMenus",
     "favicon",
     "notifications",
     "scripting",
     "storage"
   ],
   "host_permissions": [
-    "https://api.github.com/*"
+    "<all_urls>"
   ],
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'self'; connect-src https://api.github.com data: blob:; img-src 'self' data: blob:; font-src 'self'"
-  }
+    "extension_pages": "script-src 'self'; object-src 'self'; connect-src https: http: data: blob:; img-src 'self' data: blob:; font-src 'self'"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "lib/visuals.js",
+        "fonts/geist-latin.woff2"
+      ],
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ]
+    }
+  ]
 }
