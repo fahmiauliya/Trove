@@ -723,15 +723,23 @@ try {
         const b = t.getBoundingClientRect();
         cols.set(Math.round(b.left), Math.max(cols.get(Math.round(b.left)) || 0, b.bottom));
         const who = t.querySelector('.ftile__who').getBoundingClientRect();
-        const brand = t.querySelector('.ftile__brand').getBoundingClientRect();
         const ok = (v) => Math.abs(v - 4) < 0.6;
-        if (!ok(who.left - b.left) || !ok(b.right - brand.right) || !ok(b.bottom - who.bottom) || !ok(b.bottom - brand.bottom) || who.right > brand.left || Math.round(brand.width) !== 22 || t.querySelector('.ftile__brand .ftile__chip-text')) chips = false;
+        const bEl = t.querySelector('.ftile__brand');
+        const nEl = t.querySelector('.ftile__new');
+        // No creator: the left pill is already the site, so no second logo on the right.
+        if (!bEl !== !('creator' in t.dataset)) chips = false;
+        if (nEl) { const n = nEl.getBoundingClientRect(); if (!ok(n.left - b.left) || !ok(n.top - b.top) || Math.round(n.height) !== 22) chips = false; }
+        if (!ok(who.left - b.left) || !ok(b.bottom - who.bottom)) chips = false;
+        if (bEl) {
+          const brand = bEl.getBoundingClientRect();
+          if (!ok(b.right - brand.right) || !ok(b.bottom - brand.bottom) || who.right > brand.left || Math.round(brand.width) !== 22 || t.querySelector('.ftile__brand .ftile__chip-text')) chips = false;
+        }
       }
       const ends = [...cols.values()];
       const tallest = Math.max(...tiles.map((t) => t.getBoundingClientRect().height));
       return { spread: Math.round(Math.max(...ends) - Math.min(...ends)), tallest: Math.round(tallest), chips };
     });
-    check(r.spread <= r.tallest && r.chips, `Components: columns within one tile of each other, pills 4px in, logo-only on the right, at ${width}`, JSON.stringify(r));
+    check(r.spread <= r.tallest && r.chips, `Components: columns within one tile of each other, pills and New 4px in, logo-only on the right only with a creator, at ${width}`, JSON.stringify(r));
     await page.close();
   }
 

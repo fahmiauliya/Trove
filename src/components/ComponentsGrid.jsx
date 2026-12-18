@@ -119,7 +119,7 @@ function Tile({ item, style, priority, high, onMenu }) {
   const who = item.creator ? item.creator.name : site;
   const from = item.domain || getDomain(item.url);
   return (
-    <article className={cls} style={bg ? { ...style, background: bg } : style} data-key={item.key} {...press} onContextMenu={onMenu}>
+    <article className={cls} style={bg ? { ...style, background: bg } : style} data-key={item.key} data-creator={item.creator ? '' : undefined} {...press} onContextMenu={onMenu}>
       <a className="ftile__frame" href={item.url} target="_blank" rel="noopener noreferrer" aria-label={`${item.name}, by ${who}, on ${from}`} onClick={open}>
         {media?.video ? (
           <TileVideo media={media} priority={priority} high={high} />
@@ -145,9 +145,11 @@ function Tile({ item, style, priority, high, onMenu }) {
           )}
           <span className="ftile__chip-text">{who}</span>
         </a>
+        {item.creator && (
         <a className="ftile__chip ftile__brand" href={item.url} target="_blank" rel="noopener noreferrer" title={`${item.name} · ${from}`} aria-label={`${item.name} on ${from}`} onClick={open}>
           {item.logo ? <img className="ftile__logo" src={item.logo} alt="" width={22} height={22} loading="lazy" decoding="async" /> : <SiteIcon name={item.name} domain={from} size={22} />}
         </a>
+        )}
       </div>
     </article>
   );
