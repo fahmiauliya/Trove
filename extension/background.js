@@ -24,6 +24,7 @@ import { getSettings } from './lib/settings.js';
 import { shootTall } from './lib/tall.js';
 import { listenForNotes, withPopupNote } from './lib/notes.js';
 import { addSaved, applyIcon } from './lib/saved-icon.js';
+import { listenForVisuals } from './lib/visuals-worker.js';
 
 const pending = new Map(); // normalised URL → Promise of the save result
 const talls = new Map(); // tab id → { url, status, k, n, webp, error, promise }
@@ -242,6 +243,9 @@ function save(req) {
 
 // Notes from the site's bookmark page (lib/notes.js).
 listenForNotes();
+
+// The Trove button on images: Visuals pictures (lib/visuals-worker.js).
+listenForVisuals();
 
 // A worker starting up: saves the last one was running when Chrome stopped it become
 // failures; saves handed over that it never started (it was stopped, or the popup closed

@@ -20,7 +20,8 @@
     "test:site": "node scripts/check-bookmarks-ui.mjs",
     "prepare": "node scripts/install-hooks.mjs",
     "test:timing": "node extension/test/timing.mjs",
-    "icons:saved": "node scripts/extension-saved-icons.mjs"
+    "icons:saved": "node scripts/extension-saved-icons.mjs",
+    "test:visuals": "node extension/test/visuals-e2e.mjs"
   },
   "dependencies": {
     "clsx": "^2.1.1",
