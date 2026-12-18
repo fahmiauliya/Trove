@@ -16,19 +16,18 @@
 //   - Open Source: one list of white raised cards, categories in the sidebar or the phone menu,
 //     a lone card keeps its width;
 //   - Components: columns within one tile of each other, chips 12px from the edges;
-//   - the intro and the footer start at the grid's left edge on every tab;
+//   - the footer starts at the grid's left edge on every tab;
 //   - search (option A): keyboard (Up/Down, Enter, Cmd/Ctrl+Enter, Tab), groups of 3 with
 //     "Show all N", the no-results state (top 5 tags, no key hints), and a
 //     full-screen sheet with Cancel at 360 and 390;
-//   - the intro shows once: one line with About Trove on later visits, on every tab, and in
-//     full every time without storage;
+//   - no intro on any tab, and the header row at the same height on every tab;
 //   - Bookmarks balance: folder tiles in the cards' columns (3, 2, 1) and gaps (24px, 8px on
 //     phones), page types with no bookmarks hidden (desktop and phone row), the Filters panel
 //     2/3 tags and 1/3 folders with full-width folder rows, and the bar's count hidden but
 //     in place while the panel is open;
 //   - What's new: the list (chips with counts, newest first, New on recent entries), a chip
 //     filter in the URL, one entry on its own page (back link, Older), the empty filter and
-//     empty log states, the blue dot on the intro line and in the footer before a visit and
+//     empty log states, the blue dot on the footer link before a visit and
 //     gone after it (back when a newer entry is added, always shown without storage), and
 //     no sideways scroll at 360 and 390.
 import { createServer } from 'vite';
@@ -945,62 +944,19 @@ try {
     await ctx.close();
   }
 
-  // The intro shows once: full on the first visit, one line after, About Trove opens it again.
+  // No intro on any tab (Figma, 16 Dec): the sidebar and the list come first, so
+  // switching tabs never moves the page.
   {
-    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-    const page = await ctx.newPage();
-    const intro = () => page.evaluate(() => ({
-      text: Boolean(document.querySelector('#intro-text')),
-      toggle: document.querySelector('.intro__toggle')?.textContent || null,
-      title: document.querySelector('.intro__title')?.firstChild?.textContent,
-    }));
-    await page.goto(`${base}#open-source`);
-    await page.waitForSelector('.bm-bar');
-    const firstVisit = await intro();
-    check(firstVisit.text && firstVisit.toggle === null, 'intro: the full intro on the first visit', JSON.stringify(firstVisit));
-    await page.click('.segment >> text=Components');
-    await page.waitForSelector('.fgrid');
-    check((await intro()).text, 'intro: still full on other tabs during the first visit');
-    const top1 = await page.evaluate(() => document.querySelector('.content').getBoundingClientRect().top);
-    await page.reload();
-    await page.waitForSelector('.fgrid');
-    const back = await intro();
-    const top2 = await page.evaluate(() => document.querySelector('.content').getBoundingClientRect().top);
-    check(!back.text && back.toggle === 'About Trove' && back.title === 'Design references, sorted clearly', 'intro: one line with About Trove on a later visit', JSON.stringify(back));
-    check(top1 - top2 > 60, 'intro: the grid moves up on a later visit', `${top1} → ${top2}`);
-    for (const hash of ['#open-source']) {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const seen = [];
+    for (const hash of ['#bookmarks', '#components', '#open-source']) {
       await page.goto(`${base}${hash}`);
       await page.waitForSelector('.bm-bar');
-      check((await intro()).toggle === 'About Trove', `intro: one line on ${hash} too`);
+      seen.push([hash, await page.locator('.intro').count(), Math.round(await page.evaluate(() => document.querySelector('.bm-bar').getBoundingClientRect().top))]);
     }
-    // The Bookmarks home (v2) has no intro: the page types and folders come first.
-    await page.goto(`${base}#bookmarks`);
-    await page.waitForSelector('.bm-bar');
-    check((await page.locator('.intro').count()) === 0, 'intro: none on the Bookmarks home (v2 design)');
-    await page.goto(`${base}#open-source`);
-    await page.waitForSelector('.bm-bar');
-    await page.click('.intro__toggle');
-    const opened = await intro();
-    check(opened.text && opened.toggle === 'Hide' && (await page.getAttribute('.intro__toggle', 'aria-expanded')) === 'true', 'intro: About Trove opens the full intro, with Hide', JSON.stringify(opened));
-    await page.click('.intro__toggle');
-    check(!(await intro()).text, 'intro: Hide folds it back');
-    await ctx.close();
-    // Without storage every visit is a first visit, and nothing breaks.
-    const blocked = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-    await blocked.addInitScript(() => {
-      Storage.prototype.getItem = () => { throw new Error('blocked'); };
-      Storage.prototype.setItem = () => { throw new Error('blocked'); };
-    });
-    const bp = await blocked.newPage();
-    const errors = [];
-    bp.on('pageerror', (e) => errors.push(e.message));
-    for (let i = 0; i < 2; i += 1) {
-      await bp.goto(`${base}#components`);
-      await bp.waitForSelector('.bm-bar');
-    }
-    const blockedIntro = await bp.evaluate(() => ({ text: Boolean(document.querySelector('#intro-text')), toggle: Boolean(document.querySelector('.intro__toggle')) }));
-    check(blockedIntro.text && !blockedIntro.toggle && errors.length === 0, 'intro: without storage it shows in full every time', JSON.stringify({ blockedIntro, errors }));
-    await blocked.close();
+    check(seen.every(([, n]) => n === 0), 'intro: none on Bookmarks, Components or Open Source', JSON.stringify(seen));
+    check(new Set(seen.map(([, , t]) => t)).size === 1, 'intro: the header row sits at the same height on every tab', JSON.stringify(seen));
+    await page.close();
   }
 
   // The intro (and the footer) start at the layout's left edge on every tab (Bookmarks has no intro).
@@ -1028,17 +984,15 @@ try {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     const dots = () => page.evaluate(() => ({
-      intro: Boolean(document.querySelector('.intro__links .wn-dot')),
       footer: Boolean(document.querySelector('.footer__meta .wn-dot')),
-      link: document.querySelector('.intro__links .wn-link')?.textContent.trim() || null,
       footLink: document.querySelector('.footer__meta .wn-link')?.textContent.trim() || null,
     }));
     await page.goto(`${base}#components`);
     await page.waitForSelector('.bm-bar');
     const before = await dots();
-    check(before.intro && before.footer && before.link === "What's new" && before.footLink === "What's new", "what's new: links with a blue dot on the intro line and in the footer before a visit", JSON.stringify(before));
+    check(before.footer && before.footLink === "What's new", "what's new: the footer link has a blue dot before a visit", JSON.stringify(before));
 
-    await page.click('.intro__links .wn-link');
+    await page.click('.bm-side__meta .wn-link');
     await page.waitForSelector('.wn-list');
     const list = await page.evaluate(() => ({
       path: location.pathname,
@@ -1108,24 +1062,16 @@ try {
     await page.goto(`${base}#components`);
     await page.waitForSelector('.bm-bar');
     const after = await dots();
-    check(!after.intro && !after.footer && after.link === "What's new", "what's new: no dot after a visit", JSON.stringify(after));
+    check(!after.footer && after.footLink === "What's new", "what's new: no dot after a visit", JSON.stringify(after));
     check((await page.evaluate(() => localStorage.getItem('trove:whats-new-seen'))) === newest, "what's new: the newest date seen is remembered", newest);
     // A newer entry brings the dot back.
     await page.evaluate(() => localStorage.setItem('trove:whats-new-seen', '2000-01-01'));
     await page.reload();
     await page.waitForSelector('.bm-bar');
     const again = await dots();
-    check(again.intro && again.footer, "what's new: the dot comes back when a newer entry is added", JSON.stringify(again));
+    check(again.footer, "what's new: the dot comes back when a newer entry is added", JSON.stringify(again));
     check(errors.length === 0, "what's new: no page errors", errors.join(' | '));
     await ctx.close();
-
-    // First visit: a quiet "See what's new" without the dot.
-    const fresh = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-    await fresh.goto(`${base}#components`);
-    await fresh.waitForSelector('.bm-bar');
-    const firstLink = await fresh.evaluate(() => ({ text: document.querySelector('.intro__first .wn-link')?.textContent.trim(), dot: Boolean(document.querySelector('.intro .wn-dot')) }));
-    check(firstLink.text === "See what's new" && !firstLink.dot, "what's new: the first visit gets a quiet link without the dot", JSON.stringify(firstLink));
-    await fresh.close();
 
     // Without storage: the dot shows, nothing breaks.
     const blocked = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -1173,7 +1119,7 @@ try {
     check(nothing.title === 'Nothing here yet' && nothing.chips === 0 && noDot === 0, "what's new: an empty log says so, with no chips and no dot", JSON.stringify({ nothing, noDot }));
     await none.close();
 
-    // No sideways scroll on phones: the list, one entry, the empty filter and the intro line.
+    // No sideways scroll on phones: the list, one entry, and the empty filter.
     for (const width of [360, 390]) {
       const pc = await browser.newContext({ viewport: { width, height: 800 }, deviceScaleFactor: 2 });
       await pc.addInitScript((list) => { window.__TROVE_UPDATES__ = list; try { localStorage.setItem('trove:intro-seen', '1'); } catch { /* */ } }, updates.filter((u) => u.kind !== 'open-source'));
@@ -1186,13 +1132,7 @@ try {
         const over = await pp.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         if (over > 0) wide.push(`${path}: ${over}px`);
       }
-      const line = await pp.evaluate(() => {
-        const t = document.querySelector('.intro__name').getBoundingClientRect();
-        const l = document.querySelector('.intro__links').getBoundingClientRect();
-        return { own: l.top >= t.bottom - 1, right: l.right <= innerWidth };
-      });
       check(wide.length === 0, `what's new: no sideways scroll at ${width}`, wide.join(', '));
-      check(line.own && line.right, `what's new: the intro links take their own line at ${width}`, JSON.stringify(line));
       await pc.close();
     }
   }

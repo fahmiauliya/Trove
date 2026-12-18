@@ -4,7 +4,6 @@ import { flattenItems, folderPath, hashFor, isTree, parseHash, tagLabel, tagSlug
 import { EMPTY_FILTER, bookmarksUnder, clearFilterParams, isFiltering, popLast, readFilter, typeCounts, writeFilter } from './lib/bookmarkFilters.js';
 import { TagFilterContext } from './components/Card.jsx';
 import { CloseIcon } from './components/Icons.jsx';
-import Intro from './components/Intro.jsx';
 import ReferenceSection from './components/ReferenceSection.jsx';
 import BookmarksView from './components/BookmarksView.jsx';
 import ComponentsGrid from './components/ComponentsGrid.jsx';
@@ -454,7 +453,6 @@ export default function App() {
       </TopBar>
 
       <main className={isTree(tab) ? 'main--bookmarks' : undefined}>
-        {!isCanvas && !locked && !isTree(tab) && <Intro />}
 
         <div ref={contentRef} className="content-anchor" />
 
