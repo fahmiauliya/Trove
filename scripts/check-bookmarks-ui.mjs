@@ -13,8 +13,8 @@
 //   - the page never scrolls sideways at 360 and 390;
 //   - the Visuals board opens (top bar on top, 1px selection, a section from a tag pulls in
 //     only loose matching images) and all four tabs fit at 360 and 390;
-//   - Open Source: the Thumbnails / List switch is remembered (and survives blocked storage),
-//     a lone card keeps its width, phones get icon-only switch and a tag-free list;
+//   - Open Source: one list of white raised cards, categories in the sidebar or the phone menu,
+//     a lone card keeps its width;
 //   - Components: columns within one tile of each other, chips 12px from the edges;
 //   - the intro and the footer start at the grid's left edge on every tab;
 //   - search (option A): keyboard (Up/Down, Enter, Cmd/Ctrl+Enter, Tab), groups of 3 with
@@ -621,62 +621,63 @@ try {
     await ctx.close();
   }
 
-  // Open Source (Figma "Open Source · Thumbnails" and "· List"): categories in the
-  // sidebar; Thumbnails first: 4 cards per row at 1440, 281:204 covers, one-line
-  // descriptions; then List: 4 rows across, each a 52×32 cover, the name and one line.
+  // Open Source (Figma "Open Source — Desktop 1440" / "— Phone 390"): one list of
+  // white raised cards on a #f9f9f9 page, 2 per row on desktop; categories in the
+  // sidebar there and in a plain-text "All ⌄" menu on phones; no Thumbnails switch.
   {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage();
     await page.goto(`${base}#open-source`);
-    await page.waitForSelector('.os-grid .os-card');
-    const t = await page.evaluate(() => {
-      const cards = [...document.querySelectorAll('.os-section')[0].querySelectorAll('.os-card')].map((c) => c.getBoundingClientRect());
-      const pic = document.querySelector('.os-card__pic').getBoundingClientRect();
-      const desc = document.querySelector('.os-card__desc');
+    await page.waitForSelector('.os-items .os-item');
+    const r = await page.evaluate(() => {
+      const cards = [...document.querySelectorAll('.os-section')[0].querySelectorAll('.os-item')].map((c) => c.getBoundingClientRect());
+      const card = getComputedStyle(document.querySelector('.os-item'));
+      const desc = getComputedStyle(document.querySelector('.os-item__desc'));
       return {
         perRow: cards.filter((b) => Math.abs(b.top - cards[0].top) < 1).length,
-        ratio: Math.round((pic.width / pic.height) * 100) / 100,
-        radius: getComputedStyle(document.querySelector('.os-card__pic')).borderRadius,
-        oneLine: getComputedStyle(desc).whiteSpace === 'nowrap',
-        on: document.querySelector('.os-switch__opt[aria-checked="true"]')?.textContent,
-      };
-    });
-    check(t.perRow === 4 && Math.abs(t.ratio - 281 / 204) < 0.02 && t.radius === '16px' && t.oneLine && t.on === 'Thumbnails', 'Open Source: Thumbnails first, 4 across, 281:204 covers with 16px corners, one-line descriptions', JSON.stringify(t));
-    await page.click('.os-switch__opt >> text=List');
-    await page.waitForSelector('.os-list .os-row');
-    check((await page.evaluate(() => localStorage.getItem('trove:os-view'))) === 'list', 'Open Source: the view switch is remembered');
-    const r = await page.evaluate(() => {
-      const rows = [...document.querySelectorAll('.os-section')[0].querySelectorAll('.os-row')].map((c) => c.getBoundingClientRect());
-      const pic = document.querySelector('.os-row__pic').getBoundingClientRect();
-      const desc = document.querySelector('.os-row__desc');
-      return {
-        perRow: rows.filter((b) => Math.abs(b.top - rows[0].top) < 1).length,
-        pic: [Math.round(pic.width), Math.round(pic.height)],
-        oneLine: getComputedStyle(desc).whiteSpace === 'nowrap' && getComputedStyle(desc).textOverflow === 'ellipsis',
+        page: getComputedStyle(document.body).backgroundColor,
+        card: card.backgroundColor,
+        radius: card.borderRadius,
+        raised: card.boxShadow !== 'none',
+        oneLine: desc.whiteSpace === 'nowrap' && desc.textOverflow === 'ellipsis',
+        src: document.querySelector('.os-item__src')?.textContent,
+        switch: document.querySelectorAll('.os-switch').length,
         side: document.querySelectorAll('.side-list .bm-side__item').length,
-        tabs: getComputedStyle(document.querySelector('.side-tabs')).display,
+        menu: getComputedStyle(document.querySelector('.open-source .side-menu')).display,
       };
     });
-    check(r.perRow === 4 && r.pic[0] === 52 && r.pic[1] === 32 && r.oneLine && r.side >= 3 && r.tabs === 'none', 'Open Source: 4 rows across, 52×32 covers, one-line descriptions, categories in the sidebar', JSON.stringify(r));
+    check(r.perRow === 2 && r.page === 'rgb(249, 249, 249)' && r.card === 'rgb(255, 255, 255)' && r.radius === '8px' && r.raised && r.oneLine && Boolean(r.src) && r.switch === 0 && r.side >= 3 && r.menu === 'none', 'Open Source: white raised cards 2 across on a #f9f9f9 page, one-line descriptions, no view switch, categories in the sidebar', JSON.stringify(r));
     await page.click('.side-list .bm-side__item >> text=Icons');
     check((await page.locator('.os-section').count()) === 1 && (await page.textContent('.os-section h3')) === 'Icons', 'Open Source: a category in the sidebar shows only that section');
     await page.click('.side-list .bm-side__item >> text=All');
     check((await page.locator('.os-section').count()) > 1, 'Open Source: All shows every section again');
+    await page.click('.segment >> text=Components');
+    await page.waitForSelector('.fgrid');
+    check((await page.evaluate(() => getComputedStyle(document.body).backgroundColor)) !== 'rgb(249, 249, 249)', 'Open Source: the grey page stays on Open Source only');
     await ctx.close();
   }
   for (const width of [360, 390]) {
     const ctx = await browser.newContext({ viewport: { width, height: 800 }, isMobile: true, hasTouch: true });
     const page = await ctx.newPage();
     await page.goto(`${base}#open-source`);
-    await page.waitForSelector('.os-grid');
-    const cols = await page.evaluate(() => { const c = [...document.querySelectorAll('.os-card')].map((x) => x.getBoundingClientRect()); return c.filter((b) => Math.abs(b.top - c[0].top) < 1).length; });
-    check(cols === 2, `phone: Open Source thumbnails 2 per row at ${width}`, String(cols));
-    const r = await page.evaluate(() => ({
-      tabs: getComputedStyle(document.querySelector('.side-tabs')).display !== 'none',
-      side: getComputedStyle(document.querySelector('.side-list')).display === 'none',
-      wide: document.documentElement.scrollWidth <= innerWidth,
-    }));
-    check(r.tabs && r.side && r.wide, `phone: Open Source categories as a row of tabs, no sideways scroll, at ${width}`, JSON.stringify(r));
+    await page.waitForSelector('.os-items');
+    const r = await page.evaluate(() => {
+      const c = [...document.querySelectorAll('.os-item')].map((x) => x.getBoundingClientRect());
+      return {
+        cols: c.filter((b) => Math.abs(b.top - c[0].top) < 1).length,
+        menu: getComputedStyle(document.querySelector('.open-source .side-menu')).display !== 'none',
+        title: getComputedStyle(document.querySelector('.open-source .tab-head__title')).display === 'none',
+        side: getComputedStyle(document.querySelector('.side-list')).display === 'none',
+        wide: document.documentElement.scrollWidth <= innerWidth,
+      };
+    });
+    check(r.cols === 1 && r.menu && r.title && r.side && r.wide, `phone: Open Source cards 1 per row, "All ⌄" in place of the title, no sideways scroll, at ${width}`, JSON.stringify(r));
+    await page.click('.open-source .side-menu .bm-tbtn');
+    await page.waitForSelector('.side-menu__pop');
+    const items = await page.locator('.side-menu__pop .bm-menu__item').count();
+    await page.click('.side-menu__pop .bm-menu__item >> text=Icons');
+    const after = await page.evaluate(() => ({ btn: document.querySelector('.side-menu .bm-tbtn').textContent, n: document.querySelectorAll('.os-section').length, open: Boolean(document.querySelector('.side-menu__pop')) }));
+    check(items >= 4 && after.btn === 'Icons' && after.n === 1 && !after.open, `phone: the category menu lists All and each category and picks one, at ${width}`, JSON.stringify({ items, after }));
     await ctx.close();
   }
 

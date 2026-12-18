@@ -940,18 +940,28 @@ body.is-v2 .soon__text,
   background: linear-gradient(180deg, #3a3a3a 0%, #141414 100%);
 }
 
-/* Open Source (Figma "Open Source · List"): sections of simple rows, 4 per row on
-   desktop: a 52×32 cover, the name and one line of description. */
+/* Open Source (Figma "Open Source — Desktop 1440" / "— Phone 390"): a #f9f9f9 page
+   with sections of white raised cards (Figma "Open source item", Layout=Card),
+   2 per row on desktop and 1 on phones. Headings sit 12px in, over the card text. */
+body.is-os,
+body.is-os .app {
+  background: #f9f9f9;
+}
+
 .os-section,
 .os-section + .os-section {
   margin-top: 32px;
+}
+
+.os-section:first-of-type {
+  margin-top: 12px;
 }
 
 .os-section__head {
   justify-content: flex-start;
   gap: var(--space-2);
   margin-bottom: var(--space-2);
-  padding-left: 10px;
+  padding-left: 12px;
 }
 
 .os-section__head h3 {
@@ -960,109 +970,177 @@ body.is-v2 .soon__text,
 
 .os-section__count {
   font-size: var(--text-md);
+  color: var(--faint);
 }
 
-.os-list {
+.os-items {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px 12px;
-  border: 0;
-  border-radius: 0;
-  overflow: visible;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 8px;
 }
 
-.os-row,
-.os-row:first-child {
-  position: relative;
+.os-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 1px 2px -1px rgba(0, 0, 0, 0.15), 0 0.5px 1px 0.5px rgba(0, 0, 0, 0.1), 0 0 1px rgba(0, 0, 0, 0.25);
+  color: var(--text);
+  text-decoration: none;
+  transition: box-shadow var(--dur-micro, 120ms) var(--ease-out, ease);
+}
+
+.os-item:hover {
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.12);
+}
+
+.os-item:focus-visible {
+  outline: 1px solid var(--text);
+  outline-offset: 2px;
+}
+
+.os-item__top {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-width: 0;
-  padding: 10px;
-  border: 0;
-  border-radius: var(--radius-6, 6px);
-}
-
-.os-row:hover {
-  background: var(--surface);
-}
-
-.os-row__pic {
-  flex: none;
-  width: 52px;
-  height: 32px;
-  border-radius: 4px;
-}
-
-.os-row__pic::after {
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1);
-}
-
-.os-row__text {
-  flex: 1;
+  gap: 6px;
   min-width: 0;
 }
 
-.os-row__name,
-.os-row__desc {
-  display: block;
+.os-item__name {
+  min-width: 0;
   overflow: hidden;
-  font-size: var(--text-md);
-  line-height: var(--lh);
+  font-size: 14px;
+  line-height: 21px;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.os-row__name {
-  color: var(--text);
-}
-
-.os-row__desc {
-  margin-top: 0;
+.os-item__src {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: #f5f5f5;
+  font-size: var(--text-md);
+  line-height: 18px;
   color: var(--muted);
 }
 
-.os-row__go,
-.os-row:hover .os-row__go,
-.os-row:focus-visible .os-row__go {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 20px;
-  height: 20px;
-  background: none;
+.os-item:hover .os-item__src {
+  background: #f0f0f0;
+}
+
+.os-item__go {
+  display: flex;
+  flex: none;
+  margin-left: auto;
   color: var(--faint);
-  opacity: 0;
 }
 
-.os-row:hover .os-row__go,
-.os-row:focus-visible .os-row__go {
-  opacity: 1;
+.os-item:hover .os-item__go {
+  color: var(--text);
 }
 
-@media (min-width: 641px) and (max-width: 1023px) {
-  .os-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+.os-item__desc {
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 21px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--faint);
+}
+
+.os-item.is-pulse {
+  animation: pulse-ring 1.2s ease-out;
+}
+
+/* The category menu replaces the page title on phones; on desktop the sidebar has it. */
+.open-source .side-menu {
+  display: none;
+}
+
+.open-source .side-menu .bm-tbtn,
+.open-source .side-menu .bm-tbtn:hover,
+.open-source .side-menu .bm-tbtn[aria-expanded='true'] {
+  height: 28px;
+  padding: 0;
+  gap: var(--space-2);
+  background: none;
+  box-shadow: none;
+  font-size: var(--text-md);
+  line-height: var(--lh);
+  color: var(--text);
+}
+
+.side-menu__pop {
+  right: auto;
+  left: -6px;
+  width: 240px;
+  transform-origin: top left;
+}
+
+.side-menu .bm-menu__item {
+  justify-content: flex-start;
+  height: 32px;
+}
+
+.side-menu__label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.side-menu__n {
+  color: var(--faint);
+}
+
+.side-menu__check {
+  display: flex;
+  width: 16px;
+}
+
+@media (max-width: 1023px) {
+  .open-source .side-menu {
+    display: inline-flex;
+  }
+
+  .open-source .bm-bar .tab-head__title {
+    display: none;
+  }
+}
+
+/* The page row lines up with the card text, and the chosen category is a white
+   raised row on the grey page (Figma "Open Source — Desktop 1440"). */
+.open-source .bm-bar {
+  padding-left: 12px;
+}
+
+body.is-os .bm-side__item[aria-pressed='true'] {
+  background: #fff;
+  box-shadow: 0 1px 2px -1px rgba(0, 0, 0, 0.15), 0 0.5px 1px 0.5px rgba(0, 0, 0, 0.1), 0 0 1px rgba(0, 0, 0, 0.25);
+}
+
+@media (max-width: 1023px) {
+  .open-source .bm-bar {
+    padding-left: 0;
   }
 }
 
 @media (max-width: 640px) {
-  .os-list {
+  .open-source .tab-head__count {
+    display: inline;
+  }
+
+  .os-items {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .os-row,
-  .os-row:first-child {
-    padding: 10px 0;
-  }
-
-  .os-row__pic {
-    width: 52px;
-    height: 32px;
-  }
-
-  .os-section__head {
-    padding-left: 0;
+  .os-item {
+    padding: 8px 12px;
   }
 }
 
@@ -1073,76 +1151,6 @@ body.is-v2 .soon__text,
 
 .side-layout .bm-count {
   color: var(--faint);
-}
-
-/* ---------- Open Source Thumbnails (Figma "Open Source · Thumbnails") ---------- */
-
-/* The view switch is plain text, like "Most recent": the chosen one is dark. */
-.os-switch {
-  height: auto;
-  gap: 12px;
-  padding: 0;
-  background: none;
-}
-
-.os-switch__opt,
-.os-switch__opt[aria-checked='true'] {
-  height: auto;
-  padding: 0;
-  background: none;
-  box-shadow: none;
-  font-size: var(--text-md);
-  line-height: var(--lh);
-  color: var(--faint);
-}
-
-.os-switch__opt[aria-checked='true'],
-.os-switch__opt:hover {
-  color: var(--text);
-}
-
-.side-layout .bm-tools {
-  gap: 16px;
-}
-
-.os-grid {
-  gap: 24px 12px;
-}
-
-.os-card__pic {
-  aspect-ratio: 281 / 204;
-  border-radius: 16px;
-}
-
-.os-card__pic::after {
-  border-radius: 16px;
-}
-
-.os-card__meta {
-  padding: 10px 2px 0;
-}
-
-.os-card__name {
-  color: var(--text);
-}
-
-.os-card__host {
-  font-size: var(--text-md);
-}
-
-.os-card__desc {
-  margin-top: 2px;
-}
-
-@media (max-width: 640px) {
-  .os-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 20px 12px;
-  }
-
-  .os-card__host {
-    display: none;
-  }
 }
 
 /* ---------- What's new (Figma "What's new"): the filter in the sidebar ---------- */
