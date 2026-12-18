@@ -297,32 +297,36 @@ body.is-v2 .soon__text,
     pointer-events: auto;
   }
 
-  /* Progressive blur behind the fixed top bar: content scrolling under it blurs
-     more toward the top and fades into the page, instead of showing through. */
-  .topbar::before,
-  .topbar::after {
-    content: '';
+  /* Progressive blur behind the fixed top bar: four stacked layers, each blurring
+     a bit more and masked to its own band, so the blur grows smoothly toward the
+     top with no hard edge; a soft white fade sits over them. */
+  .topbar > .topbar__blur {
     position: absolute;
-    inset: 0 0 -28px 0;
+    inset: 0 0 -72px 0;
     z-index: -1;
     pointer-events: none;
   }
 
-  .topbar::before {
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
-    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 45%, transparent 100%);
-    mask-image: linear-gradient(to bottom, #000 0%, #000 45%, transparent 100%);
+  .topbar__blur > i {
+    position: absolute;
+    inset: 0;
   }
 
-  .topbar::after {
-    background: linear-gradient(to bottom, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.7) 45%, rgba(255, 255, 255, 0) 100%);
+  .topbar__blur > i:nth-child(1) { -webkit-backdrop-filter: blur(1px); backdrop-filter: blur(1px); -webkit-mask-image: linear-gradient(to top, transparent 0%, #000 20%, #000 40%, transparent 60%); mask-image: linear-gradient(to top, transparent 0%, #000 20%, #000 40%, transparent 60%); }
+  .topbar__blur > i:nth-child(2) { -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); -webkit-mask-image: linear-gradient(to top, transparent 20%, #000 40%, #000 60%, transparent 80%); mask-image: linear-gradient(to top, transparent 20%, #000 40%, #000 60%, transparent 80%); }
+  .topbar__blur > i:nth-child(3) { -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px); -webkit-mask-image: linear-gradient(to top, transparent 40%, #000 60%, #000 80%, transparent 100%); mask-image: linear-gradient(to top, transparent 40%, #000 60%, #000 80%, transparent 100%); }
+  .topbar__blur > i:nth-child(4) { -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); -webkit-mask-image: linear-gradient(to top, transparent 60%, #000 80%); mask-image: linear-gradient(to top, transparent 60%, #000 80%); }
+
+  .topbar__blur::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to bottom, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0.6) 35%, rgba(255, 255, 255, 0.25) 65%, rgba(255, 255, 255, 0) 100%);
   }
 
   /* The board keeps its floating top bar clear. */
-  body.is-canvas .topbar::before,
-  body.is-canvas .topbar::after {
-    content: none;
+  body.is-canvas .topbar__blur {
+    display: none;
   }
 
   .topbar__left,
