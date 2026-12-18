@@ -210,7 +210,7 @@ try {
         save: [...document.querySelectorAll('.bm-view button, .bm-view [role="menuitem"]')].filter((b) => /^\s*(Save|Saved)\s*$/.test(b.textContent)).length,
       };
     });
-    check(extra.cards === 12 && extra.placed === 12 && extra.badge === 0 && extra.save === 0, 'each card: name top left, page type bottom left; no New badge or Save; 12 on the page', JSON.stringify(extra));
+    check(extra.cards === 32 && extra.placed === 32 && extra.badge === 0 && extra.save === 0, 'each card: name top left, page type bottom left; no New badge or Save; 32 on the page', JSON.stringify(extra));
     await page.close();
   }
 
@@ -1264,7 +1264,7 @@ try {
     await ctx.close();
   }
 
-  // Pagination: 12 a page, the page in the link, Previous and Next off at the ends,
+  // Pagination: 32 a page, the page in the link, Previous and Next off at the ends,
   // back to page 1 when the filters change.
   {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -1280,11 +1280,11 @@ try {
       current: document.querySelector('.pager__num[aria-current="page"]')?.textContent,
       nums: [...document.querySelectorAll('.pager__num, .pager__gap')].map((e) => e.textContent.trim()),
     }));
-    check(first.cards === 12, 'pager: 12 bookmarks on a page', String(first.cards));
+    check(first.cards === 32, 'pager: 32 bookmarks on a page', String(first.cards));
     check(first.pager && first.prev === true && first.current === '1', 'pager: at the end of the list, on page 1, Previous off', JSON.stringify(first));
     const last = first.nums.filter((n) => /^\d+$/.test(n)).map(Number).pop();
     await page.click('.pager__step:last-child');
-    await page.waitForTimeout(250);
+    await page.waitForTimeout(1000); // smooth scroll back up a 32-card page
     check(new URL(page.url()).searchParams.get('page') === '2', 'pager: Next goes to ?page=2', page.url());
     const topNow = await page.evaluate(() => document.querySelector('.bm-view').getBoundingClientRect().top);
     check(topNow > -200, 'pager: a new page starts at the top of the list', String(topNow));
@@ -1296,7 +1296,7 @@ try {
       current: document.querySelector('.pager__num[aria-current="page"]')?.textContent,
       footer: !!document.querySelector('.footer, footer'),
     }));
-    check(end.next === true && end.current === String(last) && end.cards >= 1 && end.cards <= 12 && end.footer, 'pager: the last page has Next off and the footer below', JSON.stringify(end));
+    check(end.next === true && end.current === String(last) && end.cards >= 1 && end.cards <= 32 && end.footer, 'pager: the last page has Next off and the footer below', JSON.stringify(end));
     await page.goto(`${base}?page=999#bookmarks`);
     await page.waitForSelector('.pager');
     const clamp = await page.evaluate(() => document.querySelector('.pager__num[aria-current="page"]')?.textContent);
@@ -1449,7 +1449,7 @@ try {
     check(wide.length === 0, 'v2 home: no sideways scroll at 360', wide.join(', '));
     await ctx.close();
   }
-  // Per page: a dropdown beside the page numbers, 12 by default; picking 24 shows that
+  // Per page: a dropdown beside the page numbers, 32 by default; picking 48 shows that
   // many cards, writes ?per, and is remembered on the next visit; phones have it too.
   {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -1458,7 +1458,7 @@ try {
     await page.waitForSelector('.bm-view .bm');
     const count = () => page.evaluate(() => document.querySelectorAll('.bm-view .bm').length);
     const first = await count();
-    await page.selectOption('.bm-pagerow .perpage__select', '24');
+    await page.selectOption('.bm-pagerow .perpage__select', '48');
     await page.waitForTimeout(250);
     const after = await count();
     const url = await page.evaluate(() => new URL(location.href).searchParams.get('per'));
@@ -1467,14 +1467,14 @@ try {
     await page.goto(`${base}#bookmarks`);
     await page.waitForSelector('.bm-view .bm');
     const kept = await count();
-    check(first === 12 && after === 24 && url === '24' && checked === '24' && kept === 24 && side === 0,
-      'Per page: 12 by default, 24 after picking it, in ?per, kept on the next visit, not in the sidebar', JSON.stringify({ first, after, url, checked, kept, side }));
+    check(first === 32 && after === 48 && url === '48' && checked === '48' && kept === 48 && side === 0,
+      'Per page: 32 by default, 48 after picking it, in ?per, kept on the next visit, not in the sidebar', JSON.stringify({ first, after, url, checked, kept, side }));
     const phone = await ctx.newPage();
     await phone.setViewportSize({ width: 390, height: 844 });
-    await phone.goto(`${base}?per=48#bookmarks`);
+    await phone.goto(`${base}?per=64#bookmarks`);
     await phone.waitForSelector('.bm-view .bm');
     const p = await phone.evaluate(() => ({ cards: document.querySelectorAll('.bm-view .bm').length, row: !!document.querySelector('.bm-pagerow .perpage') }));
-    check(p.cards === 48 && p.row, 'Per page: ?per=48 shows 48 cards and the control sits by the page numbers on phones', JSON.stringify(p));
+    check(p.cards === 64 && p.row, 'Per page: ?per=64 shows 64 cards and the control sits by the page numbers on phones', JSON.stringify(p));
     await ctx.close();
   }
 } finally {

@@ -1,9 +1,9 @@
-// Page numbers under the Bookmarks grid (Figma "Pagination": 12 bookmarks per page).
+// Page numbers under the Bookmarks grid (Figma "Pagination": 32 bookmarks per page by default).
 //
 // The page lives in the URL as ?page=N (left out on page 1). A filter, sort or
 // folder change goes back to page 1.
 
-export const PER_PAGE = 12;
+export const PER_PAGE = 32;
 
 export const pageCount = (n, per = PER_PAGE) => Math.max(1, Math.ceil(n / per));
 
@@ -45,10 +45,10 @@ export function writePage(href, page) {
 // The slice of `items` on `page`.
 export const pageItems = (items, page, per = PER_PAGE) => items.slice((page - 1) * per, page * per);
 
-// How many bookmarks a page shows: 12 (default), 24 or 48, picked in the footer
-// (Figma "Per page"). It lives in the URL as ?per=24 (left out at 12) and is
+// How many bookmarks a page shows: 32 (default), 48 or 64, picked in the footer
+// (Figma "Per page"). It lives in the URL as ?per=48 (left out at 32) and is
 // remembered in localStorage, so the next visit keeps it.
-export const PER_PAGE_OPTIONS = [12, 24, 48];
+export const PER_PAGE_OPTIONS = [32, 48, 64];
 const PER_KEY = 'trove:per-page';
 export const PER_EVENT = 'trove:per-page';
 
