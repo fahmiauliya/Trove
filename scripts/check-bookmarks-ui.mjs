@@ -650,7 +650,7 @@ try {
     check((await page.locator('.os-section').count()) === 1 && (await page.textContent('.os-section h3')) === 'Icons', 'Open Source: a category in the sidebar shows only that section');
     await page.click('.side-list .bm-side__item >> text=All');
     check((await page.locator('.os-section').count()) > 1, 'Open Source: All shows every section again');
-    const bgOf = () => page.evaluate(() => ({ body: getComputedStyle(document.body).backgroundColor, row: getComputedStyle(document.querySelector('.bm-side__item[aria-pressed="true"]') || document.body).boxShadow }));
+    const bgOf = () => page.evaluate(() => ({ body: getComputedStyle(document.body).backgroundColor, row: (() => { const on = document.querySelector('.bm-side__item[aria-pressed="true"]'); const t = document.querySelector('.bm-side__thumb'); const r = on?.getBoundingClientRect(); const q = t?.getBoundingClientRect(); return t && r && Math.abs(r.top - q.top) < 1 && Math.abs(r.height - q.height) < 1 ? getComputedStyle(t).boxShadow : 'none'; })() }));
     await page.click('.segment >> text=Components');
     await page.waitForSelector('.fgrid');
     const comp = await bgOf();
@@ -659,6 +659,26 @@ try {
     const bm = await bgOf();
     const tile = await page.evaluate(() => getComputedStyle(document.querySelector('.bm-view .bm')).boxShadow);
     check([comp, bm].every((x) => x.body === 'rgb(249, 249, 249)' && x.row !== 'none') && tile !== 'none', 'Bookmarks and Components: the same #f9f9f9 page, the chosen sidebar row raised white, raised tiles', JSON.stringify({ comp, bm, tile }));
+    // The sidebar's white row slides: halfway through, it sits between the old row and the new one.
+    await page.mouse.move(0, 0);
+    const from = await page.evaluate(() => document.querySelector('.bm-side__thumb').getBoundingClientRect().top);
+    await page.click('.bm-side .bm-side__item >> nth=2');
+    await page.waitForTimeout(90);
+    const mid = await page.evaluate(() => document.querySelector('.bm-side__thumb').getBoundingClientRect().top);
+    await page.waitForTimeout(500);
+    const to = await page.evaluate(() => document.querySelector('.bm-side__item[aria-pressed="true"]').getBoundingClientRect().top);
+    check(mid > from + 1 && mid < to - 1, 'sidebar: the chosen row slides to the new choice', JSON.stringify({ from, mid, to }));
+    // Components cards look like Bookmark tiles: raised, white pills, the author's photo
+    // only at rest and the name on hover.
+    await page.click('.segment >> text=Components');
+    await page.waitForSelector('.fgrid .ftile');
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(400);
+    const rest = await page.evaluate(() => { const w = document.querySelector('.ftile__who'); return { w: Math.round(w.getBoundingClientRect().width), raised: getComputedStyle(document.querySelector('.ftile')).boxShadow !== 'none', name: getComputedStyle(w.querySelector('.ftile__chip-text')).opacity }; });
+    await page.hover('.ftile >> nth=0');
+    await page.waitForTimeout(450);
+    const open = await page.evaluate(() => { const w = document.querySelector('.ftile__who'); return { w: Math.round(w.getBoundingClientRect().width), name: getComputedStyle(w.querySelector('.ftile__chip-text')).opacity }; });
+    check(rest.raised && rest.w <= 22 && rest.name === '0' && open.w > 40 && open.name === '1', 'Components: raised cards; the author pill shows only the photo at rest and the name on hover', JSON.stringify({ rest, open }));
     await page.click('.segment >> text=Visuals');
     await page.waitForTimeout(300);
     check((await page.evaluate(() => getComputedStyle(document.body).backgroundColor)) !== 'rgb(249, 249, 249)', 'Visuals keeps its own board colour, not the grey page');

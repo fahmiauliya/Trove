@@ -5,6 +5,41 @@ import { SHOW_SOCIALS, socials } from '../data/references.js';
 import { socialIcons } from './Icons.jsx';
 import WhatsNewLink from './WhatsNewLink.jsx';
 
+// The white "selected" row of a sidebar list as one piece that slides from the old
+// choice to the new one (like the top bar's tab thumb), instead of jumping. Pass the
+// key of the chosen row; the list gets `has-thumb` once the thumb is placed.
+export function SideThumb({ chosen }) {
+  const thumb = useRef(null);
+  const placed = useRef(false);
+  useLayoutEffect(() => {
+    const el = thumb.current;
+    const list = el?.parentElement;
+    if (!list || !el) return undefined;
+    const place = () => {
+      const on = list.querySelector('.bm-side__item[aria-pressed="true"]');
+      if (!on) {
+        el.style.opacity = '0';
+        return;
+      }
+      if (!placed.current) el.style.transition = 'none';
+      el.style.opacity = '1';
+      el.style.height = `${on.offsetHeight}px`;
+      el.style.transform = `translateY(${on.offsetTop}px)`;
+      if (!placed.current) {
+        el.getBoundingClientRect();
+        el.style.transition = '';
+        placed.current = true;
+        list.classList.add('has-thumb');
+      }
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(list);
+    return () => ro.disconnect();
+  }, [chosen]);
+  return <span className="bm-side__thumb" ref={thumb} aria-hidden="true" />;
+}
+
 // The footer under a desktop sidebar (Figma "Footer/Sidebar"): What's new and the
 // social links (hidden until SHOW_SOCIALS is true).
 export function SideFoot() {
@@ -33,6 +68,7 @@ export function SideFoot() {
 // "Sidebar/Open Source"): a title, All with the total, then one row per entry with
 // its count, and the sidebar footer. `items` is [{ id, label, n, on }].
 export function SideList({ id, title, total, allOn, onAll, items, onPick }) {
+  const chosen = allOn ? '' : items.filter((it) => it.on).map((it) => it.id).join(',');
   return (
     <aside className="bm-side side-list" aria-label={title}>
       <div className="bm-side__inner">
@@ -40,6 +76,7 @@ export function SideList({ id, title, total, allOn, onAll, items, onPick }) {
           {title}
         </p>
         <div className="bm-side__list" role="group" aria-labelledby={`${id}-title`}>
+          <SideThumb chosen={chosen} />
           <button type="button" className="bm-side__item" aria-pressed={allOn} onClick={onAll}>
             <span className="bm-side__label">All</span>
             <span className="bm-side__count num">{total}</span>
