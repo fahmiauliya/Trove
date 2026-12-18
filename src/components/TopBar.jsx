@@ -40,6 +40,14 @@ export default function TopBar({ onLogo, onDonate, onSubmit, activeTab = null, o
   const desktop = useDesktop();
   return (
     <div className={`topbar container--v2${children ? ' has-center' : ''}${back ? ' has-back' : ''}${className ? ` ${className}` : ''}`}>
+      {desktop && (
+        <div className="topbar__blur" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+          <i />
+        </div>
+      )}
       <div className="topbar__left">
         {back && <BackButton back={back} className="topbar__back" />}
         <button
