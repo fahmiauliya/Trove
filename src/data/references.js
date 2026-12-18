@@ -82,7 +82,7 @@ export const tabs = [
     label: 'Visuals',
     // Locked: the tab shows greyed with a lock and "Coming soon", and #visuals shows a
     // Coming soon page. The board and its data stay here; remove this line to open it again.
-    locked: true,
+    locked: false,
     // The board's sections. Each holds pictures (files in public/visuals/, `url` = the source pin);
     // `items` can hold links too. The starting layout is src/data/visuals-board.json.
     sections: [

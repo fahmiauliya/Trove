@@ -440,11 +440,10 @@ export default function App() {
   return (
     <TagFilterContext.Provider value={{ tag, setTag }}>
       <SearchProvider tabId={tab.id} actions={searchActions}>
-      {!isCanvas && (
-        <TopBar onLogo={goHome} activeTab={tab.id} onSelectTab={selectTab} onDonate={() => setDialog('donate')} onSubmit={() => setDialog('submit')}>
-          {isTree(tab) && <PageTypeTabs filter={bmFilter} counts={typeCounts(typeScope, bmFilter)} onPick={pickType} onAll={allTypes} />}
-        </TopBar>
-      )}
+      {/* The Visuals board shows the same top bar, floating over the board (Figma 352:8300). */}
+      <TopBar onLogo={goHome} activeTab={tab.id} onSelectTab={selectTab} onDonate={() => setDialog('donate')} onSubmit={() => setDialog('submit')}>
+        {isTree(tab) && <PageTypeTabs filter={bmFilter} counts={typeCounts(typeScope, bmFilter)} onPick={pickType} onAll={allTypes} />}
+      </TopBar>
 
       <main className={isTree(tab) ? 'main--bookmarks' : undefined}>
         {!isCanvas && !locked && !isTree(tab) && <Intro />}

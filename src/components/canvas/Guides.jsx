@@ -7,7 +7,7 @@ const SIDES = ['w', 'e'];
 // Selection outline: a 4px gap between the item and a 1.5px stroke, so the
 // stroke's centre line runs 4.75px outside the item. Handles sit on that line.
 const GAP = 4;
-const STROKE = 1.5;
+const STROKE = 1;
 const MID = GAP + STROKE / 2;
 
 export default function Guides({ guides, spacings, box, handles, sideHandles = false, sidesOnly = false, tip, sizeLabel, groupBox, outlines = [], toScreen, zoom, onHandlePointerDown }) {
