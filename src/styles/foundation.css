@@ -626,14 +626,17 @@ body.is-v2 .soon__text,
   font-size: var(--text-md);
 }
 
+/* Dark name pill (Figma "Chip" Kind=Pill, Theme=Default on the Bookmark tile):
+   #2e2e2e to #111 top to bottom, white label, soft drop and a white top edge. */
 .bm__name-text {
   height: 22px;
   padding: 0 var(--space-2);
   font-size: var(--text-md);
   line-height: 22px;
-  background: #f3f3f3;
-  box-shadow: var(--fx-raised-pill);
-  text-shadow: var(--fx-text-lift);
+  background: linear-gradient(180deg, #2e2e2e 0%, #111111 100%);
+  color: #fff;
+  box-shadow: 0 1px 2px -1px rgba(0, 0, 0, 0.15), 0 1px 1px rgba(0, 0, 0, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
 }
 
 .bm-tag {
@@ -1022,6 +1025,9 @@ body.is-grey .app {
 }
 
 .os-item__src {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   flex: none;
   padding: 1px 6px;
   border-radius: 6px;
@@ -1029,6 +1035,11 @@ body.is-grey .app {
   font-size: var(--text-md);
   line-height: 18px;
   color: var(--muted);
+}
+
+.os-item__src-icon {
+  flex: none;
+  color: #525252;
 }
 
 .os-item:hover .os-item__src {
