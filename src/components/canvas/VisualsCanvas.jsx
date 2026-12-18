@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { tabs } from '../../data/references.js';
 import { modLabel } from '../../lib/platform.js';
 import Modal from '../Modal.jsx';
@@ -106,6 +106,30 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 export const cardHeight = (w) => Math.round(w * 0.625 + 94);
 // Image card: 12px padding around an image at the inner width, natural ratio.
 
+// Section from a tag (Figma flow H). An image matches when every typed word is
+// in its tags, alt text or caption. Loose images join; images already in
+// another section stay where they are. Only a new, empty section asks.
+function tagWords(text) {
+  return (text || '').toLowerCase().split(/[\s,#]+/).filter((w) => w.length > 1);
+}
+function tagMatchFor(items, sectionId, text) {
+  const words = tagWords(text);
+  if (!words.length) return null;
+  if (items.some((it) => it.parentId === sectionId)) return null;
+  const hit = (it) => {
+    const hay = [...(it.tags || []), it.alt, it.caption].filter(Boolean).join(' ').toLowerCase();
+    return words.every((w) => hay.includes(w));
+  };
+  const images = items.filter((it) => it.type === 'image' && hit(it));
+  const join = images.filter((it) => !it.parentId).sort((a, b) => a.y - b.y || a.x - b.x).map((it) => it.id);
+  const stayItems = images.filter((it) => it.parentId && it.parentId !== sectionId);
+  const stayIn = [...new Set(stayItems.map((it) => sectionTitleOf(items, it.parentId)))];
+  return { join, stay: stayItems.map((it) => it.id), joinSet: new Set(join), staySet: new Set(stayItems.map((it) => it.id)), stayIn: stayIn.length === 1 ? stayIn[0] : `${stayIn.length} sections` };
+}
+function sectionTitleOf(items, id) {
+  return items.find((it) => it.id === id)?.title || 'a section';
+}
+
 export default function VisualsCanvas() {
   const canvasRef = useRef(null);
   const [items, setItemsState] = useState([]);
@@ -118,6 +142,11 @@ export default function VisualsCanvas() {
   const snapGridRef = useRef(true);
   const [editingId, setEditingIdState] = useState(null);
   const editingRef = useRef(null);
+  // Section from a tag (Figma flow H): the tag typed in a new section's tab,
+  // the note shown under it, and the fly-in waiting for the next paint.
+  const [tagDraft, setTagDraft] = useState(null); // { sectionId, text }
+  const [tagNote, setTagNote] = useState(null); // { sectionId, text }
+  const tagFlight = useRef(null);
   const [menu, setMenu] = useState(null);
   const [toast, setToast] = useState(null);
   const [saveState, setSaveState] = useState('saved'); // 'saving' while a change waits for the 300ms autosave
@@ -1061,7 +1090,7 @@ export default function VisualsCanvas() {
   const addSection = useCallback(
     (title) => {
       const sections = itemsRef.current.filter((it) => it.type === 'section');
-      const section = { id: newId('section'), type: 'section', title: title || 'Untitled section', color: DEFAULT_SECTION_COLOR, tabSide: 'left', fontSize: 16, cols: DEFAULT_COLS, collapsed: false, x: 0, y: 0, w: SECTION_MIN_W, h: SECTION_MIN_H, z: 0, locked: false };
+      const section = { id: newId('section'), type: 'section', title: title || '', color: DEFAULT_SECTION_COLOR, tabSide: 'left', fontSize: 16, cols: DEFAULT_COLS, collapsed: false, x: 0, y: 0, w: SECTION_MIN_W, h: SECTION_MIN_H, z: 0, locked: false };
       const tab = tabMetrics(section).height;
       if (sections.length) {
         const frames = sections.map((f) => frameOf(f));
@@ -1544,8 +1573,26 @@ export default function VisualsCanvas() {
         return;
       }
       if (item.type === 'section') {
-        const title = text || item.title || 'Section';
-        if (title !== item.title) commit(itemsRef.current.map((it) => (it.id === item.id ? { ...it, title } : it)));
+        const title = text || item.title || 'Untitled section';
+        const match = tagMatchFor(itemsRef.current, item.id, text);
+        setTagDraft(null);
+        if (match && match.join.length) {
+          // Only images with no section join; images in another section never move.
+          const before = new Map();
+          for (const id of match.join) {
+            const el = canvasRef.current?.querySelector(`[data-item-id="${CSS.escape(id)}"]`);
+            if (el) before.set(id, el.getBoundingClientRect());
+          }
+          let next = itemsRef.current.map((it) => (it.id === item.id ? { ...it, title } : it));
+          match.join.forEach((id, i) => {
+            next = next.map((x) => (x.id === id && x.w !== IMAGE_W ? { ...x, w: IMAGE_W, h: imageHeight(x, IMAGE_W) } : x));
+            next = insertChildAt(next, item.id, id, i);
+          });
+          tagFlight.current = { ids: match.join, before };
+          commit(next);
+          const stayed = match.stay.length ? ` · ${match.stay.length} stayed in ${match.stayIn}` : '';
+          setTagNote({ sectionId: item.id, text: `${match.join.length} joined${stayed} · ⌘Z undo` });
+        } else if (title !== item.title) commit(itemsRef.current.map((it) => (it.id === item.id ? { ...it, title } : it)));
         canvasRef.current?.focus({ preventScroll: true });
         return;
       }
@@ -1556,9 +1603,52 @@ export default function VisualsCanvas() {
     [commit, setEditingId]
   );
   const onEditCancel = useCallback(() => {
+    // A new section left without a name keeps the default one.
+    const id = editingRef.current;
+    setItems(itemsRef.current.map((it) => (it.id === id && it.type === 'section' && !it.title ? { ...it, title: 'Untitled section' } : it)));
+    setTagDraft(null);
     setEditingId(null);
     canvasRef.current?.focus({ preventScroll: true });
   }, [setEditingId]);
+
+  const onEditInput = useCallback((item, text) => {
+    if (item.type !== 'section') return;
+    setTagDraft({ sectionId: item.id, text });
+  }, []);
+  const tagMatch = useMemo(() => (tagDraft && editingId === tagDraft.sectionId ? tagMatchFor(items, tagDraft.sectionId, tagDraft.text) : null), [tagDraft, editingId, items]);
+
+  // Fly-in: each joined image lifts (1.06, 120ms), travels to its slot on a soft
+  // arc 24px up at the middle (420ms), then lands. 60ms apart, top-left first.
+  useLayoutEffect(() => {
+    const flight = tagFlight.current;
+    if (!flight) return;
+    tagFlight.current = null;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    flight.ids.forEach((id, i) => {
+      const el = canvasRef.current?.querySelector(`[data-item-id="${CSS.escape(id)}"]`);
+      const from = flight.before.get(id);
+      if (!el || !from || reduce || !el.animate) return;
+      const to = el.getBoundingClientRect();
+      const dx = from.left - to.left;
+      const dy = from.top - to.top;
+      const s = from.width / (to.width || 1);
+      const lift = 24 * viewRef.current.zoom;
+      el.animate(
+        [
+          { translate: `${dx}px ${dy}px`, scale: `${s}`, boxShadow: 'none', offset: 0 },
+          { translate: `${dx}px ${dy}px`, scale: `${s * 1.06}`, boxShadow: '0 12px 32px rgba(0,0,0,0.16)', offset: 0.22, easing: 'cubic-bezier(0.3, 0, 0.2, 1)' },
+          { translate: `${dx / 2}px ${dy / 2 - lift}px`, scale: '1.06', boxShadow: '0 12px 32px rgba(0,0,0,0.16)', offset: 0.6, easing: 'cubic-bezier(0.2, 0, 0.2, 1)' },
+          { translate: '0px 0px', scale: '1', boxShadow: 'none', offset: 1 },
+        ],
+        { duration: 540, delay: i * 60, fill: 'backwards', composite: 'replace' }
+      );
+    });
+  });
+  useEffect(() => {
+    if (!tagNote) return undefined;
+    const t = setTimeout(() => setTagNote(null), 5000);
+    return () => clearTimeout(t);
+  }, [tagNote]);
 
   function onItemDoubleClick(e, item) {
     if (item.type === 'label' && !item.locked) {
@@ -1892,6 +1982,9 @@ export default function VisualsCanvas() {
       onMeasure={onMeasure}
       onEditCommit={onEditCommit}
       onEditCancel={onEditCancel}
+      onEditInput={onEditInput}
+      tagMatch={tagMatch ? (tagMatch.joinSet.has(item.id) ? 'join' : tagMatch.staySet.has(item.id) ? 'stay' : null) : null}
+      tagStayIn={tagMatch && tagMatch.staySet.has(item.id) ? sectionTitleOf(items, item.parentId) : ''}
       onOpen={openLink}
       onRibbonCommit={onRibbonCommit}
       onRibbonCancel={onRibbonCancel}
@@ -1946,6 +2039,17 @@ export default function VisualsCanvas() {
           </div>
         )}
 
+        {(() => {
+          const note = tagMatch && tagDraft?.text.trim() ? { sectionId: tagDraft.sectionId, text: tagMatch.join.length || tagMatch.stay.length ? `${tagMatch.join.length} join${tagMatch.stay.length ? ` · ${tagMatch.stay.length} stay in ${tagMatch.stayIn}` : ''} · Enter to add` : 'No images with this tag' } : tagNote;
+          const g = note && geoms.get(note.sectionId);
+          if (!g) return null;
+          const p = toScreen(g.x + g.w / 2, g.y + g.h);
+          return (
+            <span className="tag-note" role="status" style={{ left: p.x, top: p.y + 10 }}>
+              {note.text}
+            </span>
+          );
+        })()}
         <Guides guides={overlay.guides} spacings={overlay.spacings} box={overlay.box} handles={handles} sideHandles={single?.type === 'label' || single?.type === 'section' || single?.type === 'text'} sidesOnly={single?.type === 'text'} tip={overlay.tip} sizeLabel={sizeLabel} groupBox={groupBox} outlines={outlines} toScreen={toScreen} zoom={view.zoom} onHandlePointerDown={onHandlePointerDown} />
 
         <ToolBar

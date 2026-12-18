@@ -8,7 +8,7 @@ import { TEXT_LINE, TEXT_PAD_X, TEXT_PAD_Y, textColors, textFontSize } from './t
 
 // One thing on the board: a label, a link card, an uploaded image or a picture from the data file.
 // Positioning is done by the parent (world coordinates); this only draws it.
-export default function CanvasItem({ item, selected, editing, imageUrl, dragging, visible = true, childCount = 0, flash = false, dimmed = false, ribbonEditing = false, geom = null, childSelected = false, dropGhost = null, children = null, onPointerDown, onDoubleClick, onContextMenu, onMeasure, onEditCommit, onEditCancel, onOpen, onRibbonCommit, onRibbonCancel }) {
+export default function CanvasItem({ item, selected, editing, imageUrl, dragging, visible = true, childCount = 0, flash = false, dimmed = false, ribbonEditing = false, geom = null, childSelected = false, dropGhost = null, tagMatch = null, tagStayIn = '', children = null, onPointerDown, onEditInput, onDoubleClick, onContextMenu, onMeasure, onEditCommit, onEditCancel, onOpen, onRibbonCommit, onRibbonCancel }) {
   const [tip, setTip] = useState(false);
   const ref = useRef(null);
   const editRef = useRef(null);
@@ -102,7 +102,7 @@ export default function CanvasItem({ item, selected, editing, imageUrl, dragging
   return (
     <div
       ref={ref}
-      className={`citem citem--${item.type}${selected ? ' is-selected' : ''}${item.locked ? ' is-locked' : ''}${editing ? ' is-editing' : ''}${dimmed ? ' is-dimmed' : ''}${flash ? ' is-flash' : ''}${childSelected ? ' has-child-selected' : ''}${dropGhost ? ' is-drop-target' : ''}${item.parentId ? ' is-child' : ''}`}
+      className={`citem citem--${item.type}${selected ? ' is-selected' : ''}${item.locked ? ' is-locked' : ''}${editing ? ' is-editing' : ''}${dimmed ? ' is-dimmed' : ''}${flash ? ' is-flash' : ''}${childSelected ? ' has-child-selected' : ''}${dropGhost ? ' is-drop-target' : ''}${item.parentId ? ' is-child' : ''}${tagMatch ? ` is-tag-${tagMatch}` : ''}`}
       style={style}
       role="group"
       aria-label={label}
@@ -170,6 +170,11 @@ export default function CanvasItem({ item, selected, editing, imageUrl, dragging
 
       {item.type === 'link' && <Card item={{ ...item, key: item.id }} interactive={false} showImage={visible} />}
 
+      {item.type === 'image' && tagMatch === 'stay' && (
+        <span className="tag-stay" aria-hidden="true">
+          In {tagStayIn || 'a section'} · stays
+        </span>
+      )}
       {item.type === 'image' && (
         <>
           <span className="icard">
@@ -219,6 +224,8 @@ export default function CanvasItem({ item, selected, editing, imageUrl, dragging
                 contentEditable
                 suppressContentEditableWarning
                 spellCheck="false"
+                data-placeholder="Type a tag…"
+                onInput={() => onEditInput?.(item, editRef.current?.textContent ?? '')}
                 onKeyDown={(e) => {
                   e.stopPropagation();
                   if (e.key === 'Enter') {

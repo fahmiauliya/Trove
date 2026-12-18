@@ -11,14 +11,14 @@
 //     its logo and nav leave the card; one covering 2/3 or more stays at the top,
 //     unzoomed, with the edge colour below: on the real data and on stand-ins;
 //   - the page never scrolls sideways at 360 and 390;
-//   - the Visuals tab is locked (lock, "Coming soon", a Coming soon page, no board, no search scope)
-//     and all four tabs fit at 360 and 390;
+//   - the Visuals board opens (top bar on top, 1px selection, a section from a tag pulls in
+//     only loose matching images) and all four tabs fit at 360 and 390;
 //   - Open Source: the Thumbnails / List switch is remembered (and survives blocked storage),
 //     a lone card keeps its width, phones get icon-only switch and a tag-free list;
 //   - Components: columns within one tile of each other, chips 12px from the edges;
 //   - the intro and the footer start at the grid's left edge on every tab;
 //   - search (option A): keyboard (Up/Down, Enter, Cmd/Ctrl+Enter, Tab), groups of 3 with
-//     "Show all N", the no-results state (top 5 tags, no key hints), no Visuals content, and a
+//     "Show all N", the no-results state (top 5 tags, no key hints), and a
 //     full-screen sheet with Cancel at 360 and 390;
 //   - the intro shows once: one line with About Trove on later visits, on every tab, and in
 //     full every time without storage;
@@ -573,51 +573,51 @@ try {
     check((await page.textContent('.bp-mcard .bp-card__text')).startsWith('Close pin 2'), `phone: a close pin opens its own note at ${width}`);
     await ctx.close();
   }
-  // The Visuals tab is locked: greyed with a lock, "Coming soon" on hover, never opens.
+  // The Visuals board is open (Figma "1 · Visuals board"): the tab opens it, the top bar
+  // floats over it, selection lines are 1px with 6px handles, and a new section made
+  // from a tag pulls in only the loose images that match (Figma flow H).
   {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await page.goto(`${base}#bookmarks`);
     await page.waitForSelector('.bm-bar');
-    const lock = page.locator('.segment.is-locked');
-    check((await lock.count()) === 1 && (await lock.getAttribute('aria-disabled')) === 'true' && (await lock.textContent()).includes('Visuals'), 'Visuals tab: greyed, with a lock, aria-disabled');
-    await lock.hover({ force: true });
-    await page.waitForSelector('.locked-tip');
-    check((await page.textContent('.locked-tip')) === 'Coming soon', 'Visuals tab: hover shows "Coming soon"');
-    await lock.click({ force: true });
+    check((await page.locator('.segment.is-locked').count()) === 0, 'Visuals tab: not locked');
     await page.keyboard.press('4');
-    await page.waitForTimeout(150);
-    check(page.url().endsWith('#bookmarks') && !(await page.isVisible('[data-canvas]')), 'Visuals tab: a click or the 4 key never opens it', page.url());
-    await page.goto(`${base}#visuals`);
-    await page.waitForSelector('.soon');
-    check((await page.textContent('.soon__title')) === 'Visuals is coming soon' && (await page.locator('[data-canvas]').count()) === 0, 'old #visuals link: a Coming soon page, no board');
-    await page.click('.soon >> text=Components');
-    await page.waitForSelector('.fgrid');
-    check(page.url().endsWith('#components'), 'Coming soon: the Components button goes to Components', page.url());
-    await page.goto(`${base}#visuals`);
-    await page.click('.soon >> text=Browse Bookmarks');
-    await page.waitForSelector('.bm-bar');
-    check(page.url().endsWith('#bookmarks'), 'Coming soon: Browse Bookmarks goes to Bookmarks', page.url());
-    await page.keyboard.press('ControlOrMeta+k');
-    await page.waitForSelector('.swin.is-open');
-    const goTo = await page.$$eval('.sgo__name', (els) => els.map((e) => e.textContent));
-    check(goTo.length === 3 && !goTo.includes('Visuals'), 'search: no Visuals "Go to" card while it is locked', goTo.join(' | '));
+    await page.waitForSelector('[data-canvas]');
+    check(page.url().endsWith('#visuals') && (await page.isVisible('.topbar')), 'Visuals tab: the 4 key opens the board, top bar on top', page.url());
+    await page.waitForTimeout(800);
+    await page.getByText('Section', { exact: true }).first().click();
+    await page.waitForSelector('.section__edit');
+    check((await page.getAttribute('.section__edit', 'data-placeholder')) === 'Type a tag…', 'board: a new section asks "Type a tag…"');
+    await page.keyboard.type('sky');
+    await page.waitForTimeout(200);
+    const match = await page.evaluate(() => ({ join: document.querySelectorAll('.is-tag-join').length, stay: document.querySelectorAll('.is-tag-stay').length, badge: document.querySelector('.tag-stay')?.textContent || '', note: document.querySelector('.tag-note')?.textContent || '' }));
+    check(match.join >= 1 && match.stay >= 1 && /stays$/.test(match.badge) && /Enter to add$/.test(match.note), 'board: typing a tag rings loose matches and badges images that stay', JSON.stringify(match));
+    const stayId = await page.getAttribute('.is-tag-stay', 'data-item-id');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(900);
+    const after = await page.evaluate((stay) => {
+      const sec = [...document.querySelectorAll('.citem--section')].find((s) => s.querySelector('.section__title')?.textContent.toLowerCase().includes('sky'));
+      return { kids: sec ? sec.querySelectorAll('.citem--image').length : -1, stayMoved: sec ? !!sec.querySelector(`[data-item-id="${stay}"]`) : true, note: document.querySelector('.tag-note')?.textContent || '' };
+    }, stayId);
+    check(after.kids === match.join && !after.stayMoved && /joined .*⌘Z undo$/.test(after.note), 'board: Enter joins only the loose matches, the others stay', JSON.stringify(after));
+    const sel = await page.evaluate(() => {
+      const o = document.querySelector('.citem--section.is-selected .section__outline');
+      const h = document.querySelector('.handle');
+      return { line: o && getComputedStyle(o).strokeWidth, handle: h && getComputedStyle(h).width };
+    });
+    check(sel.line === '1px' && sel.handle === '6px', 'board: 1px selection line and 6px handles', JSON.stringify(sel));
     await page.close();
   }
   for (const width of [360, 390]) {
     const ctx = await browser.newContext({ viewport: { width, height: 800 }, isMobile: true, hasTouch: true });
     const page = await ctx.newPage();
     await page.goto(`${base}#open-source`);
-    await page.waitForSelector('.segment.is-locked');
+    await page.waitForSelector('.segments__track');
     const nav = await page.evaluate(() => {
       const t = document.querySelector('.segments__track');
-      const label = document.querySelector('.segment.is-locked .segment__label');
-      return { fits: t.scrollWidth <= t.clientWidth, iconOnly: getComputedStyle(label).display === 'none', tabs: document.querySelectorAll('.segment').length };
+      return { fits: t.scrollWidth <= t.clientWidth, tabs: document.querySelectorAll('.segment').length };
     });
-    check(nav.fits && nav.iconOnly && nav.tabs === 4, `phone: all four tabs fit, Visuals as a lock only, at ${width}`, JSON.stringify(nav));
-    await page.tap('.segment.is-locked', { force: true });
-    await page.waitForSelector('.locked-tip');
-    const tip = await page.evaluate(() => { const r = document.querySelector('.locked-tip').getBoundingClientRect(); return { t: document.querySelector('.locked-tip').textContent, in: r.left >= 0 && r.right <= innerWidth }; });
-    check(tip.t === 'Coming soon' && tip.in, `phone: a tap on the lock shows "Coming soon" on screen at ${width}`, JSON.stringify(tip));
+    check(nav.fits && nav.tabs === 4, `phone: all four tabs fit at ${width}`, JSON.stringify(nav));
     await ctx.close();
   }
 
@@ -911,21 +911,6 @@ try {
     await page.click('.snone .stag >> nth=0');
     await page.waitForSelector('.sq__chip');
     check((await page.locator('.srow').count()) > 0, 'search: a tag chip in the no-results state shows that tag\'s results');
-    // Nothing from the locked Visuals tab.
-    const visualNames = await page.evaluate(async () => {
-      const { tabs } = await import('/src/data/references.js');
-      const v = tabs.find((t) => t.id === 'visuals');
-      return (v?.sections || []).flatMap((s) => [s.title, ...s.items.map((i) => i.name)]).slice(0, 6);
-    });
-    let leaked = [];
-    for (const name of visualNames) {
-      await page.fill('.sq__input', name);
-      await page.waitForTimeout(150);
-      const g = await page.$$eval('.sgroup__label span:first-child', (els) => els.map((e) => e.textContent));
-      const hit = await page.$$eval('.srow__name', (els, n) => els.some((e) => e.textContent === n), name);
-      if (g.includes('Visuals') || hit) leaked.push(name);
-    }
-    check(visualNames.length > 0 && leaked.length === 0, 'search: Visuals content never shows while it is locked', leaked.join(', '));
     await page.keyboard.press('Escape');
     await page.waitForSelector('.swin', { state: 'detached' });
     check(true, 'search: Esc closes it');

@@ -147,12 +147,12 @@ export default function ToolBar({ selectionCount, canEdit, allLocked, labelColor
         <div className="cbar__fade" key="add">
           <button type="button" className="cbar__text" onClick={() => onAddSection()} aria-label="Add section" title="Add a section">
             <SectionIcon />
-            <span className="cbar__word">+ Section</span>
+            <span className="cbar__word">Section</span>
           </button>
           <span className="cbar__divider" />
           <button type="button" className="cbar__text" onClick={() => onAddText()} aria-label="Add text" title="Add text">
             <TextIcon />
-            <span className="cbar__word">+ Text</span>
+            <span className="cbar__word">Text</span>
           </button>
           <span className="cbar__divider" />
           <button type="button" className="cbar__text" onClick={() => fileRef.current?.click()} aria-label="Upload image" title="Upload image">
