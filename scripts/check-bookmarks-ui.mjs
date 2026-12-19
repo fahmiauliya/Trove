@@ -626,6 +626,9 @@ try {
   {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage();
+    // The build writes /github-stars.json; here it is stood in for, and GitHub's API is not asked.
+    await page.route('**/github-stars.json', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ stars: { 'radix-ui/primitives': 18432 } }) }));
+    await page.route('https://api.github.com/**', (route) => route.fulfill({ status: 404, body: '{}' }));
     await page.goto(`${base}#open-source`);
     await page.waitForSelector('.os-items .os-item');
     const r = await page.evaluate(() => {
@@ -639,13 +642,19 @@ try {
         radius: card.borderRadius,
         raised: card.boxShadow !== 'none',
         oneLine: desc.whiteSpace === 'nowrap' && desc.textOverflow === 'ellipsis',
-        src: document.querySelector('.os-item__src')?.textContent,
+        src: document.querySelector('.os-item__meta')?.textContent,
         switch: document.querySelectorAll('.os-switch').length,
         side: document.querySelectorAll('.side-list .bm-side__item').length,
         menu: getComputedStyle(document.querySelector('.open-source .side-menu')).display,
       };
     });
     check(r.perRow === 2 && r.page === 'rgb(249, 249, 249)' && r.card === 'rgb(255, 255, 255)' && r.radius === '8px' && r.raised && r.oneLine && Boolean(r.src) && r.switch === 0 && r.side >= 3 && r.menu === 'none', 'Open Source: white raised cards 2 across on a #f9f9f9 page, one-line descriptions, no view switch, categories in the sidebar', JSON.stringify(r));
+    await page.waitForTimeout(300);
+    const meta = await page.evaluate(() => [...document.querySelectorAll('.os-item')].map((c) => ({ name: c.querySelector('.os-item__name').textContent, meta: c.querySelector('.os-item__meta').textContent, icons: c.querySelectorAll('.os-item__meta svg').length })));
+    const radix = meta.find((m) => m.name === 'Radix Primitives');
+    const shadcn = meta.find((m) => m.name === 'shadcn/ui');
+    const craft = meta.find((m) => m.name === 'Crafting Apps');
+    check(radix?.meta === 'radix-ui18.4k' && radix.icons === 2 && shadcn?.meta === 'shadcn-ui' && shadcn.icons === 1 && craft?.meta === 'getartcraft.com' && craft.icons === 0, 'Open Source: GitHub cards show the logo and owner, and the star icon with the count when it is known; other sites show the domain', JSON.stringify({ radix, shadcn, craft }));
     await page.click('.side-list .bm-side__item >> text=Icons');
     check((await page.locator('.os-section').count()) === 1 && (await page.textContent('.os-section h3')) === 'Icons', 'Open Source: a category in the sidebar shows only that section');
     await page.click('.side-list .bm-side__item >> text=All');

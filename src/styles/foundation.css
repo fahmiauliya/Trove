@@ -1106,26 +1106,25 @@ body.is-grey .app {
   text-overflow: ellipsis;
 }
 
-.os-item__src {
+.os-item__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  min-width: 0;
+  font-size: var(--text-md);
+  line-height: 18px;
+  color: var(--faint);
+}
+
+.os-item__meta-part {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  flex: none;
-  padding: 1px 6px;
-  border-radius: 6px;
-  background: #f5f5f5;
-  font-size: var(--text-md);
-  line-height: 18px;
-  color: var(--muted);
 }
 
-.os-item__src-icon {
+.os-item__meta-icon {
   flex: none;
-  color: #525252;
-}
-
-.os-item:hover .os-item__src {
-  background: #f0f0f0;
 }
 
 .os-item__go {
