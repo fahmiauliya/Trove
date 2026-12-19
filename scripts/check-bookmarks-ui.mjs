@@ -668,28 +668,30 @@ try {
     await page.waitForTimeout(500);
     const to = await page.evaluate(() => document.querySelector('.bm-side__item[aria-pressed="true"]').getBoundingClientRect().top);
     check(mid > from + 1 && mid < to - 1, 'sidebar: the chosen row slides to the new choice', JSON.stringify({ from, mid, to }));
-    // Components tags: once a tag is chosen, only tags that still match something stay,
-    // each counting what is left, so a click never leads to an empty page.
+    // Components tags work like Bookmarks' page types: one at a time, the whole list
+    // always showing, a click on another tag switches, a click on the chosen one shows
+    // all again, and no tag leads to an empty page.
     {
       await page.click('.segment >> text=Components');
       await page.waitForSelector('.fgrid .ftile');
-      const before = await page.locator('.side-list .bm-side__item').count();
-      await page.click('.side-list .bm-side__item:not([aria-pressed="true"]) >> nth=1');
-      await page.waitForTimeout(300);
-      const list = await page.evaluate(() => [...document.querySelectorAll('.side-list .bm-side__item')].slice(1).map((b) => ({ n: +b.querySelector('.bm-side__count').textContent, on: b.getAttribute('aria-pressed') === 'true', label: b.firstChild.textContent.trim() })));
-      const rows = list.map((r) => r.n);
-      const tiles = await page.locator('.fgrid .ftile').count();
-      let empties = 0;
-      for (const r of list.filter((x) => !x.on)) {
-        const row = () => page.locator('.side-list .bm-side__label').filter({ hasText: new RegExp(`^${r.label}$`) }).first();
-        await row().click();
+      const rowsOf = () => page.evaluate(() => [...document.querySelectorAll('.side-list .bm-side__item')].map((b) => ({ label: b.querySelector('.bm-side__label').textContent, n: +b.querySelector('.bm-side__count').textContent, on: b.getAttribute('aria-pressed') === 'true' })));
+      const all = await rowsOf();
+      const label = (l) => page.locator('.side-list .bm-side__label').filter({ hasText: new RegExp(`^${l}$`) }).first();
+      let wrong = [];
+      for (const r of all.slice(1)) {
+        await label(r.label).click();
         await page.waitForTimeout(150);
-        if ((await page.locator('.content__empty').count()) > 0) empties += 1;
-        await row().click();
-        await page.waitForTimeout(150);
+        const now = await rowsOf();
+        const on = now.filter((x) => x.on).map((x) => x.label);
+        const tiles = await page.locator('.fgrid .ftile').count();
+        const empty = await page.locator('.content__empty').count();
+        if (now.length !== all.length || on.length !== 1 || on[0] !== r.label || tiles !== r.n || empty) wrong.push(r.label);
       }
-      check(rows.length < before - 1 && rows.every((n) => n > 0 && n <= tiles) && empties === 0, 'Components: after choosing a tag, tags with no match leave the list and none leads to an empty page', JSON.stringify({ before, rows, tiles, empties }));
-      await page.click('.side-list .bm-side__item >> text=All');
+      const last = all[all.length - 1].label;
+      await label(last).click();
+      await page.waitForTimeout(150);
+      const back = (await rowsOf()).filter((x) => x.on).map((x) => x.label);
+      check(wrong.length === 0 && back.length === 1 && back[0] === 'All', 'Components: one tag at a time, the full list stays, another tag switches, the chosen one again shows all', JSON.stringify({ wrong, back }));
       await page.click('.segment >> text=Bookmarks');
       await page.waitForSelector('.bm-view .bm');
     }

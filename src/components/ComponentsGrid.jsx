@@ -20,9 +20,10 @@ import { linkEntries, useCardMenu, useLongPress } from './CardMenu.jsx';
 // two chips along the bottom (who made it on the left; the library's logo on
 // the right) land on that colour, never on the
 // component. Tiles are placed here, each into the shortest column, from the
-// media sizes in the data file, so nothing moves while media loads. Several
-// tags can be selected at once (a tile shows only when it has all of them);
-// the filter is kept as comma-separated slugs in the shared tag state and the URL.
+// media sizes in the data file, so nothing moves while media loads. Tags work
+// like Bookmarks' page types: one at a time, the whole list always showing; a
+// click on another tag switches to it, a click on the chosen one (or All) shows
+// all again. The tag is kept in the shared tag state and the URL.
 const GAP = 12;
 const WIDE = 1.45; // media wider than this (w / h) gets the fixed 5:4 tile
 const WIDE_TILE = 4 / 5; // tile height / width for wide media
@@ -243,18 +244,9 @@ export default function ComponentsGrid({ items }) {
     return byDate(list, sort);
   }, [items, selected, sort]);
   const pick = (slug) => {
-    const next = isOn(slug) ? selected.filter((s) => s !== slug) : [...selected, slug];
-    setTag(next.length ? next.join(',') : null);
+    setTag(isOn(slug) && selected.length === 1 ? null : slug);
   };
-  // With tags chosen, each other tag counts only the tiles still showing, and a tag
-  // that would leave nothing is taken out of the list instead of leading to an
-  // empty page.
-  const choices = useMemo(() => {
-    if (!selected.length) return tags.map((t) => ({ id: t.slug, label: t.label, n: t.n, on: false }));
-    const left = new Map();
-    for (const it of shown) for (const t of it.tags || []) { const slug = tagSlug(t); left.set(slug, (left.get(slug) || 0) + 1); }
-    return tags.filter((t) => selected.includes(t.slug) || left.get(t.slug)).map((t) => ({ id: t.slug, label: t.label, n: left.get(t.slug) || 0, on: selected.includes(t.slug) }));
-  }, [tags, selected, shown]);
+  const choices = tags.map((t) => ({ id: t.slug, label: t.label, n: t.n, on: isOn(t.slug) }));
 
   // Container width, debounced 100ms on resize.
   useLayoutEffect(() => {
