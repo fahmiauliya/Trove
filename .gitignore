@@ -4,4 +4,3 @@ dist/
 *.log
 # The extension's local token file: never commit it (npm test also checks for tokens)
 extension/config.local.json
-public/github-stars.json
