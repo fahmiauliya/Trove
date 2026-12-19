@@ -668,6 +668,31 @@ try {
     await page.waitForTimeout(500);
     const to = await page.evaluate(() => document.querySelector('.bm-side__item[aria-pressed="true"]').getBoundingClientRect().top);
     check(mid > from + 1 && mid < to - 1, 'sidebar: the chosen row slides to the new choice', JSON.stringify({ from, mid, to }));
+    // Components tags: once a tag is chosen, only tags that still match something stay,
+    // each counting what is left, so a click never leads to an empty page.
+    {
+      await page.click('.segment >> text=Components');
+      await page.waitForSelector('.fgrid .ftile');
+      const before = await page.locator('.side-list .bm-side__item').count();
+      await page.click('.side-list .bm-side__item:not([aria-pressed="true"]) >> nth=1');
+      await page.waitForTimeout(300);
+      const list = await page.evaluate(() => [...document.querySelectorAll('.side-list .bm-side__item')].slice(1).map((b) => ({ n: +b.querySelector('.bm-side__count').textContent, on: b.getAttribute('aria-pressed') === 'true', label: b.firstChild.textContent.trim() })));
+      const rows = list.map((r) => r.n);
+      const tiles = await page.locator('.fgrid .ftile').count();
+      let empties = 0;
+      for (const r of list.filter((x) => !x.on)) {
+        const row = () => page.locator('.side-list .bm-side__label').filter({ hasText: new RegExp(`^${r.label}$`) }).first();
+        await row().click();
+        await page.waitForTimeout(150);
+        if ((await page.locator('.content__empty').count()) > 0) empties += 1;
+        await row().click();
+        await page.waitForTimeout(150);
+      }
+      check(rows.length < before - 1 && rows.every((n) => n > 0 && n <= tiles) && empties === 0, 'Components: after choosing a tag, tags with no match leave the list and none leads to an empty page', JSON.stringify({ before, rows, tiles, empties }));
+      await page.click('.side-list .bm-side__item >> text=All');
+      await page.click('.segment >> text=Bookmarks');
+      await page.waitForSelector('.bm-view .bm');
+    }
     // Components cards look like Bookmark tiles: raised, white pills, the author's photo
     // only at rest and the name on hover.
     await page.click('.segment >> text=Components');

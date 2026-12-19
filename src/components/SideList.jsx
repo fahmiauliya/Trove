@@ -16,11 +16,15 @@ export function SideThumb({ chosen }) {
     const list = el?.parentElement;
     if (!list || !el) return undefined;
     const place = () => {
-      const on = list.querySelector('.bm-side__item[aria-pressed="true"]');
-      if (!on) {
+      const pressed = list.querySelectorAll('.bm-side__item[aria-pressed="true"]');
+      // Several rows chosen at once (Components tags): each row keeps its own white.
+      if (pressed.length !== 1) {
         el.style.opacity = '0';
+        list.classList.remove('has-thumb');
+        placed.current = false;
         return;
       }
+      const on = pressed[0];
       if (!placed.current) el.style.transition = 'none';
       el.style.opacity = '1';
       el.style.height = `${on.offsetHeight}px`;

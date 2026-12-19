@@ -246,7 +246,15 @@ export default function ComponentsGrid({ items }) {
     const next = isOn(slug) ? selected.filter((s) => s !== slug) : [...selected, slug];
     setTag(next.length ? next.join(',') : null);
   };
-  const choices = tags.map((t) => ({ id: t.slug, label: t.label, n: t.n, on: isOn(t.slug) }));
+  // With tags chosen, each other tag counts only the tiles still showing, and a tag
+  // that would leave nothing is taken out of the list instead of leading to an
+  // empty page.
+  const choices = useMemo(() => {
+    if (!selected.length) return tags.map((t) => ({ id: t.slug, label: t.label, n: t.n, on: false }));
+    const left = new Map();
+    for (const it of shown) for (const t of it.tags || []) { const slug = tagSlug(t); left.set(slug, (left.get(slug) || 0) + 1); }
+    return tags.filter((t) => selected.includes(t.slug) || left.get(t.slug)).map((t) => ({ id: t.slug, label: t.label, n: left.get(t.slug) || 0, on: selected.includes(t.slug) }));
+  }, [tags, selected, shown]);
 
   // Container width, debounced 100ms on resize.
   useLayoutEffect(() => {
