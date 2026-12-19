@@ -655,6 +655,23 @@ try {
     const shadcn = meta.find((m) => m.name === 'shadcn/ui');
     const craft = meta.find((m) => m.name === 'Crafting Apps');
     check(radix?.meta === 'radix-ui18.4k' && radix.icons === 2 && shadcn?.meta === 'shadcn-ui' && shadcn.icons === 1 && craft?.meta === 'getartcraft.com' && craft.icons === 0, 'Open Source: GitHub cards show the logo and owner, and the star icon with the count when it is known; other sites show the domain', JSON.stringify({ radix, shadcn, craft }));
+    // While the counts load, a soft skeleton sits where they go; then they fade in.
+    {
+      const p2 = await ctx.newPage();
+      await p2.route('**/github-stars.json', async (route) => {
+        await new Promise((r) => setTimeout(r, 900));
+        await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ stars: { 'radix-ui/primitives': 18432 } }) });
+      });
+      await p2.route('https://api.github.com/**', (route) => route.fulfill({ status: 404, body: '{}' }));
+      await p2.goto(`${base}#open-source`);
+      await p2.waitForSelector('.os-items .os-item');
+      const early = await p2.locator('.os-item__skel').count();
+      await p2.waitForTimeout(1400);
+      const late = await p2.locator('.os-item__skel').count();
+      const stars = await p2.locator('.os-item__stars').count();
+      check(early > 0 && late === 0 && stars === 1, 'Open Source: a soft skeleton shows while star counts load, then the counts replace it', JSON.stringify({ early, late, stars }));
+      await p2.close();
+    }
     await page.click('.side-list .bm-side__item >> text=Icons');
     check((await page.locator('.os-section').count()) === 1 && (await page.textContent('.os-section h3')) === 'Icons', 'Open Source: a category in the sidebar shows only that section');
     await page.click('.side-list .bm-side__item >> text=All');

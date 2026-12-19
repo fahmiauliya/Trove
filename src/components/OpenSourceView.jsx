@@ -48,7 +48,7 @@ const ownerOf = (item) => item.url.replace(/^https?:\/\/(www\.)?github\.com\//, 
 
 function OsItem({ item, onMenu }) {
   const press = useLongPress(onMenu);
-  const stars = useGithubStars(repoOf(item));
+  const { n: stars, loading } = useGithubStars(repoOf(item));
   return (
     <a className="os-item" href={item.url} target="_blank" rel="noopener noreferrer" title={repoLabel(item)} data-key={item.key} onClick={() => addRecent(`item:${item.key}`)} onContextMenu={onMenu} {...press}>
       <span className="os-item__top">
@@ -59,11 +59,15 @@ function OsItem({ item, onMenu }) {
               <GitHubLogo />
               {ownerOf(item)}
             </span>
-            {stars != null && (
-              <span className="os-item__meta-part" title={`${stars.toLocaleString('en')} stars on GitHub`}>
-                <StarIcon />
-                {formatStars(stars)}
-              </span>
+            {loading ? (
+              <span className="os-item__skel" aria-hidden="true" />
+            ) : (
+              stars != null && (
+                <span className="os-item__meta-part os-item__stars" title={`${stars.toLocaleString('en')} stars on GitHub`}>
+                  <StarIcon />
+                  {formatStars(stars)}
+                </span>
+              )
             )}
           </span>
         ) : (

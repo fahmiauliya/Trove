@@ -51,28 +51,32 @@ function askGitHub(repo) {
   return asked.get(repo);
 }
 
+// Returns { n, loading }: n is the count or null; loading is true until we know
+// (the card shows a soft skeleton meanwhile, and nothing if no count comes).
 export function useGithubStars(repo) {
-  const [n, setN] = useState(() => {
+  const [state, setState] = useState(() => {
     const c = repo && readCache()[repo];
-    return c && Date.now() - c.at < DAY ? c.n : null;
+    if (c && Date.now() - c.at < DAY) return { n: c.n, loading: false };
+    return { n: null, loading: Boolean(repo) };
   });
   useEffect(() => {
     if (!repo) return undefined;
     let live = true;
+    const done = (n) => live && setState({ n: n ?? null, loading: false });
     loadBuilt().then((stars) => {
       if (!live) return;
-      if (stars[repo] != null) setN(stars[repo]);
+      if (stars[repo] != null) done(stars[repo]);
       else {
         const c = readCache()[repo];
-        if (c && Date.now() - c.at < DAY) setN(c.n);
-        else askGitHub(repo).then((v) => live && v != null && setN(v));
+        if (c && Date.now() - c.at < DAY) done(c.n);
+        else askGitHub(repo).then(done);
       }
     });
     return () => {
       live = false;
     };
   }, [repo]);
-  return n;
+  return state;
 }
 
 // 3300 → "3.3k", 74210 → "74.2k", 128000 → "128k", 950 → "950".

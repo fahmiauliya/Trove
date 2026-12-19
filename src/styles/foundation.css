@@ -1127,6 +1127,40 @@ body.is-grey .app {
   flex: none;
 }
 
+/* While the star count loads: a soft, quiet bar the size of "☆ 12.3k", then the
+   count fades in. */
+.os-item__skel {
+  display: inline-block;
+  flex: none;
+  width: 44px;
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #f3f3f3 0%, #ececec 50%, #f3f3f3 100%);
+  background-size: 200% 100%;
+  animation: os-skel 1.6s ease-in-out infinite;
+}
+
+.os-item__stars {
+  animation: os-fade-in 240ms ease-out;
+}
+
+@keyframes os-skel {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+
+@keyframes os-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .os-item__skel,
+  .os-item__stars {
+    animation: none;
+  }
+}
+
 .os-item__go {
   display: flex;
   flex: none;
