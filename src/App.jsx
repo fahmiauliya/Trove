@@ -4,7 +4,6 @@ import { flattenItems, folderPath, hashFor, isTree, parseHash, tagLabel, tagSlug
 import { EMPTY_FILTER, bookmarksUnder, clearFilterParams, isFiltering, popLast, readFilter, typeCounts, writeFilter } from './lib/bookmarkFilters.js';
 import { TagFilterContext } from './components/Card.jsx';
 import { CloseIcon } from './components/Icons.jsx';
-import Intro from './components/Intro.jsx';
 import ReferenceSection from './components/ReferenceSection.jsx';
 import BookmarksView from './components/BookmarksView.jsx';
 import ComponentsGrid from './components/ComponentsGrid.jsx';
@@ -367,6 +366,14 @@ export default function App() {
     return () => document.body.classList.remove('has-filter');
   }, [tag, isCanvas, locked, tab]);
 
+  // Bookmarks, Components and Open Source sit on a #f9f9f9 page with white raised
+  // cards and rows (Figma, 18 Dec); Visuals keeps its own board.
+  useEffect(() => {
+    const grey = !isCanvas && ['bookmarks', 'components', 'open-source'].includes(tab.id);
+    document.body.classList.toggle('is-grey', grey);
+    return () => document.body.classList.remove('is-grey');
+  }, [isCanvas, tab]);
+
   // Every page is a v2 page: the top bar sits in the page, the tabs float at the bottom.
   useEffect(() => {
     document.body.classList.add('is-v2');
@@ -446,7 +453,6 @@ export default function App() {
       </TopBar>
 
       <main className={isTree(tab) ? 'main--bookmarks' : undefined}>
-        {!isCanvas && !locked && !isTree(tab) && <Intro />}
 
         <div ref={contentRef} className="content-anchor" />
 

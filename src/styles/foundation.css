@@ -8,6 +8,8 @@
 
 :root {
   /* Figma "Special/*" effects. */
+  /* Figma Special/Raised Dark: cards, tiles and the chosen sidebar row (no 1px ring). */
+  --fx-raised-card: 0 1px 2px -1px rgba(0, 0, 0, 0.15), 0 0.5px 1px 0.5px rgba(0, 0, 0, 0.1);
   --fx-raised-pill: 0 1px 2px -1px rgba(0, 0, 0, 0.15), 0 0.5px 1px 0.5px rgba(0, 0, 0, 0.1), 0 0 1px rgba(0, 0, 0, 0.25);
   --fx-raised-glass: inset 0 1px 1px rgba(255, 255, 255, 0.85), inset 0 -1px 1px rgba(17, 17, 17, 0.05), 0 0 0 0.5px rgba(17, 17, 17, 0.08), 0 1px 3px rgba(17, 17, 17, 0.06);
   --fx-raised-dark: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 2px -1px rgba(0, 0, 0, 0.15), 0 1px 1px rgba(0, 0, 0, 0.1);
@@ -297,6 +299,42 @@ body.is-v2 .soon__text,
     pointer-events: auto;
   }
 
+  /* Progressive blur behind the fixed top bar: four stacked layers, each blurring
+     a bit more and masked to its own band, so the blur grows smoothly toward the
+     top with no hard edge; a soft white fade sits over them. */
+  .topbar > .topbar__blur {
+    position: absolute;
+    inset: 0 0 -72px 0;
+    z-index: -1;
+    pointer-events: none;
+  }
+
+  .topbar__blur > i {
+    position: absolute;
+    inset: 0;
+  }
+
+  .topbar__blur > i:nth-child(1) { -webkit-backdrop-filter: blur(1px); backdrop-filter: blur(1px); -webkit-mask-image: linear-gradient(to top, transparent 0%, #000 20%, #000 40%, transparent 60%); mask-image: linear-gradient(to top, transparent 0%, #000 20%, #000 40%, transparent 60%); }
+  .topbar__blur > i:nth-child(2) { -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); -webkit-mask-image: linear-gradient(to top, transparent 20%, #000 40%, #000 60%, transparent 80%); mask-image: linear-gradient(to top, transparent 20%, #000 40%, #000 60%, transparent 80%); }
+  .topbar__blur > i:nth-child(3) { -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px); -webkit-mask-image: linear-gradient(to top, transparent 40%, #000 60%, #000 80%, transparent 100%); mask-image: linear-gradient(to top, transparent 40%, #000 60%, #000 80%, transparent 100%); }
+  .topbar__blur > i:nth-child(4) { -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); -webkit-mask-image: linear-gradient(to top, transparent 60%, #000 80%); mask-image: linear-gradient(to top, transparent 60%, #000 80%); }
+
+  .topbar__blur::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to bottom, rgba(var(--blur-tint), 0.85) 0%, rgba(var(--blur-tint), 0.6) 35%, rgba(var(--blur-tint), 0.25) 65%, rgba(var(--blur-tint), 0) 100%);
+  }
+
+  /* The fade takes the page colour, so grey pages get no whiter band at the top. */
+  .topbar__blur { --blur-tint: 255, 255, 255; }
+  body.is-grey .topbar__blur { --blur-tint: 249, 249, 249; }
+
+  /* The board keeps its floating top bar clear. */
+  body.is-canvas .topbar__blur {
+    display: none;
+  }
+
   .topbar__left,
   .topbar__right {
     height: 36px;
@@ -378,9 +416,41 @@ body.is-v2 .soon__text,
 }
 
 .bm-side__list {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+
+/* The selected row's white background slides between rows (SideThumb). */
+.bm-side__thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 0;
+  border-radius: var(--radius-6);
+  background: #fff;
+  box-shadow: var(--fx-raised-card);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), height 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 120ms ease-out;
+}
+
+.bm-side__list > .bm-side__item {
+  position: relative;
+  z-index: 1;
+}
+
+.bm-side__list.has-thumb > .bm-side__item[aria-pressed='true'] {
+  background: none;
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bm-side__thumb {
+    transition: none;
+  }
 }
 
 .bm-side__item {
@@ -408,7 +478,8 @@ body.is-v2 .soon__text,
 }
 
 .bm-side__item[aria-pressed='true'] {
-  background: var(--surface);
+  background: #fff;
+  box-shadow: var(--fx-raised-card);
 }
 
 .bm-side__item:focus-visible {
@@ -586,7 +657,7 @@ body.is-v2 .soon__text,
 
 .bm-view .bm {
   background: var(--surface);
-  box-shadow: var(--fx-raised-pill);
+  box-shadow: var(--fx-raised-card);
 }
 
 .bm-view .bm-pic {
@@ -623,13 +694,15 @@ body.is-v2 .soon__text,
   font-size: var(--text-md);
 }
 
+/* Name pill (Figma "Bookmark tile" Name): white #fff to #f3f3f3, dark label, raised. */
 .bm__name-text {
   height: 22px;
   padding: 0 var(--space-2);
   font-size: var(--text-md);
   line-height: 22px;
-  background: #f3f3f3;
-  box-shadow: var(--fx-raised-pill);
+  background: var(--pill-white);
+  color: var(--text, #0a0a0a);
+  box-shadow: var(--fx-raised-card), inset 0 1px 0 #fff;
   text-shadow: var(--fx-text-lift);
 }
 
@@ -863,6 +936,7 @@ body.is-v2 .soon__text,
    pills (the Primary button look) on dark media; the right pill is the logo only. */
 .ftile {
   border-radius: var(--radius-16, 16px);
+  box-shadow: var(--fx-raised-card);
 }
 
 .ftile__foot {
@@ -927,31 +1001,91 @@ body.is-v2 .soon__text,
   border-radius: 6px;
 }
 
-.ftile.is-dark .ftile__chip,
-.ftile.is-dark .ftile__chip:hover,
+/* Same as the Bookmark tile: white raised pills on every card, light or dark media. */
+.ftile.is-dark .ftile__chip:not(.ftile__brand),
+.ftile.is-dark .ftile__chip:not(.ftile__brand):hover,
 .ftile.is-dark .ftile__new {
-  background: linear-gradient(180deg, #2e2e2e 0%, #0a0a0a 100%);
-  box-shadow: var(--fx-raised-dark);
-  color: #fff;
-  text-shadow: none;
+  background: var(--pill-white);
+  box-shadow: var(--fx-raised-card), inset 0 1px 0 #fff;
+  color: var(--text);
+  text-shadow: var(--fx-text-lift);
 }
 
-.ftile.is-dark .ftile__chip:hover {
-  background: linear-gradient(180deg, #3a3a3a 0%, #141414 100%);
+/* The author pill (Figma "Author - Photo/Letter" Collapsed / Expanded): only the
+   photo at rest; on hover the pill opens and the name slides out. Touch screens,
+   which have no hover, keep the name showing. */
+@media (hover: hover) {
+  .ftile__who,
+  .ftile__who:hover {
+    gap: 0;
+    padding: 0;
+    transition: padding 240ms cubic-bezier(0.22, 1, 0.36, 1), gap 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .ftile__who .ftile__avatar,
+  .ftile__who .ftile__logo,
+  .ftile__who .site-icon {
+    width: 22px;
+    height: 22px;
+    transition: width 240ms cubic-bezier(0.22, 1, 0.36, 1), height 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .ftile__who .ftile__chip-text {
+    max-width: 0;
+    overflow: hidden;
+    opacity: 0;
+    white-space: nowrap;
+    transition: max-width 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease-out;
+  }
+
+  .ftile:hover .ftile__who,
+  .ftile:focus-within .ftile__who {
+    gap: 5px;
+    padding: 0 8px 0 3px;
+  }
+
+  .ftile:hover .ftile__who :is(.ftile__avatar, .ftile__logo, .site-icon),
+  .ftile:focus-within .ftile__who :is(.ftile__avatar, .ftile__logo, .site-icon) {
+    width: 16px;
+    height: 16px;
+  }
+
+  .ftile:hover .ftile__who .ftile__chip-text,
+  .ftile:focus-within .ftile__who .ftile__chip-text {
+    max-width: 220px;
+    opacity: 1;
+  }
 }
 
-/* Open Source (Figma "Open Source · List"): sections of simple rows, 4 per row on
-   desktop: a 52×32 cover, the name and one line of description. */
+@media (hover: hover) and (prefers-reduced-motion: reduce) {
+  .ftile__who,
+  .ftile__who :is(.ftile__avatar, .ftile__logo, .site-icon, .ftile__chip-text) {
+    transition: none;
+  }
+}
+
+/* Open Source (Figma "Open Source — Desktop 1440" / "— Phone 390"): a #f9f9f9 page
+   with sections of white raised cards (Figma "Open source item", Layout=Card),
+   2 per row on desktop and 1 on phones. Headings sit 12px in, over the card text. */
+body.is-grey,
+body.is-grey .app {
+  background: #f9f9f9;
+}
+
 .os-section,
 .os-section + .os-section {
   margin-top: 32px;
+}
+
+.os-section:first-of-type {
+  margin-top: 12px;
 }
 
 .os-section__head {
   justify-content: flex-start;
   gap: var(--space-2);
   margin-bottom: var(--space-2);
-  padding-left: 10px;
+  padding-left: 12px;
 }
 
 .os-section__head h3 {
@@ -960,109 +1094,212 @@ body.is-v2 .soon__text,
 
 .os-section__count {
   font-size: var(--text-md);
+  color: var(--faint);
 }
 
-.os-list {
+.os-items {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px 12px;
-  border: 0;
-  border-radius: 0;
-  overflow: visible;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 8px;
 }
 
-.os-row,
-.os-row:first-child {
-  position: relative;
+.os-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: var(--fx-raised-card);
+  color: var(--text);
+  text-decoration: none;
+  transition: box-shadow var(--dur-micro, 120ms) var(--ease-out, ease);
+}
+
+.os-item:hover {
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.12);
+}
+
+.os-item:focus-visible {
+  outline: 1px solid var(--text);
+  outline-offset: 2px;
+}
+
+.os-item__top {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-width: 0;
-  padding: 10px;
-  border: 0;
-  border-radius: var(--radius-6, 6px);
-}
-
-.os-row:hover {
-  background: var(--surface);
-}
-
-.os-row__pic {
-  flex: none;
-  width: 52px;
-  height: 32px;
-  border-radius: 4px;
-}
-
-.os-row__pic::after {
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1);
-}
-
-.os-row__text {
-  flex: 1;
+  gap: 6px;
   min-width: 0;
 }
 
-.os-row__name,
-.os-row__desc {
-  display: block;
+.os-item__name {
+  min-width: 0;
   overflow: hidden;
-  font-size: var(--text-md);
-  line-height: var(--lh);
+  font-size: 14px;
+  line-height: 21px;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.os-row__name {
+.os-item__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  min-width: 0;
+  font-size: var(--text-md);
+  line-height: 18px;
+  color: var(--faint);
+}
+
+.os-item__meta-part {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.os-item__meta-icon {
+  flex: none;
+}
+
+/* While the star count loads: a soft, quiet bar the size of "☆ 12.3k", then the
+   count fades in. */
+.os-item__skel {
+  display: inline-block;
+  flex: none;
+  width: 44px;
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #f3f3f3 0%, #ececec 50%, #f3f3f3 100%);
+  background-size: 200% 100%;
+  animation: os-skel 1.6s ease-in-out infinite;
+}
+
+.os-item__stars {
+  animation: os-fade-in 240ms ease-out;
+}
+
+@keyframes os-skel {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+
+@keyframes os-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .os-item__skel,
+  .os-item__stars {
+    animation: none;
+  }
+}
+
+.os-item__go {
+  display: flex;
+  flex: none;
+  margin-left: auto;
+  color: var(--faint);
+}
+
+.os-item:hover .os-item__go {
   color: var(--text);
 }
 
-.os-row__desc {
-  margin-top: 0;
-  color: var(--muted);
-}
-
-.os-row__go,
-.os-row:hover .os-row__go,
-.os-row:focus-visible .os-row__go {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 20px;
-  height: 20px;
-  background: none;
+.os-item__desc {
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 21px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   color: var(--faint);
-  opacity: 0;
 }
 
-.os-row:hover .os-row__go,
-.os-row:focus-visible .os-row__go {
-  opacity: 1;
+.os-item.is-pulse {
+  animation: pulse-ring 1.2s ease-out;
 }
 
-@media (min-width: 641px) and (max-width: 1023px) {
-  .os-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+/* The category menu replaces the page title on phones; on desktop the sidebar has it. */
+.open-source .side-menu {
+  display: none;
+}
+
+.open-source .side-menu .bm-tbtn,
+.open-source .side-menu .bm-tbtn:hover,
+.open-source .side-menu .bm-tbtn[aria-expanded='true'] {
+  height: 28px;
+  padding: 0;
+  gap: var(--space-2);
+  background: none;
+  box-shadow: none;
+  font-size: var(--text-md);
+  line-height: var(--lh);
+  color: var(--text);
+}
+
+.side-menu__pop {
+  right: auto;
+  left: -6px;
+  width: 240px;
+  transform-origin: top left;
+}
+
+.side-menu .bm-menu__item {
+  justify-content: flex-start;
+  height: 32px;
+}
+
+.side-menu__label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.side-menu__n {
+  color: var(--faint);
+}
+
+.side-menu__check {
+  display: flex;
+  width: 16px;
+}
+
+@media (max-width: 1023px) {
+  .open-source .side-menu {
+    display: inline-flex;
+  }
+
+  .open-source .bm-bar .tab-head__title {
+    display: none;
+  }
+}
+
+/* The page row lines up with the card text (Figma "Open Source — Desktop 1440"). */
+.open-source .bm-bar {
+  padding-left: 12px;
+}
+
+@media (max-width: 1023px) {
+  .open-source .bm-bar {
+    padding-left: 0;
   }
 }
 
 @media (max-width: 640px) {
-  .os-list {
+  .open-source .tab-head__count {
+    display: inline;
+  }
+
+  .os-items {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .os-row,
-  .os-row:first-child {
-    padding: 10px 0;
-  }
-
-  .os-row__pic {
-    width: 52px;
-    height: 32px;
-  }
-
-  .os-section__head {
-    padding-left: 0;
+  .os-item {
+    padding: 8px 12px;
   }
 }
 
@@ -1073,76 +1310,6 @@ body.is-v2 .soon__text,
 
 .side-layout .bm-count {
   color: var(--faint);
-}
-
-/* ---------- Open Source Thumbnails (Figma "Open Source · Thumbnails") ---------- */
-
-/* The view switch is plain text, like "Most recent": the chosen one is dark. */
-.os-switch {
-  height: auto;
-  gap: 12px;
-  padding: 0;
-  background: none;
-}
-
-.os-switch__opt,
-.os-switch__opt[aria-checked='true'] {
-  height: auto;
-  padding: 0;
-  background: none;
-  box-shadow: none;
-  font-size: var(--text-md);
-  line-height: var(--lh);
-  color: var(--faint);
-}
-
-.os-switch__opt[aria-checked='true'],
-.os-switch__opt:hover {
-  color: var(--text);
-}
-
-.side-layout .bm-tools {
-  gap: 16px;
-}
-
-.os-grid {
-  gap: 24px 12px;
-}
-
-.os-card__pic {
-  aspect-ratio: 281 / 204;
-  border-radius: 16px;
-}
-
-.os-card__pic::after {
-  border-radius: 16px;
-}
-
-.os-card__meta {
-  padding: 10px 2px 0;
-}
-
-.os-card__name {
-  color: var(--text);
-}
-
-.os-card__host {
-  font-size: var(--text-md);
-}
-
-.os-card__desc {
-  margin-top: 2px;
-}
-
-@media (max-width: 640px) {
-  .os-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 20px 12px;
-  }
-
-  .os-card__host {
-    display: none;
-  }
 }
 
 /* ---------- What's new (Figma "What's new"): the filter in the sidebar ---------- */
@@ -1245,4 +1412,98 @@ body.is-v2 .soon--missing .soon__text {
 
 body.is-v2 .soon--missing .soon__actions {
   margin-top: 12px;
+}
+
+/* No intro above any tab (Figma, 16 Dec): pages with the sidebar start where
+   Bookmarks starts, so the header row stays put when switching tabs. */
+.content:has(> .side-layout) {
+  padding-top: 0;
+}
+
+/* "New" sits in the top-left corner the way the pills sit in the bottom corners:
+   4px in, 22px tall, the same white raised pill. */
+.ftile__new,
+.ftile.is-dark .ftile__new {
+  top: 4px;
+  left: 4px;
+  height: 22px;
+  padding: 0 8px;
+  background: var(--pill-white);
+  box-shadow: var(--fx-raised-card), inset 0 1px 0 #fff;
+  color: var(--text);
+  font-size: var(--text-md);
+  line-height: var(--lh);
+  text-shadow: var(--fx-text-lift);
+}
+
+/* Donate and Suggest a site windows (Figma "Submit window", 2026-12-19): a soft white
+   blur over the page instead of a dark scrim, and a thin ring around the window. */
+.win-root {
+  background: rgba(249, 249, 249, 0.6);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+.win {
+  box-shadow: 0 0 0 1px rgba(17, 17, 17, 0.06), 0 2px 8px rgba(0, 0, 0, 0.06), 0 24px 64px rgba(0, 0, 0, 0.16);
+}
+
+/* Fields like the tab bar track: a sunken #f5f5f5 box with 10px corners; focus turns
+   it white with one thin ring. Each label says Required or Optional on the right. */
+.win-field__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.win-field__mark {
+  font-size: var(--text-xs);
+  line-height: 18px;
+  color: var(--faint);
+}
+
+.win-field input,
+.win-field textarea {
+  border: 0;
+  border-radius: 10px;
+  background: #f5f5f5;
+  box-shadow: var(--fx-inset-track);
+  transition: background-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
+}
+
+.win-field input::placeholder,
+.win-field textarea::placeholder {
+  color: var(--faint);
+  opacity: 1;
+}
+
+.win-field input:focus,
+.win-field textarea:focus {
+  background: #ffffff;
+  box-shadow: 0 0 0 1px rgba(10, 10, 10, 0.3), 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.win-field.has-error input,
+.win-field.has-error textarea {
+  box-shadow: var(--fx-inset-track), 0 0 0 1px var(--v2-error);
+}
+
+.win-field__box {
+  position: relative;
+  display: flex;
+}
+
+.win-field__box textarea {
+  padding-bottom: 24px;
+}
+
+.win-field__count {
+  position: absolute;
+  right: var(--space-3);
+  bottom: 6px;
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--faint);
+  pointer-events: none;
 }

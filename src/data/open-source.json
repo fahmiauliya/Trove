@@ -28,7 +28,7 @@
       },
       {
         "name": "cmdk",
-        "url": "https://github.com/pacocoursey/cmdk",
+        "url": "https://github.com/dip/cmdk",
         "description": "Fast command menu for React.",
         "tags": [
           "Command menu",

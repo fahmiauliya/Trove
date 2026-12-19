@@ -4,8 +4,8 @@ import { MAX_NAME, MAX_NOTE, checkSuggestion, cleanSuggestion, hasErrors, sendSu
 
 const EMPTY = { name: '', link: '', note: '' };
 
-// "Suggest a site" (Figma "Submit window" and "Submit window · states"): site name,
-// link and an optional note. Send checks the fields (a link must be a full link,
+// "Suggest a site" (Figma "Submit window" and "Submit window · states"): site name
+// and link (marked Required), and a note (marked Optional, with a 0/1000 counter). Send checks the fields (a link must be a full link,
 // "Please add a full link, like https://linear.app"), then shows Sending… and
 // Thanks! The sending itself is lib/suggest.js's sendSuggestion, which is not wired
 // to email yet.
@@ -83,7 +83,12 @@ export default function SubmitWindow({ open, onClose }) {
       <p className="win__text">Know a site that belongs in Trove? Send it and it gets checked by hand.</p>
       <form className="win__form" onSubmit={submit} noValidate aria-busy={sending}>
         <div className={`win-field${errors.name ? ' has-error' : ''}`}>
-          <label htmlFor="suggest-name">Site name</label>
+          <div className="win-field__head">
+            <label htmlFor="suggest-name">Site name</label>
+            <span className="win-field__mark" aria-hidden="true">
+              Required
+            </span>
+          </div>
           <input
             ref={nameRef}
             id="suggest-name"
@@ -95,6 +100,7 @@ export default function SubmitWindow({ open, onClose }) {
             value={values.name}
             onChange={set('name')}
             readOnly={sending}
+            aria-required="true"
             aria-invalid={Boolean(errors.name)}
             aria-describedby={errors.name ? 'suggest-name-error' : undefined}
             data-autofocus
@@ -106,7 +112,12 @@ export default function SubmitWindow({ open, onClose }) {
           )}
         </div>
         <div className={`win-field${errors.link ? ' has-error' : ''}`}>
-          <label htmlFor="suggest-link">Link</label>
+          <div className="win-field__head">
+            <label htmlFor="suggest-link">Link</label>
+            <span className="win-field__mark" aria-hidden="true">
+              Required
+            </span>
+          </div>
           <input
             ref={linkRef}
             id="suggest-link"
@@ -120,6 +131,7 @@ export default function SubmitWindow({ open, onClose }) {
             value={values.link}
             onChange={set('link')}
             readOnly={sending}
+            aria-required="true"
             aria-invalid={Boolean(errors.link)}
             aria-describedby={errors.link ? 'suggest-link-error' : undefined}
           />
@@ -130,8 +142,18 @@ export default function SubmitWindow({ open, onClose }) {
           )}
         </div>
         <div className="win-field">
-          <label htmlFor="suggest-note">Why it’s good (optional)</label>
-          <textarea id="suggest-note" name="note" maxLength={MAX_NOTE} placeholder="A short note" value={values.note} onChange={set('note')} readOnly={sending} />
+          <div className="win-field__head">
+            <label htmlFor="suggest-note">Why it’s good</label>
+            <span className="win-field__mark" aria-hidden="true">
+              Optional
+            </span>
+          </div>
+          <div className="win-field__box">
+            <textarea id="suggest-note" name="note" maxLength={MAX_NOTE} placeholder="A short note" value={values.note} onChange={set('note')} readOnly={sending} />
+            <span className="win-field__count" aria-hidden="true">
+              {values.note.length}/{MAX_NOTE}
+            </span>
+          </div>
         </div>
         <div className="win__actions win__actions--form">
           <button type="submit" className={`v2-btn v2-btn--dark${sending ? ' is-busy' : ''}`} aria-disabled={sending}>

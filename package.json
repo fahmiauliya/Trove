@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5194 --strictPort",
+    "prebuild": "node scripts/github-stars.mjs",
     "build": "vite build",
     "preview": "vite preview --port 5194",
     "previews": "node scripts/capture-previews.mjs",

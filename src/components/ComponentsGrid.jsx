@@ -20,9 +20,10 @@ import { linkEntries, useCardMenu, useLongPress } from './CardMenu.jsx';
 // two chips along the bottom (who made it on the left; the library's logo on
 // the right) land on that colour, never on the
 // component. Tiles are placed here, each into the shortest column, from the
-// media sizes in the data file, so nothing moves while media loads. Several
-// tags can be selected at once (a tile shows only when it has all of them);
-// the filter is kept as comma-separated slugs in the shared tag state and the URL.
+// media sizes in the data file, so nothing moves while media loads. Tags work
+// like Bookmarks' page types: one at a time, the whole list always showing; a
+// click on another tag switches to it, a click on the chosen one (or All) shows
+// all again. The tag is kept in the shared tag state and the URL.
 const GAP = 12;
 const WIDE = 1.45; // media wider than this (w / h) gets the fixed 5:4 tile
 const WIDE_TILE = 4 / 5; // tile height / width for wide media
@@ -119,7 +120,7 @@ function Tile({ item, style, priority, high, onMenu }) {
   const who = item.creator ? item.creator.name : site;
   const from = item.domain || getDomain(item.url);
   return (
-    <article className={cls} style={bg ? { ...style, background: bg } : style} data-key={item.key} {...press} onContextMenu={onMenu}>
+    <article className={cls} style={bg ? { ...style, background: bg } : style} data-key={item.key} data-creator={item.creator ? '' : undefined} {...press} onContextMenu={onMenu}>
       <a className="ftile__frame" href={item.url} target="_blank" rel="noopener noreferrer" aria-label={`${item.name}, by ${who}, on ${from}`} onClick={open}>
         {media?.video ? (
           <TileVideo media={media} priority={priority} high={high} />
@@ -145,9 +146,11 @@ function Tile({ item, style, priority, high, onMenu }) {
           )}
           <span className="ftile__chip-text">{who}</span>
         </a>
+        {item.creator && (
         <a className="ftile__chip ftile__brand" href={item.url} target="_blank" rel="noopener noreferrer" title={`${item.name} · ${from}`} aria-label={`${item.name} on ${from}`} onClick={open}>
           {item.logo ? <img className="ftile__logo" src={item.logo} alt="" width={22} height={22} loading="lazy" decoding="async" /> : <SiteIcon name={item.name} domain={from} size={22} />}
         </a>
+        )}
       </div>
     </article>
   );
@@ -241,8 +244,7 @@ export default function ComponentsGrid({ items }) {
     return byDate(list, sort);
   }, [items, selected, sort]);
   const pick = (slug) => {
-    const next = isOn(slug) ? selected.filter((s) => s !== slug) : [...selected, slug];
-    setTag(next.length ? next.join(',') : null);
+    setTag(isOn(slug) && selected.length === 1 ? null : slug);
   };
   const choices = tags.map((t) => ({ id: t.slug, label: t.label, n: t.n, on: isOn(t.slug) }));
 
