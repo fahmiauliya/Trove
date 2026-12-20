@@ -161,6 +161,17 @@
         ],
         "added": "2026-11-01",
         "image": "/open-source/crafting-apps.webp"
+      },
+      {
+        "name": "motion-skills",
+        "url": "https://github.com/iart-ai/motion-skills",
+        "description": "56 open-source skills that teach your AI coding agent to make motion graphics, animation & video — kinetic typography, data-viz, explainers, TikTok/Reels, WebGL, Manim. 19 installable packs. By iart.ai, the AI motion agent.",
+        "tags": [
+          "JavaScript",
+          "GitHub"
+        ],
+        "image": "/open-source/github-com-iart-ai-motion-skills.webp",
+        "added": "2026-12-20"
       }
     ]
   },
