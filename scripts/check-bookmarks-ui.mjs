@@ -13,22 +13,21 @@
 //   - the page never scrolls sideways at 360 and 390;
 //   - the Visuals board opens (top bar on top, 1px selection, a section from a tag pulls in
 //     only loose matching images) and all four tabs fit at 360 and 390;
-//   - Open Source: the Thumbnails / List switch is remembered (and survives blocked storage),
-//     a lone card keeps its width, phones get icon-only switch and a tag-free list;
+//   - Open Source: one list of white raised cards, categories in the sidebar or the phone menu,
+//     a lone card keeps its width;
 //   - Components: columns within one tile of each other, chips 12px from the edges;
-//   - the intro and the footer start at the grid's left edge on every tab;
+//   - the footer starts at the grid's left edge on every tab;
 //   - search (option A): keyboard (Up/Down, Enter, Cmd/Ctrl+Enter, Tab), groups of 3 with
 //     "Show all N", the no-results state (top 5 tags, no key hints), and a
 //     full-screen sheet with Cancel at 360 and 390;
-//   - the intro shows once: one line with About Trove on later visits, on every tab, and in
-//     full every time without storage;
+//   - no intro on any tab, and the header row at the same height on every tab;
 //   - Bookmarks balance: folder tiles in the cards' columns (3, 2, 1) and gaps (24px, 8px on
 //     phones), page types with no bookmarks hidden (desktop and phone row), the Filters panel
 //     2/3 tags and 1/3 folders with full-width folder rows, and the bar's count hidden but
 //     in place while the panel is open;
 //   - What's new: the list (chips with counts, newest first, New on recent entries), a chip
 //     filter in the URL, one entry on its own page (back link, Older), the empty filter and
-//     empty log states, the blue dot on the intro line and in the footer before a visit and
+//     empty log states, the blue dot on the footer link before a visit and
 //     gone after it (back when a newer entry is added, always shown without storage), and
 //     no sideways scroll at 360 and 390.
 import { createServer } from 'vite';
@@ -210,7 +209,7 @@ try {
         save: [...document.querySelectorAll('.bm-view button, .bm-view [role="menuitem"]')].filter((b) => /^\s*(Save|Saved)\s*$/.test(b.textContent)).length,
       };
     });
-    check(extra.cards === 12 && extra.placed === 12 && extra.badge === 0 && extra.save === 0, 'each card: name top left, page type bottom left; no New badge or Save; 12 on the page', JSON.stringify(extra));
+    check(extra.cards === 32 && extra.placed === 32 && extra.badge === 0 && extra.save === 0, 'each card: name top left, page type bottom left; no New badge or Save; 32 on the page', JSON.stringify(extra));
     await page.close();
   }
 
@@ -621,62 +620,145 @@ try {
     await ctx.close();
   }
 
-  // Open Source (Figma "Open Source · Thumbnails" and "· List"): categories in the
-  // sidebar; Thumbnails first: 4 cards per row at 1440, 281:204 covers, one-line
-  // descriptions; then List: 4 rows across, each a 52×32 cover, the name and one line.
+  // Open Source (Figma "Open Source — Desktop 1440" / "— Phone 390"): one list of
+  // white raised cards on a #f9f9f9 page, 2 per row on desktop; categories in the
+  // sidebar there and in a plain-text "All ⌄" menu on phones; no Thumbnails switch.
   {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage();
+    // The build writes /github-stars.json; here it is stood in for, and GitHub's API is not asked.
+    await page.route('**/github-stars.json', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ stars: { 'radix-ui/primitives': 18432 } }) }));
+    await page.route('https://api.github.com/**', (route) => route.fulfill({ status: 404, body: '{}' }));
     await page.goto(`${base}#open-source`);
-    await page.waitForSelector('.os-grid .os-card');
-    const t = await page.evaluate(() => {
-      const cards = [...document.querySelectorAll('.os-section')[0].querySelectorAll('.os-card')].map((c) => c.getBoundingClientRect());
-      const pic = document.querySelector('.os-card__pic').getBoundingClientRect();
-      const desc = document.querySelector('.os-card__desc');
+    await page.waitForSelector('.os-items .os-item');
+    const r = await page.evaluate(() => {
+      const cards = [...document.querySelectorAll('.os-section')[0].querySelectorAll('.os-item')].map((c) => c.getBoundingClientRect());
+      const card = getComputedStyle(document.querySelector('.os-item'));
+      const desc = getComputedStyle(document.querySelector('.os-item__desc'));
       return {
         perRow: cards.filter((b) => Math.abs(b.top - cards[0].top) < 1).length,
-        ratio: Math.round((pic.width / pic.height) * 100) / 100,
-        radius: getComputedStyle(document.querySelector('.os-card__pic')).borderRadius,
-        oneLine: getComputedStyle(desc).whiteSpace === 'nowrap',
-        on: document.querySelector('.os-switch__opt[aria-checked="true"]')?.textContent,
-      };
-    });
-    check(t.perRow === 4 && Math.abs(t.ratio - 281 / 204) < 0.02 && t.radius === '16px' && t.oneLine && t.on === 'Thumbnails', 'Open Source: Thumbnails first, 4 across, 281:204 covers with 16px corners, one-line descriptions', JSON.stringify(t));
-    await page.click('.os-switch__opt >> text=List');
-    await page.waitForSelector('.os-list .os-row');
-    check((await page.evaluate(() => localStorage.getItem('trove:os-view'))) === 'list', 'Open Source: the view switch is remembered');
-    const r = await page.evaluate(() => {
-      const rows = [...document.querySelectorAll('.os-section')[0].querySelectorAll('.os-row')].map((c) => c.getBoundingClientRect());
-      const pic = document.querySelector('.os-row__pic').getBoundingClientRect();
-      const desc = document.querySelector('.os-row__desc');
-      return {
-        perRow: rows.filter((b) => Math.abs(b.top - rows[0].top) < 1).length,
-        pic: [Math.round(pic.width), Math.round(pic.height)],
-        oneLine: getComputedStyle(desc).whiteSpace === 'nowrap' && getComputedStyle(desc).textOverflow === 'ellipsis',
+        page: getComputedStyle(document.body).backgroundColor,
+        card: card.backgroundColor,
+        radius: card.borderRadius,
+        raised: card.boxShadow !== 'none',
+        oneLine: desc.whiteSpace === 'nowrap' && desc.textOverflow === 'ellipsis',
+        src: document.querySelector('.os-item__meta')?.textContent,
+        switch: document.querySelectorAll('.os-switch').length,
         side: document.querySelectorAll('.side-list .bm-side__item').length,
-        tabs: getComputedStyle(document.querySelector('.side-tabs')).display,
+        menu: getComputedStyle(document.querySelector('.open-source .side-menu')).display,
       };
     });
-    check(r.perRow === 4 && r.pic[0] === 52 && r.pic[1] === 32 && r.oneLine && r.side >= 3 && r.tabs === 'none', 'Open Source: 4 rows across, 52×32 covers, one-line descriptions, categories in the sidebar', JSON.stringify(r));
+    check(r.perRow === 2 && r.page === 'rgb(249, 249, 249)' && r.card === 'rgb(255, 255, 255)' && r.radius === '8px' && r.raised && r.oneLine && Boolean(r.src) && r.switch === 0 && r.side >= 3 && r.menu === 'none', 'Open Source: white raised cards 2 across on a #f9f9f9 page, one-line descriptions, no view switch, categories in the sidebar', JSON.stringify(r));
+    await page.waitForTimeout(300);
+    const meta = await page.evaluate(() => [...document.querySelectorAll('.os-item')].map((c) => ({ name: c.querySelector('.os-item__name').textContent, meta: c.querySelector('.os-item__meta').textContent, icons: c.querySelectorAll('.os-item__meta svg').length })));
+    const radix = meta.find((m) => m.name === 'Radix Primitives');
+    const shadcn = meta.find((m) => m.name === 'shadcn/ui');
+    const craft = meta.find((m) => m.name === 'Crafting Apps');
+    check(radix?.meta === 'radix-ui18.4k' && radix.icons === 2 && shadcn?.meta === 'shadcn-ui' && shadcn.icons === 1 && craft?.meta === 'getartcraft.com' && craft.icons === 0, 'Open Source: GitHub cards show the logo and owner, and the star icon with the count when it is known; other sites show the domain', JSON.stringify({ radix, shadcn, craft }));
+    // While the counts load, a soft skeleton sits where they go; then they fade in.
+    {
+      const p2 = await ctx.newPage();
+      await p2.route('**/github-stars.json', async (route) => {
+        await new Promise((r) => setTimeout(r, 900));
+        await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ stars: { 'radix-ui/primitives': 18432 } }) });
+      });
+      await p2.route('https://api.github.com/**', (route) => route.fulfill({ status: 404, body: '{}' }));
+      await p2.goto(`${base}#open-source`);
+      await p2.waitForSelector('.os-items .os-item');
+      const early = await p2.locator('.os-item__skel').count();
+      await p2.waitForTimeout(1400);
+      const late = await p2.locator('.os-item__skel').count();
+      const stars = await p2.locator('.os-item__stars').count();
+      check(early > 0 && late === 0 && stars === 1, 'Open Source: a soft skeleton shows while star counts load, then the counts replace it', JSON.stringify({ early, late, stars }));
+      await p2.close();
+    }
     await page.click('.side-list .bm-side__item >> text=Icons');
     check((await page.locator('.os-section').count()) === 1 && (await page.textContent('.os-section h3')) === 'Icons', 'Open Source: a category in the sidebar shows only that section');
     await page.click('.side-list .bm-side__item >> text=All');
     check((await page.locator('.os-section').count()) > 1, 'Open Source: All shows every section again');
+    const bgOf = () => page.evaluate(() => ({ body: getComputedStyle(document.body).backgroundColor, row: (() => { const on = document.querySelector('.bm-side__item[aria-pressed="true"]'); const t = document.querySelector('.bm-side__thumb'); const r = on?.getBoundingClientRect(); const q = t?.getBoundingClientRect(); return t && r && Math.abs(r.top - q.top) < 1 && Math.abs(r.height - q.height) < 1 ? getComputedStyle(t).boxShadow : 'none'; })() }));
+    await page.click('.segment >> text=Components');
+    await page.waitForSelector('.fgrid');
+    const comp = await bgOf();
+    await page.click('.segment >> text=Bookmarks');
+    await page.waitForSelector('.bm-view .bm');
+    const bm = await bgOf();
+    const tile = await page.evaluate(() => getComputedStyle(document.querySelector('.bm-view .bm')).boxShadow);
+    check([comp, bm].every((x) => x.body === 'rgb(249, 249, 249)' && x.row !== 'none') && tile !== 'none', 'Bookmarks and Components: the same #f9f9f9 page, the chosen sidebar row raised white, raised tiles', JSON.stringify({ comp, bm, tile }));
+    // The sidebar's white row slides: halfway through, it sits between the old row and the new one.
+    await page.mouse.move(0, 0);
+    const from = await page.evaluate(() => document.querySelector('.bm-side__thumb').getBoundingClientRect().top);
+    await page.click('.bm-side .bm-side__item >> nth=2');
+    await page.waitForTimeout(90);
+    const mid = await page.evaluate(() => document.querySelector('.bm-side__thumb').getBoundingClientRect().top);
+    await page.waitForTimeout(500);
+    const to = await page.evaluate(() => document.querySelector('.bm-side__item[aria-pressed="true"]').getBoundingClientRect().top);
+    check(mid > from + 1 && mid < to - 1, 'sidebar: the chosen row slides to the new choice', JSON.stringify({ from, mid, to }));
+    // Components tags work like Bookmarks' page types: one at a time, the whole list
+    // always showing, a click on another tag switches, a click on the chosen one shows
+    // all again, and no tag leads to an empty page.
+    {
+      await page.click('.segment >> text=Components');
+      await page.waitForSelector('.fgrid .ftile');
+      const rowsOf = () => page.evaluate(() => [...document.querySelectorAll('.side-list .bm-side__item')].map((b) => ({ label: b.querySelector('.bm-side__label').textContent, n: +b.querySelector('.bm-side__count').textContent, on: b.getAttribute('aria-pressed') === 'true' })));
+      const all = await rowsOf();
+      const label = (l) => page.locator('.side-list .bm-side__label').filter({ hasText: new RegExp(`^${l}$`) }).first();
+      let wrong = [];
+      for (const r of all.slice(1)) {
+        await label(r.label).click();
+        await page.waitForTimeout(150);
+        const now = await rowsOf();
+        const on = now.filter((x) => x.on).map((x) => x.label);
+        const tiles = await page.locator('.fgrid .ftile').count();
+        const empty = await page.locator('.content__empty').count();
+        if (now.length !== all.length || on.length !== 1 || on[0] !== r.label || tiles !== r.n || empty) wrong.push(r.label);
+      }
+      const last = all[all.length - 1].label;
+      await label(last).click();
+      await page.waitForTimeout(150);
+      const back = (await rowsOf()).filter((x) => x.on).map((x) => x.label);
+      check(wrong.length === 0 && back.length === 1 && back[0] === 'All', 'Components: one tag at a time, the full list stays, another tag switches, the chosen one again shows all', JSON.stringify({ wrong, back }));
+      await page.click('.segment >> text=Bookmarks');
+      await page.waitForSelector('.bm-view .bm');
+    }
+    // Components cards look like Bookmark tiles: raised, white pills, the author's photo
+    // only at rest and the name on hover.
+    await page.click('.segment >> text=Components');
+    await page.waitForSelector('.fgrid .ftile');
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(400);
+    const rest = await page.evaluate(() => { const w = document.querySelector('.ftile__who'); return { w: Math.round(w.getBoundingClientRect().width), raised: getComputedStyle(document.querySelector('.ftile')).boxShadow !== 'none', name: getComputedStyle(w.querySelector('.ftile__chip-text')).opacity }; });
+    await page.hover('.ftile >> nth=0');
+    await page.waitForTimeout(450);
+    const open = await page.evaluate(() => { const w = document.querySelector('.ftile__who'); return { w: Math.round(w.getBoundingClientRect().width), name: getComputedStyle(w.querySelector('.ftile__chip-text')).opacity }; });
+    check(rest.raised && rest.w <= 22 && rest.name === '0' && open.w > 40 && open.name === '1', 'Components: raised cards; the author pill shows only the photo at rest and the name on hover', JSON.stringify({ rest, open }));
+    await page.click('.segment >> text=Visuals');
+    await page.waitForTimeout(300);
+    check((await page.evaluate(() => getComputedStyle(document.body).backgroundColor)) !== 'rgb(249, 249, 249)', 'Visuals keeps its own board colour, not the grey page');
     await ctx.close();
   }
   for (const width of [360, 390]) {
     const ctx = await browser.newContext({ viewport: { width, height: 800 }, isMobile: true, hasTouch: true });
     const page = await ctx.newPage();
     await page.goto(`${base}#open-source`);
-    await page.waitForSelector('.os-grid');
-    const cols = await page.evaluate(() => { const c = [...document.querySelectorAll('.os-card')].map((x) => x.getBoundingClientRect()); return c.filter((b) => Math.abs(b.top - c[0].top) < 1).length; });
-    check(cols === 2, `phone: Open Source thumbnails 2 per row at ${width}`, String(cols));
-    const r = await page.evaluate(() => ({
-      tabs: getComputedStyle(document.querySelector('.side-tabs')).display !== 'none',
-      side: getComputedStyle(document.querySelector('.side-list')).display === 'none',
-      wide: document.documentElement.scrollWidth <= innerWidth,
-    }));
-    check(r.tabs && r.side && r.wide, `phone: Open Source categories as a row of tabs, no sideways scroll, at ${width}`, JSON.stringify(r));
+    await page.waitForSelector('.os-items');
+    const r = await page.evaluate(() => {
+      const c = [...document.querySelectorAll('.os-item')].map((x) => x.getBoundingClientRect());
+      return {
+        cols: c.filter((b) => Math.abs(b.top - c[0].top) < 1).length,
+        menu: getComputedStyle(document.querySelector('.open-source .side-menu')).display !== 'none',
+        title: getComputedStyle(document.querySelector('.open-source .tab-head__title')).display === 'none',
+        side: getComputedStyle(document.querySelector('.side-list')).display === 'none',
+        wide: document.documentElement.scrollWidth <= innerWidth,
+      };
+    });
+    check(r.cols === 1 && r.menu && r.title && r.side && r.wide, `phone: Open Source cards 1 per row, "All ⌄" in place of the title, no sideways scroll, at ${width}`, JSON.stringify(r));
+    await page.click('.open-source .side-menu .bm-tbtn');
+    await page.waitForSelector('.side-menu__pop');
+    const items = await page.locator('.side-menu__pop .bm-menu__item').count();
+    await page.click('.side-menu__pop .bm-menu__item >> text=Icons');
+    const after = await page.evaluate(() => ({ btn: document.querySelector('.side-menu .bm-tbtn').textContent, n: document.querySelectorAll('.os-section').length, open: Boolean(document.querySelector('.side-menu__pop')) }));
+    check(items >= 4 && after.btn === 'Icons' && after.n === 1 && !after.open, `phone: the category menu lists All and each category and picks one, at ${width}`, JSON.stringify({ items, after }));
     await ctx.close();
   }
 
@@ -694,15 +776,23 @@ try {
         const b = t.getBoundingClientRect();
         cols.set(Math.round(b.left), Math.max(cols.get(Math.round(b.left)) || 0, b.bottom));
         const who = t.querySelector('.ftile__who').getBoundingClientRect();
-        const brand = t.querySelector('.ftile__brand').getBoundingClientRect();
         const ok = (v) => Math.abs(v - 4) < 0.6;
-        if (!ok(who.left - b.left) || !ok(b.right - brand.right) || !ok(b.bottom - who.bottom) || !ok(b.bottom - brand.bottom) || who.right > brand.left || Math.round(brand.width) !== 22 || t.querySelector('.ftile__brand .ftile__chip-text')) chips = false;
+        const bEl = t.querySelector('.ftile__brand');
+        const nEl = t.querySelector('.ftile__new');
+        // No creator: the left pill is already the site, so no second logo on the right.
+        if (!bEl !== !('creator' in t.dataset)) chips = false;
+        if (nEl) { const n = nEl.getBoundingClientRect(); if (!ok(n.left - b.left) || !ok(n.top - b.top) || Math.round(n.height) !== 22) chips = false; }
+        if (!ok(who.left - b.left) || !ok(b.bottom - who.bottom)) chips = false;
+        if (bEl) {
+          const brand = bEl.getBoundingClientRect();
+          if (!ok(b.right - brand.right) || !ok(b.bottom - brand.bottom) || who.right > brand.left || Math.round(brand.width) !== 22 || t.querySelector('.ftile__brand .ftile__chip-text')) chips = false;
+        }
       }
       const ends = [...cols.values()];
       const tallest = Math.max(...tiles.map((t) => t.getBoundingClientRect().height));
       return { spread: Math.round(Math.max(...ends) - Math.min(...ends)), tallest: Math.round(tallest), chips };
     });
-    check(r.spread <= r.tallest && r.chips, `Components: columns within one tile of each other, pills 4px in, logo-only on the right, at ${width}`, JSON.stringify(r));
+    check(r.spread <= r.tallest && r.chips, `Components: columns within one tile of each other, pills and New 4px in, logo-only on the right only with a creator, at ${width}`, JSON.stringify(r));
     await page.close();
   }
 
@@ -935,62 +1025,19 @@ try {
     await ctx.close();
   }
 
-  // The intro shows once: full on the first visit, one line after, About Trove opens it again.
+  // No intro on any tab (Figma, 16 Dec): the sidebar and the list come first, so
+  // switching tabs never moves the page.
   {
-    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-    const page = await ctx.newPage();
-    const intro = () => page.evaluate(() => ({
-      text: Boolean(document.querySelector('#intro-text')),
-      toggle: document.querySelector('.intro__toggle')?.textContent || null,
-      title: document.querySelector('.intro__title')?.firstChild?.textContent,
-    }));
-    await page.goto(`${base}#open-source`);
-    await page.waitForSelector('.bm-bar');
-    const firstVisit = await intro();
-    check(firstVisit.text && firstVisit.toggle === null, 'intro: the full intro on the first visit', JSON.stringify(firstVisit));
-    await page.click('.segment >> text=Components');
-    await page.waitForSelector('.fgrid');
-    check((await intro()).text, 'intro: still full on other tabs during the first visit');
-    const top1 = await page.evaluate(() => document.querySelector('.content').getBoundingClientRect().top);
-    await page.reload();
-    await page.waitForSelector('.fgrid');
-    const back = await intro();
-    const top2 = await page.evaluate(() => document.querySelector('.content').getBoundingClientRect().top);
-    check(!back.text && back.toggle === 'About Trove' && back.title === 'Design references, sorted clearly', 'intro: one line with About Trove on a later visit', JSON.stringify(back));
-    check(top1 - top2 > 60, 'intro: the grid moves up on a later visit', `${top1} → ${top2}`);
-    for (const hash of ['#open-source']) {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const seen = [];
+    for (const hash of ['#bookmarks', '#components', '#open-source']) {
       await page.goto(`${base}${hash}`);
       await page.waitForSelector('.bm-bar');
-      check((await intro()).toggle === 'About Trove', `intro: one line on ${hash} too`);
+      seen.push([hash, await page.locator('.intro').count(), Math.round(await page.evaluate(() => document.querySelector('.bm-bar').getBoundingClientRect().top))]);
     }
-    // The Bookmarks home (v2) has no intro: the page types and folders come first.
-    await page.goto(`${base}#bookmarks`);
-    await page.waitForSelector('.bm-bar');
-    check((await page.locator('.intro').count()) === 0, 'intro: none on the Bookmarks home (v2 design)');
-    await page.goto(`${base}#open-source`);
-    await page.waitForSelector('.bm-bar');
-    await page.click('.intro__toggle');
-    const opened = await intro();
-    check(opened.text && opened.toggle === 'Hide' && (await page.getAttribute('.intro__toggle', 'aria-expanded')) === 'true', 'intro: About Trove opens the full intro, with Hide', JSON.stringify(opened));
-    await page.click('.intro__toggle');
-    check(!(await intro()).text, 'intro: Hide folds it back');
-    await ctx.close();
-    // Without storage every visit is a first visit, and nothing breaks.
-    const blocked = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-    await blocked.addInitScript(() => {
-      Storage.prototype.getItem = () => { throw new Error('blocked'); };
-      Storage.prototype.setItem = () => { throw new Error('blocked'); };
-    });
-    const bp = await blocked.newPage();
-    const errors = [];
-    bp.on('pageerror', (e) => errors.push(e.message));
-    for (let i = 0; i < 2; i += 1) {
-      await bp.goto(`${base}#components`);
-      await bp.waitForSelector('.bm-bar');
-    }
-    const blockedIntro = await bp.evaluate(() => ({ text: Boolean(document.querySelector('#intro-text')), toggle: Boolean(document.querySelector('.intro__toggle')) }));
-    check(blockedIntro.text && !blockedIntro.toggle && errors.length === 0, 'intro: without storage it shows in full every time', JSON.stringify({ blockedIntro, errors }));
-    await blocked.close();
+    check(seen.every(([, n]) => n === 0), 'intro: none on Bookmarks, Components or Open Source', JSON.stringify(seen));
+    check(new Set(seen.map(([, , t]) => t)).size === 1, 'intro: the header row sits at the same height on every tab', JSON.stringify(seen));
+    await page.close();
   }
 
   // The intro (and the footer) start at the layout's left edge on every tab (Bookmarks has no intro).
@@ -1018,17 +1065,15 @@ try {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     const dots = () => page.evaluate(() => ({
-      intro: Boolean(document.querySelector('.intro__links .wn-dot')),
       footer: Boolean(document.querySelector('.footer__meta .wn-dot')),
-      link: document.querySelector('.intro__links .wn-link')?.textContent.trim() || null,
       footLink: document.querySelector('.footer__meta .wn-link')?.textContent.trim() || null,
     }));
     await page.goto(`${base}#components`);
     await page.waitForSelector('.bm-bar');
     const before = await dots();
-    check(before.intro && before.footer && before.link === "What's new" && before.footLink === "What's new", "what's new: links with a blue dot on the intro line and in the footer before a visit", JSON.stringify(before));
+    check(before.footer && before.footLink === "What's new", "what's new: the footer link has a blue dot before a visit", JSON.stringify(before));
 
-    await page.click('.intro__links .wn-link');
+    await page.click('.bm-side__meta .wn-link');
     await page.waitForSelector('.wn-list');
     const list = await page.evaluate(() => ({
       path: location.pathname,
@@ -1098,24 +1143,16 @@ try {
     await page.goto(`${base}#components`);
     await page.waitForSelector('.bm-bar');
     const after = await dots();
-    check(!after.intro && !after.footer && after.link === "What's new", "what's new: no dot after a visit", JSON.stringify(after));
+    check(!after.footer && after.footLink === "What's new", "what's new: no dot after a visit", JSON.stringify(after));
     check((await page.evaluate(() => localStorage.getItem('trove:whats-new-seen'))) === newest, "what's new: the newest date seen is remembered", newest);
     // A newer entry brings the dot back.
     await page.evaluate(() => localStorage.setItem('trove:whats-new-seen', '2000-01-01'));
     await page.reload();
     await page.waitForSelector('.bm-bar');
     const again = await dots();
-    check(again.intro && again.footer, "what's new: the dot comes back when a newer entry is added", JSON.stringify(again));
+    check(again.footer, "what's new: the dot comes back when a newer entry is added", JSON.stringify(again));
     check(errors.length === 0, "what's new: no page errors", errors.join(' | '));
     await ctx.close();
-
-    // First visit: a quiet "See what's new" without the dot.
-    const fresh = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-    await fresh.goto(`${base}#components`);
-    await fresh.waitForSelector('.bm-bar');
-    const firstLink = await fresh.evaluate(() => ({ text: document.querySelector('.intro__first .wn-link')?.textContent.trim(), dot: Boolean(document.querySelector('.intro .wn-dot')) }));
-    check(firstLink.text === "See what's new" && !firstLink.dot, "what's new: the first visit gets a quiet link without the dot", JSON.stringify(firstLink));
-    await fresh.close();
 
     // Without storage: the dot shows, nothing breaks.
     const blocked = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -1163,7 +1200,7 @@ try {
     check(nothing.title === 'Nothing here yet' && nothing.chips === 0 && noDot === 0, "what's new: an empty log says so, with no chips and no dot", JSON.stringify({ nothing, noDot }));
     await none.close();
 
-    // No sideways scroll on phones: the list, one entry, the empty filter and the intro line.
+    // No sideways scroll on phones: the list, one entry, and the empty filter.
     for (const width of [360, 390]) {
       const pc = await browser.newContext({ viewport: { width, height: 800 }, deviceScaleFactor: 2 });
       await pc.addInitScript((list) => { window.__TROVE_UPDATES__ = list; try { localStorage.setItem('trove:intro-seen', '1'); } catch { /* */ } }, updates.filter((u) => u.kind !== 'open-source'));
@@ -1176,13 +1213,7 @@ try {
         const over = await pp.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         if (over > 0) wide.push(`${path}: ${over}px`);
       }
-      const line = await pp.evaluate(() => {
-        const t = document.querySelector('.intro__name').getBoundingClientRect();
-        const l = document.querySelector('.intro__links').getBoundingClientRect();
-        return { own: l.top >= t.bottom - 1, right: l.right <= innerWidth };
-      });
       check(wide.length === 0, `what's new: no sideways scroll at ${width}`, wide.join(', '));
-      check(line.own && line.right, `what's new: the intro links take their own line at ${width}`, JSON.stringify(line));
       await pc.close();
     }
   }
@@ -1254,7 +1285,7 @@ try {
     await ctx.close();
   }
 
-  // Pagination: 12 a page, the page in the link, Previous and Next off at the ends,
+  // Pagination: 32 a page, the page in the link, Previous and Next off at the ends,
   // back to page 1 when the filters change.
   {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -1270,11 +1301,11 @@ try {
       current: document.querySelector('.pager__num[aria-current="page"]')?.textContent,
       nums: [...document.querySelectorAll('.pager__num, .pager__gap')].map((e) => e.textContent.trim()),
     }));
-    check(first.cards === 12, 'pager: 12 bookmarks on a page', String(first.cards));
+    check(first.cards === 32, 'pager: 32 bookmarks on a page', String(first.cards));
     check(first.pager && first.prev === true && first.current === '1', 'pager: at the end of the list, on page 1, Previous off', JSON.stringify(first));
     const last = first.nums.filter((n) => /^\d+$/.test(n)).map(Number).pop();
     await page.click('.pager__step:last-child');
-    await page.waitForTimeout(250);
+    await page.waitForTimeout(1000); // smooth scroll back up a 32-card page
     check(new URL(page.url()).searchParams.get('page') === '2', 'pager: Next goes to ?page=2', page.url());
     const topNow = await page.evaluate(() => document.querySelector('.bm-view').getBoundingClientRect().top);
     check(topNow > -200, 'pager: a new page starts at the top of the list', String(topNow));
@@ -1286,7 +1317,7 @@ try {
       current: document.querySelector('.pager__num[aria-current="page"]')?.textContent,
       footer: !!document.querySelector('.footer, footer'),
     }));
-    check(end.next === true && end.current === String(last) && end.cards >= 1 && end.cards <= 12 && end.footer, 'pager: the last page has Next off and the footer below', JSON.stringify(end));
+    check(end.next === true && end.current === String(last) && end.cards >= 1 && end.cards <= 32 && end.footer, 'pager: the last page has Next off and the footer below', JSON.stringify(end));
     await page.goto(`${base}?page=999#bookmarks`);
     await page.waitForSelector('.pager');
     const clamp = await page.evaluate(() => document.querySelector('.pager__num[aria-current="page"]')?.textContent);
@@ -1439,7 +1470,7 @@ try {
     check(wide.length === 0, 'v2 home: no sideways scroll at 360', wide.join(', '));
     await ctx.close();
   }
-  // Per page: a dropdown beside the page numbers, 12 by default; picking 24 shows that
+  // Per page: a dropdown beside the page numbers, 32 by default; picking 48 shows that
   // many cards, writes ?per, and is remembered on the next visit; phones have it too.
   {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -1448,7 +1479,7 @@ try {
     await page.waitForSelector('.bm-view .bm');
     const count = () => page.evaluate(() => document.querySelectorAll('.bm-view .bm').length);
     const first = await count();
-    await page.selectOption('.bm-pagerow .perpage__select', '24');
+    await page.selectOption('.bm-pagerow .perpage__select', '48');
     await page.waitForTimeout(250);
     const after = await count();
     const url = await page.evaluate(() => new URL(location.href).searchParams.get('per'));
@@ -1457,14 +1488,14 @@ try {
     await page.goto(`${base}#bookmarks`);
     await page.waitForSelector('.bm-view .bm');
     const kept = await count();
-    check(first === 12 && after === 24 && url === '24' && checked === '24' && kept === 24 && side === 0,
-      'Per page: 12 by default, 24 after picking it, in ?per, kept on the next visit, not in the sidebar', JSON.stringify({ first, after, url, checked, kept, side }));
+    check(first === 32 && after === 48 && url === '48' && checked === '48' && kept === 48 && side === 0,
+      'Per page: 32 by default, 48 after picking it, in ?per, kept on the next visit, not in the sidebar', JSON.stringify({ first, after, url, checked, kept, side }));
     const phone = await ctx.newPage();
     await phone.setViewportSize({ width: 390, height: 844 });
-    await phone.goto(`${base}?per=48#bookmarks`);
+    await phone.goto(`${base}?per=64#bookmarks`);
     await phone.waitForSelector('.bm-view .bm');
     const p = await phone.evaluate(() => ({ cards: document.querySelectorAll('.bm-view .bm').length, row: !!document.querySelector('.bm-pagerow .perpage') }));
-    check(p.cards === 48 && p.row, 'Per page: ?per=48 shows 48 cards and the control sits by the page numbers on phones', JSON.stringify(p));
+    check(p.cards === 64 && p.row, 'Per page: ?per=64 shows 64 cards and the control sits by the page numbers on phones', JSON.stringify(p));
     await ctx.close();
   }
 } finally {

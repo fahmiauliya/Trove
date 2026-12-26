@@ -1,5 +1,5 @@
 import { PAGE_TYPES } from '../lib/bookmarkFilters.js';
-import { SideFoot } from './SideList.jsx';
+import { SideFoot, SideThumb } from './SideList.jsx';
 
 // The page types the list always offers (the Figma sidebar); others show once they
 // have bookmarks, and a chosen one always shows so it can be turned off. Other is last.
@@ -20,6 +20,7 @@ export default function BookmarksSidebar({ filter, counts, onPick, onAll }) {
           Page type
         </p>
         <div className="bm-side__list" role="group" aria-labelledby="bm-side-title">
+          <SideThumb chosen={filter.types.join(',')} />
           <button type="button" className="bm-side__item" aria-pressed={!filter.types.length} onClick={onAll}>
             <span className="bm-side__label">All</span>
             <span className="bm-side__count num">{total}</span>

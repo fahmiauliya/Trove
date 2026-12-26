@@ -19,7 +19,7 @@ export function usePerPage() {
 }
 
 // "Per page" beside the page numbers (Figma "Per page"): plain text with a chevron,
-// like Most recent, that opens the 12 / 24 / 48 choice as a dropdown.
+// like Most recent, that opens the 32 / 48 / 64 choice as a dropdown.
 export default function PerPage({ className = '' }) {
   const per = usePerPage();
   return (
