@@ -150,10 +150,9 @@ body.is-v2 .soon__text,
   height: 16px;
 }
 
-/* The page's own Back at the top of its column: desktop only. */
-.page-back {
+/* Pages outside the four tabs: Back in the top bar in place of the mark, at every width. */
+.topbar.has-back .topbar__logo {
   display: none;
-  align-self: flex-start;
 }
 
 /* Tabs in a grey track (desktop) with the active one raised: 32px track, 28px tabs. */
@@ -348,14 +347,6 @@ body.is-v2 .soon__text,
     display: flex;
   }
 
-  .topbar__back {
-    display: none;
-  }
-
-  .page-back {
-    display: inline-flex;
-  }
-
   /* The tabs live in the top bar; the bottom bar keeps only the search window. */
   .bbar {
     display: none;
@@ -390,11 +381,6 @@ body.is-v2 .soon__text,
 
 @media (max-width: 1023px) {
   .bm-side {
-    display: none;
-  }
-
-  /* Back in the top bar in place of the mark. */
-  .topbar.has-back .topbar__logo {
     display: none;
   }
 }
