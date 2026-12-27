@@ -1300,8 +1300,9 @@ body.is-grey .app {
 
 /* ---------- What's new (Figma "What's new"): the filter in the sidebar ---------- */
 
+/* The list sits in .container--wide's centred column, like the tab pages, so the
+   sidebar starts under the logo and the list ends under Submit. */
 .wn.wn--list {
-  max-width: none;
   padding-top: 0;
 }
 
@@ -1331,6 +1332,15 @@ body.is-grey .app {
 
 .wn--list .wn-body {
   max-width: 560px;
+}
+
+/* Desktop: the date at the left of the row, the card (560px) centred in the column,
+   but never closer to the date than today (the 120px date plus the 40px gap). */
+@media (min-width: 1024px) {
+  .wn--list .wn-entry {
+    grid-template-columns: minmax(calc(120px + 40px), 1fr) minmax(0, 560px) minmax(0, 1fr);
+    column-gap: 0;
+  }
 }
 
 .wn--list .wn-shot,

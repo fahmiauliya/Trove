@@ -5621,9 +5621,13 @@ body.is-canvas {
 
 .wn {
   --wn-date: 200px;
-  max-width: calc(920px + 2 * var(--gutter));
   padding-top: 48px;
   font-size: var(--text-md);
+}
+/* One entry reads in a 920px column; the list keeps .container--wide's centred
+   1440px column, the one the tab pages and the top bar use. */
+.wn:not(.wn--list) {
+  max-width: calc(920px + 2 * var(--gutter));
 }
 .wn-head h1 {
   font-size: var(--text-md);
