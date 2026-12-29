@@ -69,6 +69,13 @@
         ],
         "image": "/open-source/github-com-anomalyco-hex.webp",
         "added": "2026-12-15"
+      },
+      {
+        "name": "Stool 01",
+        "url": "http://localhost:5298",
+        "description": "",
+        "tags": [],
+        "added": "2026-12-29"
       }
     ]
   },
