@@ -126,6 +126,15 @@
         "edge": "#f9f6f2",
         "pageType": "landing",
         "added": "2026-12-15"
+      },
+      {
+        "type": "bookmark",
+        "id": "alignui-design-system",
+        "name": "AlignUI Design System",
+        "url": "https://www.alignui.com",
+        "edge": "#f4f4f4",
+        "pageType": "landing",
+        "added": "2027-01-02"
       }
     ]
   },
