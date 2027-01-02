@@ -372,7 +372,7 @@ try {
   }
   {
     // v2 head: Back, Donate + Submit, the name and site, Copy link, Visit site, the page
-    // type and tags; the tabs in the top bar on desktop; the picture shows the top at 4:5.
+    // type and tags; no tabs or search in the top bar; the picture shows the top at 4:5.
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto(`${base}bookmarks/linear`);
@@ -384,7 +384,7 @@ try {
         top: [...document.querySelectorAll('.bp-top .v2-btn')].map((b) => b.textContent.trim()),
         visit: visit && { href: visit.getAttribute('href'), target: visit.target, rel: visit.rel, text: visit.textContent.trim() },
         copy: document.querySelector('.bp-copy')?.textContent.trim(),
-        bar: Boolean(document.querySelector('.topbar .segment.is-active')) && document.querySelector('.topbar .segment.is-active').textContent.includes('Bookmarks') && !document.querySelector('.bbar'),
+        bar: !document.querySelector('.topbar .segments') && !document.querySelector('.topbar__search') && !document.querySelector('.bbar'),
         chips: [...document.querySelectorAll('.bp-chip')].map((c) => c.textContent),
         ratio: Math.round((pic.height / pic.width) * 100) / 100,
         width: Math.round(pic.width),
@@ -393,7 +393,7 @@ try {
         old: Boolean(document.querySelector('.bp-dock, .header')),
       };
     });
-    check(h.top.join() === 'Back,Donate,Submit' && h.bar && !h.old, 'bookmark page v2: the top bar (the mark, the tabs, Donate, Submit; Back in the column) and no old dock or header', JSON.stringify(h));
+    check(h.top.join() === 'Back,Donate,Submit' && h.bar && !h.old, 'bookmark page v2: the top bar (Back, Donate, Submit; no tabs or search) and no old dock or header', JSON.stringify(h));
     check(Boolean(h.visit?.href?.startsWith('https://linear.app')), 'Visit site links to the site', JSON.stringify(h.visit));
     check(h.visit?.target === '_blank' && /noopener/.test(h.visit.rel) && h.visit.text === 'Visit site', 'Visit site opens in a new tab (noopener)', JSON.stringify(h.visit));
     check(h.chips[0] === 'Other' && h.chips.includes('Product'), 'the page type chip comes first, then the tags', JSON.stringify(h.chips));
@@ -1109,29 +1109,34 @@ try {
       path: location.pathname,
       title: document.querySelector('.wn-one__title').textContent,
       back: document.querySelector('.topbar__back')?.textContent,
-      shell: [...document.querySelectorAll('.topbar .v2-btn')].map((b) => b.textContent.trim()).join() + (document.querySelector('.topbar .segments') ? '+tabs' : '') + (document.querySelector('.header') ? '+old' : ''),
+      shell: [...document.querySelectorAll('.topbar .v2-btn')].map((b) => b.textContent.trim()).join() + (document.querySelector('.topbar .segments') ? '+tabs' : '') + (document.querySelector('.topbar__search') ? '+search' : '') + (document.querySelector('.header') ? '+old' : ''),
       older: document.querySelector('.wn-pager__link--older')?.textContent || null,
       doc: document.title,
     }));
-    check(one.path === `/whats-new/${first.id}` && one.title === first.title && one.back === 'Back' && one.shell === 'Back,Donate,Submit+tabs' && one.older?.startsWith('Older'), "what's new: one entry on its own page in the v2 shell (Back, Donate, Submit, the tabs in the top bar) with Older", JSON.stringify(one));
+    check(one.path === `/whats-new/${first.id}` && one.title === first.title && one.back === 'Back' && one.shell === 'Back,Donate,Submit' && one.older?.startsWith('Older'), "what's new: one entry on its own page in the v2 shell (Back, Donate, Submit in the top bar, no tabs or search) with Older", JSON.stringify(one));
     await page.click('.wn-pager__link--older');
     await page.waitForFunction((id) => location.pathname !== `/whats-new/${id}`, first.id);
     check(/^\/whats-new\/[a-z0-9-]+$/.test(await page.evaluate(() => location.pathname)), "what's new: Older opens the next entry");
-    await page.click(':is(.topbar__back, .page-back) >> visible=true');
+    await page.click('.topbar__back');
     await page.waitForSelector('.wn-list');
     check((await page.evaluate(() => location.pathname)) === '/whats-new', "what's new: Back returns to the list");
-    const listShell = await page.evaluate(() => ({ top: [...document.querySelectorAll('.topbar .v2-btn')].map((b) => b.textContent.trim()), bar: Boolean(document.querySelector('.topbar .segments')), old: Boolean(document.querySelector('.header')), footer: Boolean(document.querySelector('.footer')) }));
-    check(listShell.top.join() === 'Back,Donate,Submit' && listShell.bar && !listShell.old && listShell.footer, "what's new: the list in the v2 shell, no old header", JSON.stringify(listShell));
-    // On desktop the list has the sidebar and no Back (Figma); the Bookmarks tab goes home.
-    check((await page.locator('.page-back').count()) === 0, "what's new: no Back on the list on desktop");
-    await page.click('.segment >> text=Bookmarks');
+    const listShell = await page.evaluate(() => ({ top: [...document.querySelectorAll('.topbar .v2-btn')].map((b) => b.textContent.trim()), bar: Boolean(document.querySelector('.topbar .segments')), search: Boolean(document.querySelector('.topbar__search')), old: Boolean(document.querySelector('.header')), footer: Boolean(document.querySelector('.footer')) }));
+    check(listShell.top.join() === 'Back,Donate,Submit' && !listShell.bar && !listShell.search && !listShell.old && listShell.footer, "what's new: the list in the v2 shell (no tabs or search in the top bar), no old header", JSON.stringify(listShell));
+    // On desktop the list has the sidebar, and Back in the top bar in place of the mark
+    // with no second Back in the page; Back goes home.
+    const deskBack = await page.evaluate(() => ({
+      backs: [...document.querySelectorAll('a, button')].filter((e) => e.textContent.trim() === 'Back' && e.getClientRects().length).map((e) => e.className),
+      logo: Boolean(document.querySelector('.topbar__logo')?.getClientRects().length),
+    }));
+    check(deskBack.backs.length === 1 && deskBack.backs[0].includes('topbar__back') && !deskBack.logo, "what's new: on desktop the list has one Back, in the top bar in place of the mark", JSON.stringify(deskBack));
+    await page.click('.topbar__back');
     await page.waitForFunction(() => location.hash === '#bookmarks');
-    check((await page.evaluate(() => location.pathname)) === '/', "what's new: the Bookmarks tab on the list goes to the Bookmarks home");
+    check((await page.evaluate(() => location.pathname)) === '/', "what's new: Back on the list goes to the Bookmarks home");
     // A path with no page: the 404 page in the same shell; Browse Bookmarks goes home.
     await page.goto(`${base}no-such-page`);
     await page.waitForSelector('.soon--missing');
     const nf = await page.evaluate(() => ({ title: document.querySelector('.soon__title')?.textContent, top: [...document.querySelectorAll('.topbar .v2-btn')].map((b) => b.textContent.trim()).join(), bar: Boolean(document.querySelector('.topbar .segments')), footer: Boolean(document.querySelector('.footer')), doc: document.title }));
-    check(nf.title === 'This page isn’t in Trove' && nf.top === 'Back,Donate,Submit' && nf.bar && nf.footer && nf.doc === 'Page not found · Trove', '404: a missing path shows the 404 page in the v2 shell', JSON.stringify(nf));
+    check(nf.title === 'This page isn’t in Trove' && nf.top === 'Back,Donate,Submit' && !nf.bar && nf.footer && nf.doc === 'Page not found · Trove', '404: a missing path shows the 404 page in the v2 shell', JSON.stringify(nf));
     await page.click('.soon--missing >> text=Browse Bookmarks');
     await page.waitForSelector('.bm-bar');
     check((await page.evaluate(() => location.pathname + location.hash)) === '/#bookmarks', '404: Browse Bookmarks goes to the Bookmarks home');

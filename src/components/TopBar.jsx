@@ -12,11 +12,14 @@ import { PAGE_TYPES } from '../lib/bookmarkFilters.js';
 // live here; below that the tabs float at the bottom (BottomBar) and the middle shows
 // `children` instead (the page types on Bookmarks), which on phones drop to their own
 // row under it.
-// Pages under a tab (a bookmark, What's new, a missing page) pass `back`:
-// { href, onClick, label }. Below 1024px it shows a Back button in place of the mark;
-// on desktop the mark stays and the page shows its own Back (BackButton) at the top of
-// its column. A plain click runs onClick; cmd/ctrl-click opens href as usual.
-export function BackButton({ back, className = '' }) {
+// Every page that is not one of the four tabs (a bookmark, What's new and one of its
+// entries, a missing page) passes `back`: { href, onClick, label }. At every width the
+// top bar then shows a Back button in place of the mark, and the page draws no Back of
+// its own. On desktop such a page also has nothing in the middle (no tabs, no search
+// button; ⌘K / Ctrl K still opens search): just Back, Donate and Submit. The tabs pass
+// no `back` and keep the mark, the tabs and search. A plain click on Back runs
+// onClick; cmd/ctrl-click opens href as usual.
+function BackButton({ back, className = '' }) {
   return (
     <a
       className={`v2-btn v2-btn--glass${className ? ` ${className}` : ''}${back.className ? ` ${back.className}` : ''}`}
@@ -38,6 +41,8 @@ export default function TopBar({ onLogo, onDonate, onSubmit, activeTab = null, o
   const search = useSearch();
   const shortcut = modLabel('K');
   const desktop = useDesktop();
+  // The tabs and search sit in the middle on desktop, but only on the tab pages.
+  const nav = Boolean(onSelectTab && desktop && !back);
   return (
     <div className={`topbar container--v2${children ? ' has-center' : ''}${back ? ' has-back' : ''}${className ? ` ${className}` : ''}`}>
       {desktop && (
@@ -62,10 +67,10 @@ export default function TopBar({ onLogo, onDonate, onSubmit, activeTab = null, o
           <TroveOrb size={18} state={hover ? 'hover' : 'idle'} tone="dark" />
         </button>
       </div>
-      {(children || (onSelectTab && desktop)) && (
+      {(children || nav) && (
       <div className="topbar__center">
         {children && <div className="topbar__types">{children}</div>}
-        {onSelectTab && desktop && (
+        {nav && (
           <div className="topbar__nav">
             <span className="topbar__spacer" aria-hidden="true" />
             <Tabs activeTab={activeTab} onSelectTab={onSelectTab} />

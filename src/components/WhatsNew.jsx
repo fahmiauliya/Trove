@@ -1,4 +1,3 @@
-import { BackButton } from './TopBar.jsx';
 import { SideList, SideTabs } from './SideList.jsx';
 import { useEffect } from 'react';
 import { useSearch } from './Search.jsx';
@@ -23,8 +22,9 @@ import {
 // What's new (Figma "What's new"): /whats-new lists every entry, newest first. The
 // filter (All, Bookmarks, Components, Open Source, Site) is the sidebar on desktop,
 // as on Bookmarks and Open Source, and a row of tabs on phones;
-// /whats-new/<id> is one entry on its own page (Back in the top bar goes to the list),
-// with the next older entry. Entries come from src/data/updates.json (see src/lib/updates.js).
+// /whats-new/<id> is one entry on its own page, with the next older entry. Back in the
+// top bar goes home from the list and to the list from an entry (App.jsx passes it).
+// Entries come from src/data/updates.json (see src/lib/updates.js).
 
 // In-app links: a real href (open in a new tab works), moved with pushState on a plain click.
 function go(e, url, state) {
@@ -232,14 +232,13 @@ function One({ id }) {
   );
 }
 
-export default function WhatsNew({ id, kind, back = null }) {
+export default function WhatsNew({ id, kind }) {
   // Opening the page (the list or one entry) clears the dot on the What's new links.
   useEffect(() => {
     markSeen();
   }, []);
   return (
     <main className={`wn container--wide${id ? '' : ' wn--list'}`}>
-      {back && id && <BackButton back={back} className="page-back" />}
       {id ? <One key={id} id={id} /> : <List kind={kind} />}
     </main>
   );

@@ -415,7 +415,7 @@ export default function App() {
         <TopBar back={updates?.id ? toList : toHome} activeTab={null} onSelectTab={selectTab} onDonate={() => setDialog('donate')} onSubmit={() => setDialog('submit')} />
         {updates ? (
           <Suspense fallback={null}>
-            <WhatsNew id={updates.id} kind={updates.kind} back={updates.id ? toList : toHome} />
+            <WhatsNew id={updates.id} kind={updates.kind} />
           </Suspense>
         ) : (
           <NotFound onHome={() => selectTab('bookmarks')} />
